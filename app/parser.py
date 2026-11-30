@@ -1,0 +1,423 @@
+"""Deterministic, offline clinical dictation parser.
+
+Turns a doctor's dictation (English, Hinglish, or romanised / native-script
+Telugu and Hindi keywords) into a structured pre-authorisation draft.
+No network, no API key. Every field carries a confidence level and the
+snippet of dictation it came from, so the desk can verify it.
+"""
+from __future__ import annotations
+
+import difflib
+import re
+from typing import Any
+
+# --- Normalisation -----------------------------------------------------------
+
+DIGIT_MAP = str.maketrans("०१२३४५६७८९౦౧౨౩౪౫౬౭౮౯", "01234567890123456789")
+
+# Native-script words the browser may return for hi-IN / te-IN, mapped to the
+# romanised tokens the rules below understand.
+SCRIPT_WORDS = {
+    # Hindi (Devanagari)
+    "शुगर": "sugar", "बुखार": "bukhar", "बुख़ार": "bukhar", "दर्द": "dard", "पेट": "pet", "सीने": "seene",
+    "छाती": "chest", "उल्टी": "ulti", "दस्त": "dast", "खांसी": "khansi", "खाँसी": "khansi", "सांस": "saans",
+    "साँस": "saans", "चक्कर": "chakkar", "बहुत": "bahut", "ज़्यादा": "zyada", "ज्यादा": "zyada", "हाई": "high",
+    "बीपी": "bp", "पल्स": "pulse", "दिन": "din", "हज़ार": "hazaar", "हजार": "hazaar", "लाख": "lakh",
+    "आईसीयू": "icu", "वार्ड": "ward", "प्लेटलेट": "platelet", "प्लेटलेट्स": "platelets", "डेंगू": "dengue",
+    "मलेरिया": "malaria", "टाइफाइड": "typhoid", "निमोनिया": "pneumonia", "इंसुलिन": "insulin",
+    # Telugu
+    "జ్వరం": "jwaram", "జ్వరము": "jwaram", "నొప్పి": "noppi", "కడుపు": "kadupu", "దగ్గు": "daggu",
+    "వాంతులు": "vanthulu", "ఆయాసం": "aayasam", "షుగర్": "sugar", "రోజులు": "rojulu", "వేలు": "velu",
+    "నుండి": "nundi", "నుంచి": "nundi", "రెండు": "rendu", "మూడు": "moodu", "నాలుగు": "naalugu", "ఐదు": "aidu",
+    "एक": "ek", "दो": "do", "तीन": "teen", "चार": "char", "पांच": "paanch", "पाँच": "paanch", "से": "se",
+    "లక్ష": "lakh", "లక్షలు": "lakh", "ఐసీయూ": "icu", "వార్డు": "ward", "ఛాతి": "chest", "ఛాతీ": "chest",
+}
+
+NUMBER_WORDS = {
+    "one": 1, "two": 2, "three": 3, "four": 4, "five": 5, "six": 6, "seven": 7, "eight": 8, "nine": 9, "ten": 10,
+    "ek": 1, "do": 2, "teen": 3, "char": 4, "chaar": 4, "paanch": 5, "panch": 5, "chhe": 6, "che": 6, "saat": 7,
+    "aath": 8, "nau": 9, "das": 10,
+    "okati": 1, "rendu": 2, "moodu": 3, "mudu": 3, "naalugu": 4, "nalugu": 4, "aidu": 5, "aaru": 6, "edu": 7,
+    "enimidi": 8, "tommidi": 9, "padi": 10,
+}
+
+
+def normalise(text: str) -> str:
+    t = (text or "").translate(DIGIT_MAP)
+    for k, v in SCRIPT_WORDS.items():
+        t = t.replace(k, f" {v} ")
+    t = t.replace("₹", " rs ").replace("%", " percent ")
+    t = re.sub(r"(\d),(\d{3})", r"\1\2", t)  # 42,000 -> 42000
+    t = re.sub(r"(\d),(\d{2}),(\d{3})", r"\1\2\3", t)
+    t = re.sub(r"\s+", " ", t)
+    return t.strip()
+
+
+# --- Dictionaries ------------------------------------------------------------
+
+# (keywords, diagnosis, ICD-10). Order matters: more specific first.
+DIAGNOSES = [
+    (["diabetic ketoacidosis", "dka", "ketoacidosis"], "Diabetic ketoacidosis (type 2 diabetes)", "E11.10"),
+    (["dengue haemorrhagic", "dengue hemorrhagic"], "Dengue haemorrhagic fever", "A91"),
+    (["dengue"], "Dengue fever", "A90"),
+    (["myocardial infarction", "heart attack", "stemi", "nstemi", " mi "], "Acute myocardial infarction", "I21.9"),
+    (["appendicitis"], "Acute appendicitis", "K35.80"),
+    (["pneumonia"], "Pneumonia, unspecified organism", "J18.9"),
+    (["typhoid", "enteric fever"], "Typhoid fever", "A01.00"),
+    (["malaria"], "Malaria, unspecified", "B54"),
+    (["gastroenteritis", "loose motions", "dast"], "Gastroenteritis / infectious diarrhoea", "A09"),
+    (["urinary tract infection", "uti"], "Urinary tract infection", "N39.0"),
+    (["copd"], "COPD with acute exacerbation", "J44.1"),
+    (["sepsis"], "Sepsis, unspecified organism", "A41.9"),
+    (["stroke", "cva", "paralysis"], "Cerebral infarction (stroke)", "I63.9"),
+    (["heart failure", "ccf"], "Heart failure", "I50.9"),
+    (["gall stone", "gallstone", "cholelithiasis"], "Cholelithiasis", "K80.20"),
+    (["cataract"], "Senile cataract", "H25.9"),
+    (["fracture neck of femur", "neck of femur fracture", "hip fracture"], "Fracture of neck of femur", "S72.00"),
+]
+
+# Hinglish / Telugu symptom phrases -> clinical term (used in history & justification)
+SYMPTOMS = [
+    (["sugar bahut high", "sugar bahut zyada", "sugar high", "high sugar"], "hyperglycaemia"),
+    (["bukhar", "jwaram", "fever", "temperature high"], "fever"),
+    (["seene mein dard", "chest pain", "chest noppi", "chest dard"], "chest pain"),
+    (["pet dard", "pet mein dard", "kadupu noppi", "abdominal pain", "abdomen pain"], "abdominal pain"),
+    (["ulti", "vanthulu", "vomiting"], "vomiting"),
+    (["dast", "loose motions", "diarrhoea", "diarrhea"], "diarrhoea"),
+    (["khansi", "daggu", "cough"], "cough"),
+    (["saans phool", "saans phoolna", "aayasam", "breathlessness", "shortness of breath"], "breathlessness"),
+    (["chakkar", "giddiness", "dizziness"], "giddiness"),
+    (["body pain", "body ache", "badan dard"], "myalgia"),
+    (["drowsy", "neend", "altered sensorium"], "drowsiness"),
+    (["sweating", "pasina"], "sweating"),
+]
+
+PROCEDURES = [
+    (["laparoscopic appendectomy", "lap appendectomy"], "Laparoscopic appendectomy"),
+    (["open appendectomy", "appendectomy", "appendicectomy"], "Appendectomy"),
+    (["ptca", "angioplasty", "stenting", "stent"], "Coronary angiography + PTCA with stenting"),
+    (["coronary angiography", "angiography", "cag"], "Coronary angiography"),
+    (["lap chole", "laparoscopic cholecystectomy", "cholecystectomy"], "Laparoscopic cholecystectomy"),
+    (["phaco", "cataract surgery", "iol"], "Phacoemulsification with IOL"),
+    (["orif", "hemiarthroplasty", "hip replacement"], "Fracture fixation / arthroplasty"),
+    (["insulin infusion", "insulin drip"], "IV insulin infusion + IV fluids (medical management)"),
+    (["dialysis"], "Haemodialysis"),
+    (["ventilator", "ventilation", "intubation"], "Mechanical ventilation"),
+    (["oxygen support", "oxygen", "o2 support"], "Oxygen therapy"),
+    (["iv antibiotics", "ceftriaxone", "piperacillin", "meropenem"], "IV antibiotics"),
+    (["platelet transfusion"], "Platelet transfusion"),
+    (["iv fluids", "fluids", "drip"], "IV fluids (medical management)"),
+]
+
+DRUGS = ["metformin", "insulin", "glargine", "ceftriaxone", "paracetamol", "pantoprazole", "ondansetron",
+         "amlodipine", "atorvastatin", "clopidogrel", "aspirin", "heparin", "enoxaparin", "piperacillin",
+         "meropenem", "azithromycin", "doxycycline", "artesunate", "telmisartan", "glimepiride", "furosemide",
+         "salbutamol", "budesonide", "tazobactam", "ticagrelor"]
+
+ICU_WORDS = ["icu", "intensive care", "ventilator", "intubat", "hdu", "high dependency", "ccu", "iccu"]
+
+# --- Helpers -----------------------------------------------------------------
+
+
+def _snip(text: str, m: re.Match | None, pad: int = 25) -> str:
+    if not m:
+        return ""
+    s, e = max(0, m.start() - pad), min(len(text), m.end() + pad)
+    while s > 0 and text[s - 1].isalnum():
+        s -= 1
+    while e < len(text) and text[e].isalnum():
+        e += 1
+    return text[s:e].strip(" ,.")
+
+
+def _field(value: Any, confidence: str, source: str = "") -> dict:
+    return {"value": value, "confidence": confidence, "source": source}
+
+
+def _find_phrase(low: str, phrases: list[str]) -> str | None:
+    for p in phrases:
+        if p.strip() and p in f" {low} ":
+            return p
+    return None
+
+
+def _num(s: str) -> float | None:
+    try:
+        return float(s)
+    except (TypeError, ValueError):
+        return None
+
+
+def parse_amount(low: str) -> tuple[int | None, str]:
+    pats = [
+        r"(?:estimate[ds]?|estimated cost|cost|budget|kharcha|amount|package)\D{0,25}?(?:rs\.?|rupees|inr)?\s*([\d.]+)\s*(lakh|lac|lakhs|thousand|hazaar|velu|k)?",
+        r"(?:rs\.?|rupees|inr)\s*([\d.]+)\s*(lakh|lac|lakhs|thousand|hazaar|velu|k)?",
+        r"([\d.]+)\s*(lakh|lac|lakhs|thousand|hazaar|velu)\b",
+        r"([\d.]+)\s*(?:rs|rupees)\b",
+    ]
+    for p in pats:
+        m = re.search(p, low)
+        if m:
+            n = _num(m.group(1))
+            if n is None:
+                continue
+            unit = (m.group(2) or "").lower() if m.lastindex and m.lastindex >= 2 else ""
+            if unit in ("lakh", "lac", "lakhs"):
+                n *= 100000
+            elif unit in ("thousand", "hazaar", "velu", "k"):
+                n *= 1000
+            return int(round(n)), _snip(low, m)
+    return None, ""
+
+
+def parse_los(low: str) -> tuple[int | None, str]:
+    total = re.search(r"(?:total(?: stay)?|overall)\D{0,10}(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)", low)
+    m = total or re.search(r"\b(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)\b", low)
+    # avoid "since 2 days" (history), prefer stays
+    cands = list(re.finditer(r"\b(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)\b", low))
+    if not total:
+        m = None
+        for c in cands:
+            before = low[max(0, c.start() - 12):c.start()]
+            after = low[c.end():c.end() + 8]
+            if any(w in before for w in ("since", "from", "for the last", "past")) or re.match(r"\s*(se|nundi|ago|back)\b", after):
+                continue
+            m = c
+        if m is None:
+            return None, ""
+    tok = m.group(1)
+    n = int(tok) if tok.isdigit() else NUMBER_WORDS.get(tok)
+    if n is None:
+        return None, ""
+    return n, _snip(low, m)
+
+
+def parse_vitals(low: str) -> tuple[dict, list[str]]:
+    v: dict[str, Any] = {}
+    src: list[str] = []
+    m = re.search(r"\b(?:bp|blood pressure)\D{0,8}(\d{2,3})\s*(?:/|by|upon|over)\s*(\d{2,3})", low)
+    if m:
+        v["bp"] = f"{m.group(1)}/{m.group(2)}"; src.append(m.group(0).strip())
+    m = re.search(r"\b(?:pulse|heart rate|hr|pr)\D{0,8}(\d{2,3})", low)
+    if m:
+        v["pulse"] = int(m.group(1)); src.append(m.group(0).strip())
+    m = re.search(r"\b(?:spo2|sp o2|saturation|sats|oxygen saturation|o2 sat)\D{0,8}(\d{2,3})", low)
+    if m:
+        v["spo2"] = int(m.group(1)); src.append(m.group(0).strip())
+    m = re.search(r"\b(?:temperature|temp)\D{0,8}(\d{2,3}(?:\.\d)?)\s*(f|c|degree)?", low) or \
+        re.search(r"\b(\d{2,3}(?:\.\d)?)\s*(f|degree f|fahrenheit)\b", low)
+    if m:
+        val = float(m.group(1))
+        unit = "C" if val < 50 else "F"
+        v["temp"] = f"{val:g} {unit}"; src.append(m.group(0).strip())
+    m = re.search(r"\b(?:respiratory rate|rr|resp rate)\D{0,8}(\d{1,3})", low)
+    if m:
+        v["rr"] = int(m.group(1)); src.append(m.group(0).strip())
+    return v, src
+
+
+def parse_labs(low: str) -> tuple[dict, list[str]]:
+    labs: dict[str, Any] = {}
+    src: list[str] = []
+
+    def grab(key, pattern, fmt=lambda m: m.group(1)):
+        m = re.search(pattern, low)
+        if m:
+            labs[key] = fmt(m); src.append(m.group(0).strip())
+
+    grab("blood_sugar", r"\b(?:grbs|rbs|cbg|blood sugar|sugar|glucose)\D{0,12}(\d{2,4})", lambda m: f"{m.group(1)} mg/dL")
+    grab("ketones", r"\bketones?\D{0,10}(positive|negative|present|absent|\+{1,3})")
+    grab("platelets", r"\bplatelets?(?: count)?\D{0,8}([\d.]+)\s*(lakh|thousand|k)?",
+         lambda m: _fmt_platelets(m.group(1), m.group(2)))
+    grab("hb", r"\b(?:hb|haemoglobin|hemoglobin)\D{0,6}(\d{1,2}(?:\.\d)?)", lambda m: f"{m.group(1)} g/dL")
+    grab("wbc", r"\b(?:wbc|tlc|total count)\D{0,8}(\d{3,6})", lambda m: f"{m.group(1)} /cumm")
+    grab("creatinine", r"\bcreatinine\D{0,6}(\d{1,2}(?:\.\d{1,2})?)", lambda m: f"{m.group(1)} mg/dL")
+    grab("crp", r"\bcrp\D{0,6}(\d{1,3})", lambda m: f"{m.group(1)} mg/L")
+    grab("hba1c", r"\bhba1c\D{0,6}(\d{1,2}(?:\.\d)?)", lambda m: f"{m.group(1)} %")
+    grab("ns1", r"\b(?:ns1|ns 1|dengue igm|igm)\D{0,6}(positive|negative|reactive|non reactive)")
+    grab("troponin", r"\btroponin\D{0,8}(positive|negative|raised|elevated|normal|[\d.]+)")
+    grab("ecg", r"\becg\D{0,12}((?:shows )?[a-z ]{0,30}?(?:st elevation|st depression|normal|lbbb|t inversion))")
+    grab("usg", r"\b(?:usg|ultrasound)[a-z ]{0,15}?(?:shows|showing|reveals)\s+([a-z ]{3,40}?)(?:[.,]|$)")
+    grab("xray", r"\b(?:chest x ?ray|cxr|x ?ray)[a-z ]{0,8}?(?:shows|showing|reveals)\s+([a-z ]{3,50}?)(?:[.,]|$)")
+    grab("widal", r"\bwidal\D{0,8}(positive|negative|[\d:/]+)")
+    grab("malaria", r"\b(?:malaria test|mp|rdt)\D{0,8}(positive|negative)")
+    return labs, src
+
+
+def _fmt_platelets(num: str, unit: str | None) -> str:
+    n = _num(num) or 0
+    if unit == "lakh":
+        n *= 100000
+    elif unit in ("thousand", "k"):
+        n *= 1000
+    return f"{int(n):,} /cumm"
+
+
+def platelet_value(s: str | None) -> int | None:
+    if not s:
+        return None
+    d = re.sub(r"[^\d]", "", s.split("/")[0])
+    return int(d) if d else None
+
+
+def parse_room(low: str) -> tuple[str | None, str]:
+    order = [("general ward", "General ward"), ("semi private", "Semi-private room"), ("semi-private", "Semi-private room"),
+             ("private room", "Private room"), ("single room", "Private room"), ("hdu", "HDU"),
+             ("iccu", "ICU"), ("icu", "ICU"), ("ward", "General ward")]
+    # explicit admission statement wins
+    m = re.search(r"\b(?:admit|admitted|shift|keep|room)\b[a-z ]{0,12}?\b(?:in|to|into)\s+(?:the\s+)?(general ward|semi[- ]private(?: room)?|private room|icu|hdu|ward)", low)
+    if m:
+        word = m.group(1)
+        for k, label in order:
+            if k in word:
+                return label, _snip(low, m, 5)
+    for k, label in order:
+        mm = re.search(r"\b" + re.escape(k) + r"\b", low)
+        if mm:
+            return label, _snip(low, mm, 10)
+    return None, ""
+
+
+def parse_justification(text: str, low: str) -> tuple[str | None, str]:
+    sentences = re.split(r"(?<=[.!?])\s+", text)
+    keys = ("because", "requires", "required", "needs", "need ", "kyunki", "zaroorat", "due to", "monitoring",
+            "falling", "not responding", "cannot be managed", "avasaram")
+    picked = [s.strip() for s in sentences if any(k in s.lower() for k in keys)]
+    if picked:
+        return " ".join(picked), "high"
+    return None, "low"
+
+
+def parse_history(low: str) -> tuple[str | None, str]:
+    bits = []
+    for m in re.finditer(r"\b(\d+|[a-z]+)\s*(days|day|din|rojulu|roju|hours|weeks)\s+(se|nundi)\b", low):
+        bits.append(f"since {m.group(1)} {m.group(2)}")
+    for m in re.finditer(r"\bsince\s+(\d+|[a-z]+)\s*(days|day|hours|hrs|weeks|months|years|din)\b", low):
+        bits.append(m.group(0))
+    for m in re.finditer(r"\b(?:known (?:case of |diabetic|hypertensive)[a-z ]{0,25}|k/c/o [a-z ]{0,20}|diabetic|hypertensive)(?:[a-z ]{0,20}?\d+ years)?", low):
+        bits.append(m.group(0).strip())
+    if not bits:
+        return None, ""
+    seen, out = set(), []
+    for b in bits:
+        if any(b != o and b in o for o in bits):
+            continue
+        if b not in seen:
+            seen.add(b); out.append(b)
+    return "; ".join(out), out[0]
+
+
+def detect_drug_suggestions(low: str) -> tuple[list[str], list[dict]]:
+    found, flags = [], []
+    words = re.findall(r"[a-z]+", low)
+    candidates = set(words) | {a + b for a, b in zip(words, words[1:])} | {a + b + c for a, b, c in zip(words, words[1:], words[2:])}
+    for c in sorted(candidates):
+        if len(c) < 5:
+            continue
+        if c in DRUGS:
+            if c not in found:
+                found.append(c)
+            continue
+        match = difflib.get_close_matches(c, DRUGS, n=1, cutoff=0.8)
+        if match and match[0] not in words:
+            flags.append({"type": "suggestion", "field": "medications", "original": c,
+                          "suggestion": match[0].capitalize(),
+                          "message": f"Heard '{c}'. Did you mean {match[0].capitalize()}?"})
+            if match[0] not in found:
+                found.append(match[0])
+    # dedupe flags by suggestion
+    uniq, seen = [], set()
+    for f in flags:
+        if f["suggestion"] not in seen:
+            seen.add(f["suggestion"]); uniq.append(f)
+    return [d.capitalize() for d in found], uniq
+
+
+# --- Main entry points -------------------------------------------------------
+
+
+def parse(text: str) -> dict:
+    """Parse a full dictation into structured fields (no checks)."""
+    norm = normalise(text)
+    low = f" {norm.lower()} "
+    low = re.sub(r"\s+", " ", low)
+    fields: dict[str, dict] = {}
+
+    dx = None
+    for kws, name, code in DIAGNOSES:
+        k = _find_phrase(low, kws)
+        if k:
+            m = re.search(re.escape(k.strip()), low)
+            explicit = bool(re.search(r"(diagnosis|diagnosed|impression|provisional)[^.]{0,40}" + re.escape(k.strip()), low))
+            dx = (name, code, "high" if explicit else "medium", _snip(low, m))
+            break
+    if dx:
+        fields["diagnosis"] = _field(dx[0], dx[2], dx[3])
+        fields["icd10"] = _field(dx[1], "medium", "mapped from diagnosis")
+    else:
+        fields["diagnosis"] = _field(None, "low")
+        fields["icd10"] = _field(None, "low")
+
+    symptoms = [term for kws, term in SYMPTOMS if _find_phrase(low, kws)]
+
+    vitals, vsrc = parse_vitals(low)
+    fields["vitals"] = _field(vitals or None, "high" if len(vitals) >= 3 else ("medium" if vitals else "low"), "; ".join(vsrc))
+
+    labs, lsrc = parse_labs(low)
+    fields["labs"] = _field(labs or None, "high" if labs else "low", "; ".join(lsrc))
+
+    proc = []
+    for kws, name in PROCEDURES:
+        if _find_phrase(low, kws) and name not in proc:
+            proc.append(name)
+    # drop generic duplicates when a specific one exists
+    if "Laparoscopic appendectomy" in proc and "Appendectomy" in proc:
+        proc.remove("Appendectomy")
+    if any(x.startswith("IV insulin") for x in proc) and "IV fluids (medical management)" in proc:
+        proc.remove("IV fluids (medical management)")
+    if "Coronary angiography + PTCA with stenting" in proc and "Coronary angiography" in proc:
+        proc.remove("Coronary angiography")
+    fields["procedure"] = _field("; ".join(proc) if proc else None, "high" if proc else "low")
+
+    room, rsrc = parse_room(low)
+    fields["room_type"] = _field(room, "high" if room else "low", rsrc)
+
+    los, lsrc2 = parse_los(low)
+    fields["los_days"] = _field(los, "high" if los else "low", lsrc2)
+
+    amt, asrc = parse_amount(low)
+    fields["estimated_cost"] = _field(amt, "high" if amt else "low", asrc)
+
+    just, jconf = parse_justification(norm, low)
+    if not just and dx:
+        reasons = ", ".join(symptoms) if symptoms else "clinical findings"
+        just = f"Admission required for {dx[0].lower()} with {reasons}; needs inpatient monitoring and treatment."
+        jconf = "medium"
+    fields["justification"] = _field(just, jconf if just else "low", "auto-drafted from findings" if jconf == "medium" else "")
+
+    hist, hsrc = parse_history(low)
+    if symptoms:
+        hist = (f"Presenting: {', '.join(symptoms)}" + (f"; {hist}" if hist else ""))
+    fields["history"] = _field(hist, "high" if hsrc else ("medium" if hist else "low"), hsrc)
+
+    meds, med_flags = detect_drug_suggestions(low)
+    fields["medications"] = _field(meds or None, "medium" if med_flags else ("high" if meds else "low"))
+
+    return {"fields": fields, "flags": med_flags, "symptoms": symptoms, "normalised": norm}
+
+
+def merge(base: dict, patch: dict) -> dict:
+    """Overlay non-empty fields from patch onto base (used for item-only dictation)."""
+    out = {k: dict(v) for k, v in base.items()}
+    for k, v in patch.items():
+        if v.get("value") in (None, "", [], {}):
+            continue
+        if isinstance(v["value"], dict) and isinstance(out.get(k, {}).get("value"), dict):
+            merged = dict(out[k]["value"]); merged.update(v["value"])
+            conf = "high" if (k != "vitals" or len(merged) >= 3) else "medium"
+            out[k] = {"value": merged, "confidence": conf, "source": v.get("source", "")}
+        elif k in ("justification", "history") and out.get(k, {}).get("value") and out[k].get("confidence") != "medium":
+            out[k] = {"value": f"{out[k]['value']} {v['value']}", "confidence": "high", "source": v.get("source", "")}
+        else:
+            out[k] = dict(v)
+    return out
