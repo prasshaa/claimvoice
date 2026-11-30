@@ -48,3 +48,19 @@ def test_hinglish_and_telugu_terms():
     assert {"fever", "hyperglycaemia", "abdominal pain"} <= set(r["symptoms"])
     r = parse("मरीज़ को बुखार, बीपी 110/70, 45 हज़ार")
     assert r["fields"]["vitals"]["value"]["bp"] == "110/70" and r["fields"]["estimated_cost"]["value"] == 45000
+
+
+def test_say_these_guide_ticks_live():
+    g = c.post("/api/patients/p1/guide", json={"text": "", "stage": "preauth"}).json()
+    assert g["covered"] == 0 and any(i["key"] == "labs.ketones" for i in g["items"])
+    g = c.post("/api/patients/p1/guide", json={"text": "Diagnosis diabetic ketoacidosis, GRBS 486, urine ketones positive, BP 100/70 pulse 112", "stage": "preauth"}).json()
+    done = {i["key"] for i in g["items"] if i["done"]}
+    assert {"diagnosis", "vitals", "labs.blood_sugar", "labs.ketones"} <= done
+    g = c.post("/api/patients/p3/guide", json={"text": "", "stage": "preauth"}).json()
+    assert any(i["key"] == "labs.troponin" for i in g["items"])  # MI evidence for HDFC Ergo patient
+
+
+def test_query_enhancement_reply():
+    q = c.post("/api/patients/p1/query", json={"query": "Justify ICU", "text": "ICU needed because drowsy, urine ketones positive. Requesting 2 more days, revised estimate 85 thousand."}).json()["query"]
+    assert q["enhancement"] == {"additional_days": 2, "revised_estimate": 85000}
+    assert "ketones: positive" in q["evidence"]

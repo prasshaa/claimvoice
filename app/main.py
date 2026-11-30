@@ -13,9 +13,10 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import llm, parser
+from . import guide, llm, parser
 from .checks import run_checks
-from .data import DISCHARGE_SAMPLES, FIELD_LABELS, PATIENTS, PAYER_RULES, SAMPLE_DICTATIONS
+from .data import (DISCHARGE_SAMPLES, FIELD_LABELS, PATIENTS, PAYER_RULES, QUERY_REPLY_SAMPLES, SAMPLE_DICTATIONS,
+                   SAMPLE_QUERIES, SUSPECTED_LABELS)
 
 log = logging.getLogger("claimvoice")
 app = FastAPI(title="ClaimVoice", version="0.1.0")
@@ -62,6 +63,16 @@ class DischargeIn(BaseModel):
     text: str
 
 
+class GuideIn(BaseModel):
+    text: str = ""
+    stage: str = "preauth"  # preauth | query | discharge
+
+
+class QueryIn(BaseModel):
+    query: str
+    text: str
+
+
 @app.get("/api/config")
 def config():
     return {"llm": llm.enabled(), "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini") if llm.enabled() else None,
@@ -83,7 +94,52 @@ def patients():
 def patient(pid: str):
     p = _patient(pid)
     return {**p, "case": _case(pid), "sample": SAMPLE_DICTATIONS.get(pid, ""),
+            "suspected_label": SUSPECTED_LABELS.get(p.get("suspected", ""), ""),
+            "sample_query": SAMPLE_QUERIES.get(pid, ""), "query_reply_sample": QUERY_REPLY_SAMPLES.get(pid, ""),
             "discharge_sample": DISCHARGE_SAMPLES.get(pid, "")}
+
+
+@app.post("/api/patients/{pid}/guide")
+def say_these(pid: str, body: GuideIn):
+    """Live 'Say these' checklist: what is covered so far in the dictation text."""
+    p = _patient(pid)
+    if body.stage == "query":
+        return guide.query_guide(body.text)
+    if body.stage == "discharge":
+        return guide.discharge_guide(body.text)
+    return guide.preauth_guide(body.text, p["payer"], p.get("suspected"))
+
+
+@app.post("/api/patients/{pid}/query")
+def query_reply(pid: str, body: QueryIn):
+    """Stage 2: turn the doctor's spoken reply into a query / enhancement response for the insurer or TPA."""
+    p = _patient(pid); c = _case(pid)
+    if not body.text.strip():
+        raise HTTPException(400, "Dictation is empty")
+    r = parser.parse(body.text)
+    f = r["fields"]
+    pre = (c["draft"] or {}).get("fields", {})
+    dx = (pre.get("diagnosis") or {}).get("value") or f["diagnosis"]["value"]
+    evidence = []
+    for k in ("vitals", "labs"):
+        v = f[k]["value"]
+        if v:
+            evidence += [f"{a}: {b}" for a, b in v.items()]
+    enh = {}
+    if f["los_days"]["value"]:
+        enh["additional_days"] = f["los_days"]["value"]
+    if f["estimated_cost"]["value"]:
+        enh["revised_estimate"] = f["estimated_cost"]["value"]
+    c["query"] = {
+        "at": _now(), "query": body.query.strip(), "text": body.text.strip(),
+        "to": "PM-JAY reviewer (via scheme portal)" if p["payer"] == "PM-JAY" else f"{p['payer']} / TPA medical team",
+        "subject": f"Reply to query: {p['name']}, {p['policy']}" + (" (enhancement request)" if enh else ""),
+        "diagnosis": dx, "reply": body.text.strip(), "evidence": evidence, "enhancement": enh or None,
+        "flags": r["flags"], "doctor": p["doctor"],
+    }
+    c["status"] = "Query reply ready"
+    c["audit"].append({"at": _now(), "event": "Query / enhancement reply drafted from dictation"})
+    return c
 
 
 def _structure(text: str) -> tuple[dict, list, str, str | None]:

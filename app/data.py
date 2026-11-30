@@ -7,19 +7,19 @@ published by PM-JAY, Star Health or HDFC ERGO.
 """
 
 PATIENTS = [
-    {"id": "p1", "name": "Lakshmi Devi", "age": 54, "sex": "F", "bed": "Ward B / Bed 12",
+    {"id": "p1", "suspected": "E11.10", "name": "Lakshmi Devi", "age": 54, "sex": "F", "bed": "Ward B / Bed 12",
      "payer": "PM-JAY", "policy": "PMJAY-AP-0042-7781", "complaint": "Vomiting, drowsy, high sugar",
      "doctor": "Dr. Ananya Rao (Medicine)"},
-    {"id": "p2", "name": "Ramesh Kumar", "age": 38, "sex": "M", "bed": "Ward A / Bed 4",
+    {"id": "p2", "suspected": "A90", "name": "Ramesh Kumar", "age": 38, "sex": "M", "bed": "Ward A / Bed 4",
      "payer": "Star Health", "policy": "STAR-FHO-2291-0045", "complaint": "Fever 4 days, body ache",
      "doctor": "Dr. Ananya Rao (Medicine)"},
-    {"id": "p3", "name": "Syed Imran", "age": 61, "sex": "M", "bed": "Emergency / Bay 2",
+    {"id": "p3", "suspected": "I21.9", "name": "Syed Imran", "age": 61, "sex": "M", "bed": "Emergency / Bay 2",
      "payer": "HDFC Ergo", "policy": "HDFCE-OPT-7710-3321", "complaint": "Chest pain, sweating",
      "doctor": "Dr. K. Srinivas (Cardiology)"},
-    {"id": "p4", "name": "Kavitha Reddy", "age": 29, "sex": "F", "bed": "Ward C / Bed 7",
+    {"id": "p4", "suspected": "K35.80", "name": "Kavitha Reddy", "age": 29, "sex": "F", "bed": "Ward C / Bed 7",
      "payer": "PM-JAY", "policy": "PMJAY-TS-1180-2290", "complaint": "Right lower abdominal pain",
      "doctor": "Dr. M. Prasad (Surgery)"},
-    {"id": "p5", "name": "Venkat Rao", "age": 70, "sex": "M", "bed": "Ward A / Bed 9",
+    {"id": "p5", "suspected": "J18.9", "name": "Venkat Rao", "age": 70, "sex": "M", "bed": "Ward A / Bed 9",
      "payer": "Star Health", "policy": "STAR-SNR-5521-8812", "complaint": "Cough, breathlessness",
      "doctor": "Dr. Ananya Rao (Medicine)"},
 ]
@@ -43,6 +43,22 @@ SAMPLE_DICTATIONS = {
            "respiratory rate 28, pulse 108. Chest x ray shows right lower lobe consolidation, WBC 16200, CRP 96. "
            "Diagnosis community acquired pneumonia. Plan IV ceftriaxone, oxygen support. HDU for 2 days then ward, "
            "total 6 days. Estimated 80 thousand."),
+}
+
+SUSPECTED_LABELS = {"E11.10": "Suspected DKA", "A90": "Suspected dengue", "I21.9": "Suspected heart attack (MI)",
+                    "K35.80": "Suspected appendicitis", "J18.9": "Suspected pneumonia"}
+
+# Stage 2 demo: a typical insurer / TPA query per patient (illustrative)
+SAMPLE_QUERIES = {
+    "p1": "Query from PM-JAY reviewer: Please justify ICU admission and share the ketone report.",
+    "p2": "Query from TPA: Share serial platelet counts and justify admission for dengue.",
+    "p3": "Enhancement review: Justify the ICU stay and the PTCA estimate; attach ECG and troponin.",
+    "p4": "Query from PM-JAY reviewer: Attach the USG report and confirm the planned procedure.",
+    "p5": "Query from TPA: Justify the HDU stay; share SpO2 on room air and the chest X-ray finding.",
+}
+QUERY_REPLY_SAMPLES = {
+    "p1": ("ICU needed because patient was drowsy with GRBS 486 and urine ketones positive, on insulin infusion "
+           "needing hourly sugar monitoring. Ketone report attached. Requesting 2 more days, revised estimate 85 thousand."),
 }
 
 DISCHARGE_SAMPLES = {

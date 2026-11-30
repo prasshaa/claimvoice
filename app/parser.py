@@ -25,11 +25,18 @@ SCRIPT_WORDS = {
     "बीपी": "bp", "पल्स": "pulse", "दिन": "din", "हज़ार": "hazaar", "हजार": "hazaar", "लाख": "lakh",
     "आईसीयू": "icu", "वार्ड": "ward", "प्लेटलेट": "platelet", "प्लेटलेट्स": "platelets", "डेंगू": "dengue",
     "मलेरिया": "malaria", "टाइफाइड": "typhoid", "निमोनिया": "pneumonia", "इंसुलिन": "insulin",
+    "डायग्नोसिस": "diagnosis", "डायबिटिक": "diabetic", "डायबिटीज़": "diabetes", "डायबिटीज": "diabetes",
+    "कीटोएसिडोसिस": "ketoacidosis", "कीटोन": "ketones", "कीटोन्स": "ketones", "पॉजिटिव": "positive", "पॉज़िटिव": "positive",
+    "नेगेटिव": "negative", "मेटफॉर्मिन": "metformin", "ट्रोपोनिन": "troponin", "ईसीजी": "ecg", "अपेंडिसाइटिस": "appendicitis",
+    "हार्ट अटैक": "heart attack", "जनरल": "general", "एडमिट": "admit", "एस्टीमेट": "estimate", "रुपये": "rupees",
+    "प्लान": "plan", "ऑक्सीजन": "oxygen", "सैचुरेशन": "saturation", "ब्लड प्रेशर": "blood pressure",
     # Telugu
     "జ్వరం": "jwaram", "జ్వరము": "jwaram", "నొప్పి": "noppi", "కడుపు": "kadupu", "దగ్గు": "daggu",
     "వాంతులు": "vanthulu", "ఆయాసం": "aayasam", "షుగర్": "sugar", "రోజులు": "rojulu", "వేలు": "velu",
     "నుండి": "nundi", "నుంచి": "nundi", "రెండు": "rendu", "మూడు": "moodu", "నాలుగు": "naalugu", "ఐదు": "aidu",
     "एक": "ek", "दो": "do", "तीन": "teen", "चार": "char", "पांच": "paanch", "पाँच": "paanch", "से": "se",
+    "డయాగ్నోసిస్": "diagnosis", "డెంగ్యూ": "dengue", "ప్లేట్లెట్స్": "platelets", "పాజిటివ్": "positive",
+    "ఇన్సులిన్": "insulin", "న్యుమోనియా": "pneumonia", "అడ్మిట్": "admit", "జనరల్": "general",
     "లక్ష": "lakh", "లక్షలు": "lakh", "ఐసీయూ": "icu", "వార్డు": "ward", "ఛాతి": "chest", "ఛాతీ": "chest",
 }
 
@@ -171,6 +178,7 @@ def parse_amount(low: str) -> tuple[int | None, str]:
 
 
 def parse_los(low: str) -> tuple[int | None, str]:
+    low = re.sub(r"\b(\d+|[a-z]+)\s+(?:more|extra|additional|aur|inka)\s+(days|day|din|rojulu)", r"\1 \2", low)
     total = re.search(r"(?:total(?: stay)?|overall)\D{0,10}(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)", low)
     m = total or re.search(r"\b(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)\b", low)
     # avoid "since 2 days" (history), prefer stays
