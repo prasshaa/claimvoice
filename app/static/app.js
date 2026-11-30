@@ -9,7 +9,6 @@ const LANGS = [
   { code: "hi-IN", label: "Hindi + English" },
   { code: "te-IN", label: "Telugu + English" },
 ];
-const MIC_SVG = '<svg viewBox="0 0 24 24"><path fill="currentColor" d="M12 14a3 3 0 0 0 3-3V5a3 3 0 0 0-6 0v6a3 3 0 0 0 3 3Zm5-3a5 5 0 0 1-10 0H5a7 7 0 0 0 6 6.92V21h2v-3.08A7 7 0 0 0 19 11h-2Z"/></svg>';
 const ORDER = ["diagnosis", "icd10", "history", "vitals", "labs", "procedure", "room_type", "los_days", "estimated_cost", "justification", "medications"];
 const VLABEL = { bp: "BP", pulse: "Pulse", spo2: "SpO2", temp: "Temp", rr: "RR" };
 const LLABEL = { blood_sugar: "Blood sugar", ketones: "Ketones", platelets: "Platelets", hb: "Hb", wbc: "WBC", creatinine: "Creatinine", crp: "CRP", hba1c: "HbA1c", ns1: "NS1/IgM", troponin: "Troponin", ecg: "ECG", usg: "USG", xray: "Chest X-ray", widal: "Widal", malaria: "Malaria test" };
@@ -21,14 +20,29 @@ async function api(path, opts = {}) {
   return data;
 }
 function toast(msg) {
+  document.querySelectorAll(".toast").forEach((x) => x.remove());
   const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
   document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
 }
-const payerBadge = (p) => `<span class="badge ${p === "PM-JAY" ? "b-pmjay" : p === "Star Health" ? "b-star" : "b-hdfc"}">${esc(p)}</span>`;
-const statusChip = (s) => {
-  const cls = /sent|Discharge/.test(s) ? "sent" : /Ready/.test(s) ? "ready" : /Needs/.test(s) ? "need" : "";
-  return `<span class="st ${cls}">${esc(s)}</span>`;
+const I = {
+  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg>',
+  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
+  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
+  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
+  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
+  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
+  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
+  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
+  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
 };
+const payerBadge = (p) => `<span class="pill ${p === "PM-JAY" ? "p-pmjay" : p === "Star Health" ? "p-star" : "p-hdfc"}">${esc(p)}</span>`;
+const STATUS_WORDS = { "Not started": "New", "Needs info": "Needs attention", "Ready for desk": "Ready to approve", "Pre-auth sent": "Sent to insurer", "Query reply ready": "Reply ready", "Discharge summary ready": "Discharge ready" };
+const statusChip = (s) => {
+  const cls = /sent|Discharge|Reply/.test(s) ? "s-done" : /Ready/.test(s) ? "s-ready" : /Needs/.test(s) ? "s-warn" : "s-new";
+  return `<span class="status ${cls}"><i></i>${esc(STATUS_WORDS[s] || s)}</span>`;
+};
+const initials = (n) => n.split(" ").map((x) => x[0]).slice(0, 2).join("");
+const MIC_SVG = I.mic;
 
 /* ---------------- Speech (Web Speech API) ---------------- */
 const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
@@ -72,83 +86,96 @@ async function route() {
 /* ---------------- Ward list ---------------- */
 async function renderWard() {
   const pts = await api("/api/patients");
+  const need = pts.filter((p) => !/sent|Discharge|Reply/.test(p.status)).length;
   app.innerHTML = `
-    <h1>Today's admissions</h1>
-    <p class="sub">Pick a patient, speak the clinical picture once, and ClaimVoice drafts the cashless pre-auth with everything the insurer will ask for.</p>
-    <div class="steps">
-      <div class="step"><b>Speak once</b>Doctor dictates with Wispr Flow in Hinglish or Telugu-English, guided by a "Say these" checklist. Browser mic as a one-language fallback.</div>
-      <div class="step"><b>1 · Pre-auth</b>Approval request at admission: fields filled with confidence colours, gaps and red flags caught, desk approves.</div>
-      <div class="step"><b>2 · Query / enhancement</b>Spoken reply when the insurer asks for more, or more days, ICU or cost are needed.</div>
-      <div class="step"><b>3 · Discharge + final bill</b>Discharge summary that goes with the final bill to settle the claim.</div>
+    <div class="pagehead">
+      <div><h1>Today's patients</h1><p class="sub">Speak once. ClaimVoice writes the insurance claim.</p></div>
+      <span class="pill soft">${need} need a claim</span>
     </div>
-    <div class="grid">${pts.map((p) => `
-      <a class="card pt" href="#/patient/${p.id}" aria-label="Open ${esc(p.name)}">
-        <div class="row between"><strong>${esc(p.name)}</strong>${payerBadge(p.payer)}</div>
-        <div class="muted">${p.age}${p.sex} · ${esc(p.bed)}</div>
-        <div>${esc(p.complaint)}</div>
-        <div class="row between"><span class="muted">${esc(p.doctor)}</span>${statusChip(p.status)}</div>
+    <div class="plist card">${pts.map((p) => `
+      <a class="prow" href="#/patient/${p.id}" aria-label="Open ${esc(p.name)}">
+        <span class="avatar">${esc(initials(p.name))}</span>
+        <span class="pmain"><strong>${esc(p.name)}</strong><small>${p.age} ${p.sex === "F" ? "F" : "M"} · ${esc(p.bed)}</small></span>
+        <span class="pcomp">${esc(p.complaint)}</span>
+        <span class="pins">${payerBadge(p.payer)}</span>
+        <span class="pstat">${statusChip(p.status)}</span>
+        <span class="chev">${I.chev}</span>
       </a>`).join("")}
+    </div>
+    <div class="journey-mini">
+      <span><b>1</b> Pre-auth</span><span class="ln"></span><span><b>2</b> Insurer questions</span><span class="ln"></span><span><b>3</b> Discharge</span>
     </div>`;
 }
 
 /* ---------------- Patient screen ---------------- */
 const STAGES = {
-  preauth: { n: 1, tab: "Pre-auth", go: "Structure it",
-    explain: (p) => `<b>Stage 1 · Pre-authorisation.</b> The approval request sent at admission to ${p.payer === "PM-JAY" ? "the PM-JAY reviewer (via the Arogyamitra desk and scheme portal)" : `${esc(p.payer)} or its TPA`}. Your dictation fills it.`,
-    placeholder: "Click here, hold Fn (Wispr Flow) and speak the case, e.g. \"54 saal ki female, sugar bahut high, GRBS 486, vomiting since 2 days…\"" },
-  query: { n: 2, tab: "Query / enhancement", go: "Draft reply",
-    explain: (p) => `<b>Stage 2 · Query or enhancement.</b> When the ${p.payer === "PM-JAY" ? "PM-JAY reviewer" : "insurer or TPA"} asks for more information, or the stay needs more days, ICU or a higher estimate. Your spoken reply goes back to them.`,
-    placeholder: "Click here, hold Fn and answer the query, e.g. \"ICU needed because patient drowsy, ketones positive, report attached…\"" },
-  discharge: { n: 3, tab: "Discharge + final bill", go: "Draft discharge summary",
-    explain: (p) => `<b>Stage 3 · Discharge summary + final bill.</b> Needed to settle the claim: the ${p.payer === "PM-JAY" ? "PM-JAY scheme" : "insurer or TPA"} receives this summary with the hospital's final bill (the bill comes from your billing system).`,
-    placeholder: "Click here, hold Fn and speak the hospital course, condition, discharge medicines and follow-up…" },
+  preauth: { n: 1, tab: "Pre-auth", title: "Describe the patient", go: "Create claim",
+    explain: (p) => `Approval request at admission, sent to ${p.payer === "PM-JAY" ? "PM-JAY" : esc(p.payer)}.`,
+    placeholder: "Click here, hold Fn and speak…  e.g. \"54 saal ki female, sugar bahut high, GRBS 486…\"" },
+  query: { n: 2, tab: "Insurer questions", title: "Answer the insurer", go: "Create reply",
+    explain: (p) => `When ${p.payer === "PM-JAY" ? "PM-JAY" : "the insurer"} asks for more, or you need extra days or ICU.`,
+    placeholder: "Click here, hold Fn and answer…  e.g. \"ICU needed because patient drowsy, ketones positive…\"" },
+  discharge: { n: 3, tab: "Discharge", title: "Summarise the stay", go: "Create discharge summary",
+    explain: () => `Goes with the final bill to settle the claim.`,
+    placeholder: "Click here, hold Fn and speak the course, medicines and follow-up…" },
 };
 const view = { mode: "preauth", item: null };
 let guideTimer = null;
+let currentPatient = null;
 
 async function renderPatient(pid) {
   const p = await api(`/api/patients/${pid}`);
   currentPatient = p;
   view.mode = "preauth"; view.item = null;
   app.innerHTML = `
-    <a class="back noprint" href="#/">← Ward list</a>
-    <div class="ptbar">
-      <div><h1>${esc(p.name)} <span class="muted" style="font-weight:400">${p.age}${p.sex}</span></h1>
-        <div class="row muted">${payerBadge(p.payer)} <span>${esc(p.policy)}</span> · <span>${esc(p.bed)}</span> · <span>${esc(p.doctor)}</span>${p.suspected_label ? ` · <span>${esc(p.suspected_label)}</span>` : ""}</div></div>
-      <div id="status">${statusChip(p.case.status)}</div>
-    </div>
-    <div class="journey noprint" role="tablist" aria-label="Claim journey">
-      <span class="jlabel">Claim journey</span>
-      ${Object.entries(STAGES).map(([k, s]) => `<button class="stage ${k === "preauth" ? "on" : ""}" data-mode="${k}" role="tab"><i>${s.n}</i>${s.tab}</button>`).join('<span class="arrow">→</span>')}
-    </div>
-    <div class="layout">
-      <section class="dictate-col">
-        <div class="card dictate" aria-label="Dictation">
-          <div class="explain" id="explain">${STAGES.preauth.explain(p)}</div>
-          <div id="itembar"></div>
-          <label for="dict" class="wlabel"><span class="wbadge">Wispr Flow</span> Dictate here: Hinglish and Telugu-English supported</label>
-          <textarea id="dict" placeholder="${esc(STAGES.preauth.placeholder)}"></textarea>
-          <div class="interim" id="interim"></div>
-          <button class="btn primary big" id="go">Structure it</button>
-          <div class="row" style="margin-top:6px">
-            <button class="btn ghost" id="sample">Load sample dictation</button>
-            <button class="btn ghost" id="clear">Clear</button>
-          </div>
-          <div class="fallback">
-            <div class="row between"><strong>No Wispr Flow? Use the browser mic</strong>
-              <button class="mic small" id="mic" aria-label="Start browser mic">${MIC_SVG}</button></div>
-            <div class="langs" role="group" aria-label="Mic language"><span class="muted">Mic language:</span>
+    <a class="back noprint" href="#/">${I.back} Patients</a>
+    <section class="card phead">
+      <span class="avatar lg">${esc(initials(p.name))}</span>
+      <div class="phinfo">
+        <h1>${esc(p.name)}</h1>
+        <div class="chips">
+          <span class="pill soft">${p.age} yrs · ${p.sex === "F" ? "Female" : "Male"}</span>
+          ${payerBadge(p.payer)}
+          ${p.suspected_label ? `<span class="pill soft">${esc(p.suspected_label.replace("Suspected ", ""))}?</span>` : ""}
+          <span class="pill soft">${esc(p.bed)}</span>
+        </div>
+      </div>
+      <div class="phright"><div id="status">${statusChip(p.case.status)}</div><small class="muted">${esc(p.doctor)}</small></div>
+    </section>
+
+    <nav class="stepper noprint" aria-label="Claim journey">
+      ${Object.entries(STAGES).map(([k, s], i) => `${i ? '<span class="sline"></span>' : ""}<button class="step ${k === "preauth" ? "on" : ""}" data-mode="${k}"><i>${s.n}</i><span>${s.tab}</span></button>`).join("")}
+    </nav>
+
+    <section class="work">
+      <div class="card dictate">
+        <div class="dhead">
+          <span class="dicon">${I.mic}</span>
+          <div><h2 id="dtitle">${STAGES.preauth.title}</h2><p class="muted" id="explain">${STAGES.preauth.explain(p)}</p></div>
+        </div>
+        <div id="itembar"></div>
+        <div class="wispr"><span class="kbd">Fn</span> Hold Fn to dictate with <b>Wispr Flow</b> · Hinglish &amp; Telugu-English welcome</div>
+        <textarea id="dict" aria-label="Dictation" placeholder="${esc(STAGES.preauth.placeholder)}"></textarea>
+        <div class="interim" id="interim"></div>
+        <div class="dactions">
+          <button class="btn primary big" id="go">${I.spark}<span>${STAGES.preauth.go}</span></button>
+          <button class="btn ghost" id="sample">Try a sample</button>
+          <button class="btn ghost" id="clear">Clear</button>
+        </div>
+        <details class="more fallback">
+          <summary>No Wispr Flow? Use the browser mic</summary>
+          <div class="fbrow">
+            <button class="mic small" id="mic" aria-label="Start browser mic">${I.mic}</button>
+            <div class="seg" role="group" aria-label="Mic language">
               ${LANGS.map((l) => `<button class="lang ${l.code === speech.lang ? "on" : ""}" data-lang="${l.code}">${l.label}</button>`).join("")}
             </div>
-            <div class="micstate" id="micstate">${SR ? "The browser mic hears one language at a time. Hindi + English and Telugu + English modes usually still catch English medical words. For true mixed speech, use Wispr Flow." : "Browser mic needs Chrome or Edge. Use Wispr Flow in the box above."}</div>
           </div>
-        </div>
-      </section>
-      <section class="out-col">
-        <div class="card guide" id="guide" aria-live="polite"></div>
-        <div id="out"></div>
-      </section>
-    </div>`;
+          <p class="muted tiny" id="micstate">${SR ? "Hears one language at a time. For mixed speech, use Wispr Flow." : "Needs Chrome or Edge. Use Wispr Flow instead."}</p>
+        </details>
+      </div>
+      <aside class="card guide" id="guide" aria-live="polite"></aside>
+    </section>
+    <section id="out"></section>`;
 
   const ta = $("#dict"), mic = $("#mic");
   speech.target = ta;
@@ -156,7 +183,7 @@ async function renderPatient(pid) {
   const idleNote = $("#micstate").textContent;
   speech.onState = (on) => {
     mic.classList.toggle("live", on);
-    $("#micstate").textContent = on ? `Listening in ${LANGS.find((l) => l.code === speech.lang).label}… tap the mic to stop` : idleNote;
+    $("#micstate").textContent = on ? `Listening (${LANGS.find((l) => l.code === speech.lang).label})… tap to stop` : idleNote;
   };
   mic.onclick = () => (speech.on ? stopMic() : startMic());
   app.querySelectorAll(".lang").forEach((b) => (b.onclick = () => {
@@ -164,7 +191,7 @@ async function renderPatient(pid) {
     app.querySelectorAll(".lang").forEach((x) => x.classList.toggle("on", x === b));
     if (speech.on) { stopMic(); startMic(); }
   }));
-  app.querySelectorAll(".stage").forEach((b) => (b.onclick = () => setMode(p, b.dataset.mode)));
+  app.querySelectorAll(".step").forEach((b) => (b.onclick = () => setMode(p, b.dataset.mode)));
   ta.addEventListener("input", () => { clearTimeout(guideTimer); guideTimer = setTimeout(() => refreshGuide(p), 350); });
   $("#sample").onclick = () => {
     ta.value = view.mode === "preauth" ? p.sample : view.mode === "query" ? (p.query_reply_sample || "Admission needed because symptoms are not settling with oral treatment. Reports attached. Requesting 1 more day.")
@@ -174,9 +201,9 @@ async function renderPatient(pid) {
   $("#clear").onclick = () => { ta.value = ""; ta.dispatchEvent(new Event("input")); };
   $("#go").onclick = async () => {
     const text = ta.value.trim();
-    if (!text) { toast("Dictate into the box first (Wispr Flow or the browser mic)."); return; }
+    if (!text) { toast("Speak into the box first."); ta.focus(); return; }
     stopMic();
-    const btn = $("#go"); const label = btn.textContent; btn.disabled = true; btn.innerHTML = '<span class="spinner"></span> Working…';
+    const btn = $("#go"); btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span><span>Working…</span>';
     try {
       if (view.mode === "discharge") p.case = await api(`/api/patients/${p.id}/discharge`, { method: "POST", body: { text } });
       else if (view.mode === "query") p.case = await api(`/api/patients/${p.id}/query`, { method: "POST", body: { text, query: $("#qtext")?.value || p.sample_query } });
@@ -187,8 +214,9 @@ async function renderPatient(pid) {
       }
       ta.value = ""; refreshGuide(p);
       renderOut(p);
+      $("#out").scrollIntoView({ behavior: "smooth", block: "start" });
     } catch (e) { toast(e.message); }
-    finally { btn.disabled = false; btn.textContent = label; }
+    finally { btn.disabled = false; btn.innerHTML = old; }
   };
   refreshGuide(p);
   renderOut(p);
@@ -196,16 +224,17 @@ async function renderPatient(pid) {
 
 function setMode(p, mode) {
   view.mode = mode; view.item = null; stopMic();
-  app.querySelectorAll(".stage").forEach((x) => x.classList.toggle("on", x.dataset.mode === mode));
+  app.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", x.dataset.mode === mode));
+  $("#dtitle").textContent = STAGES[mode].title;
   $("#explain").innerHTML = STAGES[mode].explain(p);
-  $("#go").textContent = STAGES[mode].go;
+  $("#go").innerHTML = `${I.spark}<span>${STAGES[mode].go}</span>`;
   $("#dict").placeholder = STAGES[mode].placeholder;
   $("#dict").value = ""; renderItemBar(); refreshGuide(p); renderOut(p);
 }
 
 async function refreshGuide(p) {
   const el = $("#guide"); if (!el) return;
-  if (view.item) { el.innerHTML = `<h3>Say just this</h3><p class="muted">${esc(view.item.label)}, e.g. "${esc(exampleFor(view.item.key))}"</p>`; return; }
+  if (view.item) { el.innerHTML = `<div class="ghead"><h3>Say just this</h3></div><p class="say1">${esc(view.item.label)}</p><p class="muted">e.g. “${esc(exampleFor(view.item.key))}”</p>`; return; }
   const typed = $("#dict")?.value || "";
   const c = p.case || {};
   const base = view.mode === "preauth" ? c.draft?.text : view.mode === "query" ? c.query?.text : c.discharge?.text;
@@ -213,40 +242,42 @@ async function refreshGuide(p) {
   let g;
   try { g = await api(`/api/patients/${p.id}/guide`, { method: "POST", body: { text, stage: view.mode } }); } catch (_) { return; }
   const pct = g.total ? Math.round((g.covered / g.total) * 100) : 0;
-  const compact = base && !typed.trim();
-  el.innerHTML = compact ? `<details><summary class="row between" style="cursor:pointer"><strong>${esc(g.title)}</strong><span class="gcount ${g.covered === g.total ? "full" : ""}">${g.covered}/${g.total} covered</span></summary><ul class="gl" style="margin-top:8px">${g.items.map((i) => `<li class="${i.done ? "done" : ""}"><span class="tick">${i.done ? "✓" : ""}</span><span><b>${esc(i.label)}</b></span></li>`).join("")}</ul></details>` : `
-    <div class="row between"><h3 style="margin:0">${esc(g.title)}</h3><span class="gcount ${g.covered === g.total ? "full" : ""}">${g.covered}/${g.total}</span></div>
-    ${g.subtitle ? `<div class="muted" style="margin:2px 0 6px">${esc(g.subtitle)}: what the reviewer will look for</div>` : ""}
+  const full = g.covered === g.total;
+  el.innerHTML = `
+    <div class="ghead"><h3>Say these</h3><span class="count ${full ? "full" : ""}">${g.covered}/${g.total}</span></div>
     <div class="gbar"><span style="width:${pct}%"></span></div>
     <ul class="gl">${g.items.map((i) => `
-      <li class="${i.done ? "done" : ""} ${i.required ? "" : "opt"}">
-        <span class="tick" aria-hidden="true">${i.done ? "✓" : ""}</span>
-        <span><b>${esc(i.label)}</b>${i.evidence ? ' <em class="ev">evidence</em>' : ""}${i.required ? "" : ' <em class="ev">if relevant</em>'}${!i.done && i.example ? `<small>e.g. "${esc(i.example)}"</small>` : ""}</span>
+      <li class="${i.done ? "done" : ""}" title="${i.example ? `e.g. ${esc(i.example)}` : ""}">
+        <span class="tick">${i.done ? I.check : ""}</span>
+        <span class="glabel">${esc(i.label.replace(" (GRBS/RBS)", "").replace("Urine/serum ketones result", "Ketones result"))}${i.required ? "" : ' <em>optional</em>'}</span>
       </li>`).join("")}</ul>
-    <div class="hint" style="margin:6px 0 0">Ticks update as you speak. After "${esc(STAGES[view.mode].go)}", anything still missing is listed again.</div>`;
+    <p class="muted tiny">${full ? "All covered." : "Ticks itself as you speak."}</p>`;
 }
 
 function renderItemBar() {
   const el = $("#itembar"); if (!el) return;
   if (!view.item) { el.innerHTML = ""; return; }
-  el.innerHTML = `<div class="itembar"><span>🎤 Dictating only: <strong>${esc(view.item.label)}</strong>, e.g. "${esc(exampleFor(view.item.key))}"</span><button class="chip" id="cancelItem">Cancel</button></div>`;
-  $("#cancelItem").onclick = () => { view.item = null; renderItemBar(); const p = currentPatient; if (p) refreshGuide(p); };
+  el.innerHTML = `<div class="itembar"><span>${I.mic} Just say: <b>${esc(view.item.label)}</b></span><button class="btn ghost sm" id="cancelItem">Cancel</button></div>`;
+  $("#cancelItem").onclick = () => { view.item = null; renderItemBar(); if (currentPatient) refreshGuide(currentPatient); };
 }
-let currentPatient = null;
 
 function exampleFor(k) {
   return ({ "labs.ketones": "urine ketones positive", "vitals.bp": "BP 110 by 70", "estimated_cost": "estimate 60 thousand", "los_days": "4 days",
     room_type: "admit in ICU", justification: "needs ICU because pH is low and patient is drowsy", procedure: "plan insulin infusion", icd10: "diagnosis diabetic ketoacidosis",
     diagnosis: "diagnosis dengue fever", history: "since 3 days, known diabetic for 10 years", vitals: "BP 120/80 pulse 90 SpO2 98", "labs.platelets": "platelets 45000",
     "labs.ns1": "NS1 positive", "labs.ecg": "ECG shows ST elevation", "labs.troponin": "troponin positive", "labs.usg": "USG abdomen shows inflamed appendix",
-    "labs.wbc": "WBC 14000", "vitals.pulse": "pulse 96", "vitals.temp": "temperature 101", "vitals.rr": "respiratory rate 24", "labs.hb": "Hb 11.5", "labs.xray": "chest x ray shows consolidation", "vitals.spo2": "SpO2 92", "labs.blood_sugar": "GRBS 420" })[k] || "…";
+    "labs.wbc": "WBC 14000", "vitals.pulse": "pulse 96", "vitals.temp": "temperature 101", "vitals.rr": "respiratory rate 24", "labs.hb": "Hb 11.5",
+    "labs.xray": "chest x ray shows consolidation", "vitals.spo2": "SpO2 92", "labs.blood_sugar": "GRBS 420" })[k] || "…";
 }
 
+const PLAIN = { diagnosis: "Diagnosis", icd10: "Diagnosis code", history: "History", vitals: "Vitals", labs: "Test results", procedure: "Treatment plan",
+  room_type: "Room", los_days: "Days in hospital", estimated_cost: "Estimated cost", justification: "Why admission is needed", medications: "Medicines" };
+
 function fmtValue(key, v, badPaths) {
-  if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return '<span class="none">Not dictated</span>';
+  if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return '<span class="none">Not mentioned</span>';
   if (key === "vitals" || key === "labs") {
     const L = key === "vitals" ? VLABEL : LLABEL;
-    return `<div class="kv">${Object.entries(v).map(([k, x]) => `<span class="${badPaths.has(`${key}.${k}`) ? "badv" : ""}">${esc(L[k] || k)}: ${esc(k === "spo2" ? x + "%" : k === "pulse" ? x + "/min" : k === "rr" ? x + "/min" : x)}</span>`).join("")}</div>`;
+    return `<div class="kv">${Object.entries(v).map(([k, x]) => `<span class="${badPaths.has(`${key}.${k}`) ? "badv" : ""}">${esc(L[k] || k)} <b>${esc(k === "spo2" ? x + "%" : x)}</b></span>`).join("")}</div>`;
   }
   if (key === "estimated_cost") return `₹${Number(v).toLocaleString("en-IN")}`;
   if (key === "los_days") return `${v} day${v == 1 ? "" : "s"}`;
@@ -260,77 +291,72 @@ function renderOut(p) {
   if (view.mode === "discharge") return renderDischarge(p);
   if (view.mode === "query") return renderQuery(p);
   const d = c.draft;
-  if (!d) {
-    out.innerHTML = `<div class="card empty slim"><h2>No pre-auth draft yet</h2><p>Click the box, hold Fn for Wispr Flow, and describe the case the way you would on rounds, in Hinglish or Telugu-English. The list above ticks off as you speak. Then press Structure it: ClaimVoice fills the ${esc(p.payer)} pre-auth and lists anything still missing.</p></div>`;
-    return;
-  }
-  const labels = CONFIG.field_labels;
+  if (!d) { out.innerHTML = ""; return; }
   const badPaths = new Set(d.flags.filter((f) => f.type === "impossible").map((f) => f.field));
   const badTop = new Set([...badPaths].map((x) => x.split(".")[0]));
-  const sent = /sent|Discharge/.test(c.status);
+  const sent = /sent|Discharge|Reply/.test(c.status);
+  const attention = d.flags.length + d.missing.length;
   out.innerHTML = `
-    <div class="card">
-      <div class="row between"><h2>Stage 1 · Pre-auth draft · ${esc(CONFIG.payers[p.payer].label)}</h2>
-        <span class="muted">${d.engine === "llm" ? "AI structured" : "Offline parser"} · ${esc(d.updated)}</span></div>
-      ${d.warning ? `<div class="flag suggestion">${esc(d.warning)}</div>` : ""}
-      <div class="legend noprint"><span><i class="c-high"></i>Heard clearly</span><span><i class="c-medium"></i>Inferred, please check</span><span><i class="c-low"></i>Missing or problem</span><span>Tap ✎ to correct</span></div>
-      ${d.flags.length ? `<div class="sec">${d.flags.map((f, i) => `
-        <div class="flag ${f.type}">
-          <span>${f.type === "suggestion" ? "🔎" : f.type === "impossible" ? "⛔" : "⚠️"} ${esc(f.message)}</span>
-          ${f.type === "suggestion" ? `<button class="chip" data-sug="${i}">Yes, ${esc(f.suggestion)}</button>` : `<button class="chip noprint" data-fix="${i}">🎤 Re-dictate</button>`}
-        </div>`).join("")}</div>` : ""}
-      <div class="sec">
-        <h3>Missing items (${d.missing.length})</h3>
-        ${d.missing.length ? `<ul class="miss">${d.missing.map((m, i) => `
-          <li><span><strong>${esc(m.label)}</strong><small>${esc(m.why)}</small></span>
-          <button class="btn" data-miss="${i}">🎤 Dictate</button></li>`).join("")}</ul>` : `<div class="allgood">✓ Nothing missing for ${esc(p.payer)}.</div>`}
+    <div class="card claim">
+      <div class="chead">
+        <div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Claim draft</h2><p class="muted">${esc(CONFIG.payers[p.payer]?.label || p.payer)} · pre-auth</p></div></div>
+        ${sent ? statusChip(c.status) : d.ready ? '<span class="status s-ready"><i></i>Ready to approve</span>' : `<span class="status s-warn"><i></i>${attention} to fix</span>`}
       </div>
-      <div class="sec fields">
-        ${ORDER.filter((k) => d.fields[k]).map((k) => {
+      ${d.warning ? `<p class="muted tiny">${esc(d.warning)}</p>` : ""}
+      ${attention ? `<div class="attn">
+        <h3>${I.alert} Needs your attention</h3>
+        ${d.flags.map((f, i) => `<div class="aitem ${f.type === "suggestion" ? "soft" : ""}">
+            <span>${f.type === "suggestion" ? `Did you mean <b>${esc(f.suggestion)}</b>?` : esc(f.message.replace(/ Insurers query this mismatch\.| Re-dictate\./g, ""))}</span>
+            ${f.type === "suggestion" ? `<button class="btn sm" data-sug="${i}">Use ${esc(f.suggestion)}</button>` : `<button class="btn sm" data-fix="${i}">${I.mic} Say it again</button>`}
+          </div>`).join("")}
+        ${d.missing.map((m, i) => `<div class="aitem"><span>Missing: <b>${esc(m.label)}</b></span><button class="btn sm" data-miss="${i}">${I.mic} Say it</button></div>`).join("")}
+      </div>` : `<div class="allgood">${I.shield} Nothing missing. Ready for the insurance desk.</div>`}
+      <div class="fgrid">
+        ${ORDER.filter((k) => d.fields[k] && k !== "icd10").map((k) => {
           const f = d.fields[k];
-          return `<div class="f ${badTop.has(k) ? "bad" : ""}">
-            <span class="dot c-${f.confidence}" title="Confidence: ${f.confidence}"></span>
-            <span class="flabel">${esc(labels[k] || k)}</span>
-            <span class="fval" data-val="${k}">${fmtValue(k, f.value, badPaths)}${f.source ? `<span class="src">heard: "${esc(f.source)}"</span>` : ""}</span>
-            ${["vitals", "labs", "medications"].includes(k) ? "<span></span>" : `<button class="btn ghost noprint" data-edit="${k}" aria-label="Edit ${esc(labels[k])}">✎</button>`}
+          const code = k === "diagnosis" && d.fields.icd10?.value ? ` <span class="code">${esc(d.fields.icd10.value)}</span>` : "";
+          return `<div class="fcell ${badTop.has(k) ? "bad" : ""} ${["justification", "history", "labs", "vitals", "diagnosis", "medications"].includes(k) ? "wide" : ""}">
+            <div class="flabel"><span class="dot c-${f.confidence}" title="${f.confidence === "high" ? "Heard clearly" : f.confidence === "medium" ? "Inferred, please check" : "Missing or needs a fix"}"></span>${esc(PLAIN[k] || k)}
+              ${["vitals", "labs", "medications"].includes(k) ? "" : `<button class="edit noprint" data-edit="${k}" title="Edit">Edit</button>`}</div>
+            <div class="fval" data-val="${k}">${fmtValue(k, f.value, badPaths)}${code}</div>
           </div>`;
         }).join("")}
       </div>
-      <div class="sec">
-        <h3>Original dictation</h3>
-        <div class="orig">${esc(d.text)}</div>
+      <div class="cfoot noprint">
+        ${sent ? `<div class="sentbox">${I.check} Approved ${esc(c.approved_at)} · sent to ${esc(p.payer)}</div><button class="btn" onclick="window.print()">${I.print} Print</button>`
+          : `<button class="btn primary big" id="approve" ${d.ready ? "" : "disabled"}>${I.shield}<span>Approve &amp; send to insurer</span></button>
+             <span class="muted tiny">${d.ready ? "Insurance desk step." : "Fix the items above first."}</span>`}
       </div>
-      <div class="sec noprint">
-        ${sent ? `<div class="sent">✓ Approved by insurance desk at ${esc(c.approved_at)}. Pre-auth marked as sent to ${esc(p.payer)}.</div>
-          <div class="row" style="margin-top:8px"><button class="btn" onclick="window.print()">Print / save PDF</button></div>`
-        : `<button class="btn primary big" id="approve" ${d.ready ? "" : "disabled"}>Desk: approve and send pre-auth</button>
-          <div class="hint">${d.ready ? "All required items present, no red flags." : "Approval unlocks when missing items and red flags are cleared."}</div>`}
-      </div>
-      <details class="sec"><summary class="muted">Audit trail (${c.audit.length})</summary>
-        <ol class="audit">${c.audit.map((a) => `<li>${esc(a.at)}: ${esc(a.event)}</li>`).join("")}</ol></details>
+      <details class="more">
+        <summary>Details</summary>
+        <div class="dgrid">
+          <div><h4>What the dots mean</h4><p class="tiny"><span class="dot c-high"></span> heard clearly &nbsp; <span class="dot c-medium"></span> inferred, please check &nbsp; <span class="dot c-low"></span> missing or needs a fix</p>
+            <h4>Where each answer came from</h4><ul class="src">${ORDER.filter((k) => d.fields[k]?.source).map((k) => `<li><b>${esc(PLAIN[k] || k)}:</b> “${esc(d.fields[k].source)}”</li>`).join("")}</ul></div>
+          <div><h4>What the doctor said</h4><div class="orig">${esc(d.text)}</div>
+            <h4>History</h4><ol class="audit">${c.audit.map((a) => `<li>${esc(a.at)}: ${esc(a.event)}</li>`).join("")}</ol>
+            <p class="tiny muted">Made with the ${d.engine === "llm" ? "AI" : "offline"} parser.</p></div>
+        </div>
+      </details>
     </div>`;
 
-  out.querySelectorAll("[data-miss]").forEach((b) => (b.onclick = () => {
-    view.item = d.missing[+b.dataset.miss]; renderItemBar(); refreshGuide(p);
-    $("#dict").value = ""; $("#dict").focus();
-    if (window.innerWidth < 860) $(".dictate").scrollIntoView({ behavior: "smooth" });
-  }));
+  const startItem = (item) => {
+    view.item = item; renderItemBar(); refreshGuide(p);
+    $("#dict").value = ""; $(".dictate").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#dict").focus(), 300);
+  };
+  out.querySelectorAll("[data-miss]").forEach((b) => (b.onclick = () => startItem(d.missing[+b.dataset.miss])));
   out.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => {
     const f = d.flags[+b.dataset.fix];
-    const key = f.field;
-    view.item = { key, label: (labels[key] || ({ "vitals.spo2": "SpO2", "vitals.bp": "Blood pressure", "vitals.pulse": "Pulse", "vitals.temp": "Temperature", "vitals.rr": "Respiratory rate", "labs.platelets": "Platelet count", "labs.blood_sugar": "Blood sugar", "labs.hb": "Hb" })[key] || key) };
-    renderItemBar(); refreshGuide(p); $("#dict").value = ""; $("#dict").focus();
-    if (window.innerWidth < 860) $(".dictate").scrollIntoView({ behavior: "smooth" });
+    startItem({ key: f.field, label: (PLAIN[f.field] || ({ "vitals.spo2": "SpO2", "vitals.bp": "Blood pressure", "vitals.pulse": "Pulse", "vitals.temp": "Temperature", "vitals.rr": "Breathing rate", "labs.platelets": "Platelet count", "labs.blood_sugar": "Blood sugar", "labs.hb": "Hb" })[f.field] || f.field) });
   }));
   out.querySelectorAll("[data-sug]").forEach((b) => (b.onclick = async () => {
     const f = d.flags[+b.dataset.sug];
     p.case = await api(`/api/patients/${p.id}/apply-suggestion`, { method: "POST", body: { original: f.original, suggestion: f.suggestion } });
-    toast(`Corrected to ${f.suggestion}`); renderOut(p);
+    toast(`Changed to ${f.suggestion}`); renderOut(p);
   }));
   out.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => {
     const k = b.dataset.edit; const cell = out.querySelector(`[data-val="${k}"]`);
     const cur = d.fields[k].value ?? "";
-    cell.innerHTML = `<input class="edit-in" value="${esc(cur)}" /> <div class="row" style="margin-top:6px"><button class="btn primary">Save</button><button class="btn ghost">Cancel</button></div>`;
+    cell.innerHTML = `<input class="edit-in" value="${esc(cur)}" /><div class="row" style="margin-top:6px"><button class="btn primary sm">Save</button><button class="btn ghost sm">Cancel</button></div>`;
     const inp = cell.querySelector("input"); inp.focus();
     const [save, cancel] = cell.querySelectorAll("button");
     cancel.onclick = () => renderOut(p);
@@ -339,47 +365,41 @@ function renderOut(p) {
   }));
   const ap = $("#approve");
   if (ap) ap.onclick = async () => {
-    try { p.case = await api(`/api/patients/${p.id}/approve`, { method: "POST" }); toast("Pre-auth approved and sent"); renderOut(p); }
+    try { p.case = await api(`/api/patients/${p.id}/approve`, { method: "POST" }); toast("Approved and sent"); renderOut(p); }
     catch (e) { toast(e.message); }
   };
 }
 
+const simpleRow = (l, v) => `<div class="fcell wide"><div class="flabel"><span class="dot c-${v ? "high" : "low"}"></span>${l}</div><div class="fval">${v ? esc(v) : '<span class="none">Not mentioned</span>'}</div></div>`;
+
 function renderDischarge(p) {
   const out = $("#out"); const ds = p.case.discharge;
-  if (!ds) { out.innerHTML = `<div class="card empty slim"><h2>Discharge summary</h2><p>Dictate the hospital course, condition, discharge medicines and follow-up. ClaimVoice drafts the summary that goes to the insurer with the final bill to settle the claim.</p></div>`; return; }
-  const row = (l, v) => `<div class="f"><span class="dot c-${v ? "high" : "low"}"></span><span class="flabel">${l}</span><span class="fval">${v ? esc(v) : '<span class="none">Not dictated</span>'}</span><span></span></div>`;
-  out.innerHTML = `<div class="card">
-    <div class="row between"><h2>Stage 3 · Discharge summary draft</h2><span class="muted">${esc(ds.at)}</span></div>
-    ${ds.flags.map((f) => `<div class="flag suggestion">🔎 ${esc(f.message)}</div>`).join("")}
-    <div class="fields sec">
-      ${row("Final diagnosis", ds.diagnosis)}${row("ICD-10", ds.icd10)}${row("Treatment given", ds.treatment)}
-      ${row("Condition at discharge", ds.condition)}${row("Discharge medication", ds.discharge_meds)}
-      ${row("Investigations at discharge", ds.labs_at_discharge ? Object.entries(ds.labs_at_discharge).map(([k, v]) => `${LLABEL[k] || k}: ${v}`).join(", ") : null)}
-      ${row("Follow-up", ds.follow_up)}
+  if (!ds) { out.innerHTML = ""; return; }
+  out.innerHTML = `<div class="card claim">
+    <div class="chead"><div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Discharge summary</h2><p class="muted">Send with the final bill</p></div></div><button class="btn noprint" onclick="window.print()">${I.print} Print</button></div>
+    ${ds.flags.length ? `<div class="attn">${ds.flags.map((f) => `<div class="aitem soft"><span>Did you mean <b>${esc(f.suggestion)}</b>?</span></div>`).join("")}</div>` : ""}
+    <div class="fgrid">
+      ${simpleRow("Diagnosis", ds.diagnosis + (ds.icd10 ? ` (${ds.icd10})` : ""))}${simpleRow("Treatment given", ds.treatment)}
+      ${simpleRow("Condition at discharge", ds.condition)}${simpleRow("Medicines", ds.discharge_meds)}
+      ${simpleRow("Results at discharge", ds.labs_at_discharge ? Object.entries(ds.labs_at_discharge).map(([k, v]) => `${LLABEL[k] || k}: ${v}`).join(", ") : null)}
+      ${simpleRow("Follow-up", ds.follow_up)}
     </div>
-    <div class="sec"><h3>Original dictation</h3><div class="orig">${esc(ds.text)}</div></div>
-    <div class="row sec noprint"><button class="btn" onclick="window.print()">Print / save PDF</button></div>
+    <details class="more"><summary>Details</summary><h4>What the doctor said</h4><div class="orig">${esc(ds.text)}</div></details>
   </div>`;
 }
 
 function renderQuery(p) {
   const out = $("#out"); const q = p.case.query;
-  const row = (l, v) => `<div class="f"><span class="dot c-${v ? "high" : "low"}"></span><span class="flabel">${l}</span><span class="fval">${v ? esc(v) : '<span class="none">Not dictated</span>'}</span><span></span></div>`;
-  out.innerHTML = `<div class="card">
-    <h2>Stage 2 · Query / enhancement</h2>
-    <label class="muted" for="qtext">Query received from the ${p.payer === "PM-JAY" ? "PM-JAY reviewer" : "insurer / TPA"} (demo, editable)</label>
-    <textarea id="qtext" style="min-height:64px">${esc(q ? q.query : p.sample_query)}</textarea>
-    ${q ? `<div class="sec">
-      <div class="row between"><h3 style="margin:0">Reply draft</h3><span class="muted">${esc(q.at)}</span></div>
-      ${q.flags.map((f) => `<div class="flag suggestion">🔎 ${esc(f.message)}</div>`).join("")}
-      <div class="fields">
-        ${row("To", q.to)}${row("Subject", q.subject)}${row("Diagnosis", q.diagnosis)}
-        ${row("Doctor's reply", q.reply)}${row("Supporting findings", q.evidence.length ? q.evidence.join(", ") : null)}
-        ${q.enhancement ? row("Enhancement requested", [q.enhancement.additional_days ? `${q.enhancement.additional_days} more day(s)` : "", q.enhancement.revised_estimate ? `revised estimate ₹${Number(q.enhancement.revised_estimate).toLocaleString("en-IN")}` : ""].filter(Boolean).join(", ")) : ""}
-        ${row("Signed", q.doctor)}
+  out.innerHTML = `<div class="card claim">
+    <div class="chead"><div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Insurer's question</h2><p class="muted">From ${p.payer === "PM-JAY" ? "the PM-JAY reviewer" : `${esc(p.payer)} / TPA`}</p></div></div>${q ? '<span class="status s-done"><i></i>Reply ready</span>' : ""}</div>
+    <textarea id="qtext" class="qbox" aria-label="Insurer question">${esc(q ? q.query : p.sample_query)}</textarea>
+    ${q ? `<div class="fgrid">
+        ${simpleRow("Your reply", q.reply)}
+        ${simpleRow("Supporting results", q.evidence.length ? q.evidence.join(", ") : null)}
+        ${q.enhancement ? simpleRow("Extra requested", [q.enhancement.additional_days ? `${q.enhancement.additional_days} more day(s)` : "", q.enhancement.revised_estimate ? `new estimate ₹${Number(q.enhancement.revised_estimate).toLocaleString("en-IN")}` : ""].filter(Boolean).join(" · ")) : ""}
       </div>
-      <div class="row sec noprint"><button class="btn" onclick="window.print()">Print / save PDF</button></div>
-    </div>` : `<p class="muted sec">Dictate your answer on the left. ClaimVoice turns it into a reply with the supporting findings and any extra days or revised estimate.</p>`}
+      <details class="more"><summary>Details</summary><p class="tiny"><b>To:</b> ${esc(q.to)}<br><b>Subject:</b> ${esc(q.subject)}<br><b>Diagnosis:</b> ${esc(q.diagnosis || "")}<br><b>Signed:</b> ${esc(q.doctor)} · ${esc(q.at)}</p></details>
+      <div class="cfoot noprint"><button class="btn" onclick="window.print()">${I.print} Print</button></div>` : `<p class="muted tiny">Answer it by speaking in the box above.</p>`}
   </div>`;
 }
 
@@ -387,9 +407,12 @@ function renderQuery(p) {
 (async function boot() {
   try {
     CONFIG = await api("/api/config");
-    const b = $("#banner");
-    if (CONFIG.banner) { b.textContent = `ⓘ ${CONFIG.banner}. Set OPENAI_API_KEY in .env to enable AI structuring.`; b.classList.remove("hidden"); }
-    else { b.textContent = `AI structuring on (${CONFIG.model}). Same safety checks run on every draft.`; b.classList.add("ok"); b.classList.remove("hidden"); }
+    const b = $("#modechip");
+    if (b) {
+      b.textContent = CONFIG.llm ? "AI on" : "Offline mode · AI key not set";
+      b.title = CONFIG.llm ? `AI structuring on (${CONFIG.model})` : `${CONFIG.banner}. Set OPENAI_API_KEY in .env to enable AI structuring.`;
+      b.classList.remove("hidden");
+    }
   } catch (e) { CONFIG = { field_labels: {}, payers: {} }; }
   route();
 })();
