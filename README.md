@@ -44,6 +44,8 @@ The clinical reasoning already exists. Doctors say it out loud on rounds. Nobody
 8. **Stage 2, query / enhancement**: a sample payer query is shown (editable). The doctor dictates the answer, and ClaimVoice drafts the reply with recipient, subject, supporting findings and any extra days or revised estimate.
 9. **Stage 3, discharge summary**: dictate the hospital course and get a structured summary (diagnosis, treatment, condition, discharge medicines, follow-up) for the final claim.
 
+![Say these guide ticking off as Wispr Flow dictation arrives](docs/guide.png)
+
 ![Pre-auth draft](docs/preauth.png)
 
 ## Try it in 60 seconds
