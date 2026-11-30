@@ -310,22 +310,31 @@ def parse_history(low: str) -> tuple[str | None, str]:
 def detect_drug_suggestions(low: str) -> tuple[list[str], list[dict]]:
     found, flags = [], []
     words = re.findall(r"[a-z]+", low)
-    candidates = set(words) | {a + b for a, b in zip(words, words[1:])} | {a + b + c for a, b, c in zip(words, words[1:], words[2:])}
-    for c in sorted(candidates):
-        if len(c) < 5:
+    grams = [(w, w) for w in words]
+    grams += [(a + b, f"{a} {b}") for a, b in zip(words, words[1:])]
+    grams += [(a + b + c, f"{a} {b} {c}") for a, b, c in zip(words, words[1:], words[2:])]
+    covered: set[str] = set()
+    # exact single-word drugs first, then words split by ASR ("met formin"), then fuzzy ("metaformin")
+    for joined, spoken in grams:
+        if joined in DRUGS and joined not in found:
+            found.append(joined)
+            if " " in spoken:
+                flags.append({"type": "suggestion", "field": "medications", "original": spoken,
+                              "suggestion": joined.capitalize(), "message": f"Heard '{spoken}'. Did you mean {joined.capitalize()}?"})
+                covered.update(spoken.split())
+    for joined, spoken in grams:
+        if len(joined) < 6 or joined in DRUGS or any(w in covered for w in spoken.split()):
             continue
-        if c in DRUGS:
-            if c not in found:
-                found.append(c)
+        if any(joined in d for d in found):
             continue
-        match = difflib.get_close_matches(c, DRUGS, n=1, cutoff=0.8)
+        match = difflib.get_close_matches(joined, DRUGS, n=1, cutoff=0.82)
         if match and match[0] not in words:
-            flags.append({"type": "suggestion", "field": "medications", "original": c,
+            flags.append({"type": "suggestion", "field": "medications", "original": spoken,
                           "suggestion": match[0].capitalize(),
-                          "message": f"Heard '{c}'. Did you mean {match[0].capitalize()}?"})
+                          "message": f"Heard '{spoken}'. Did you mean {match[0].capitalize()}?"})
+            covered.update(spoken.split())
             if match[0] not in found:
                 found.append(match[0])
-    # dedupe flags by suggestion
     uniq, seen = [], set()
     for f in flags:
         if f["suggestion"] not in seen:
