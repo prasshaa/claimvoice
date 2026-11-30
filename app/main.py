@@ -34,8 +34,12 @@ def _case(pid: str) -> dict:
     return CASES.setdefault(pid, {"status": "Not started", "dictations": [], "draft": None, "audit": []})
 
 
+IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
+
+
 def _now() -> str:
-    return dt.datetime.now().strftime("%d %b %Y, %H:%M")
+    """Timestamps in Indian Standard Time, whatever the server's clock zone."""
+    return dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")
 
 
 class StructureIn(BaseModel):
