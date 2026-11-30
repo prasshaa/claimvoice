@@ -201,7 +201,7 @@ def parse_vitals(low: str) -> tuple[dict, list[str]]:
     m = re.search(r"\b(?:pulse|heart rate|hr|pr)\D{0,8}(\d{2,3})", low)
     if m:
         v["pulse"] = int(m.group(1)); src.append(m.group(0).strip())
-    m = re.search(r"\b(?:spo2|sp o2|saturation|sats|oxygen saturation|o2 sat)\D{0,8}(\d{2,3})", low)
+    m = re.search(r"\b(?:spo2|sp o2|spo 2|sp02|s p o 2|s p o2|saturation|sats|oxygen saturation|o2 sat)\D{0,8}(\d{2,3})", low)
     if m:
         v["spo2"] = int(m.group(1)); src.append(m.group(0).strip())
     m = re.search(r"\b(?:temperature|temp)\D{0,8}(\d{2,3}(?:\.\d)?)\s*(f|c|degree)?", low) or \
@@ -225,7 +225,7 @@ def parse_labs(low: str) -> tuple[dict, list[str]]:
         if m:
             labs[key] = fmt(m); src.append(m.group(0).strip())
 
-    grab("blood_sugar", r"\b(?:grbs|rbs|cbg|blood sugar|sugar|glucose)\D{0,12}(\d{2,4})", lambda m: f"{m.group(1)} mg/dL")
+    grab("blood_sugar", r"\b(?:grbs|g r b s|grb s|rbs|cbg|blood sugar|sugar|glucose)\D{0,12}(\d{2,4})", lambda m: f"{m.group(1)} mg/dL")
     grab("ketones", r"\bketones?\D{0,10}(positive|negative|present|absent|\+{1,3})")
     grab("platelets", r"\bplatelets?(?: count)?\D{0,8}([\d.]+)\s*(lakh|thousand|k)?",
          lambda m: _fmt_platelets(m.group(1), m.group(2)))
