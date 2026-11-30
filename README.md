@@ -121,6 +121,6 @@ Wispr Flow is system-wide dictation: it types wherever the cursor is. ClaimVoice
 
 ## Built by
 
-**Vedula Prathyusha**, product manager. She took a multi-agent AI product to production at Arintra (healthcare revenue-cycle automation, raising the automation rate from 80% to 91%) and was a PM at MiQ.
+**Vedula Prathyusha**, product manager. She took a multi-agent AI product to production at Arintra, raising the automation rate from 80% to 91%, and was a PM at MiQ.
 
 MIT licensed.
