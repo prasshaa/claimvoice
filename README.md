@@ -4,7 +4,9 @@
 
 Built for the **India Runs on Voice** hackathon (Scaler × Wispr Flow), theme: healthcare access.
 
-![Ward list](docs/ward.png)
+▶ **Demo video (2:45):** https://youtu.be/FY8UTGbQN-k
+
+![Today's patients: the ward list with insurer and claim status](docs/ward.png)
 
 ## The problem
 
@@ -21,32 +23,38 @@ The clinical reasoning already exists. Doctors say it out loud on rounds. Nobody
 | Stage | What it is | Who receives it |
 |---|---|---|
 | **1 · Pre-auth** | The approval request sent at admission. The doctor's dictation fills it. | PM-JAY reviewer (via the Arogyamitra desk and scheme portal) or the insurer / TPA |
-| **2 · Query / enhancement** | The reply when the payer asks for more information, or the stay needs more days, ICU or a higher estimate | Same payer |
-| **3 · Discharge summary + final bill** | Needed to settle the claim. ClaimVoice drafts the summary; the final bill comes from the hospital's billing system. | Same payer, with the final bill |
+| **2 · Insurer questions** (query / enhancement) | The reply when the payer asks for more information, or the stay needs more days, ICU or a higher estimate | Same payer |
+| **3 · Discharge** (summary + final bill) | Needed to settle the claim. ClaimVoice drafts the summary; the final bill comes from the hospital's billing system. | Same payer, with the final bill |
 
 ## What the prototype does (one core flow, end to end)
 
-1. **Ward list**: 5 seeded demo patients across **PM-JAY**, **Star Health** and **HDFC ERGO**, each with a suspected diagnosis.
+1. **Today's patients**: 5 seeded demo patients across **PM-JAY**, **Star Health** and **HDFC ERGO**, each with a suspected diagnosis and a plain-language claim status (*New*, *Needs attention*, *Ready to approve*, *Sent to insurer*, *Reply ready*, *Discharge ready*).
 2. **Speak**:
-   - **Primary: Wispr Flow.** The big box is labelled *"Dictate here with Wispr Flow: Hinglish and Telugu-English supported"*. Click it, hold the Flow hotkey (Fn on Mac by default) and speak mixed-language naturally; Flow types it in.
-   - **Fallback: browser mic** (Web Speech API, Chrome/Edge). It hears **one language per session**: *Mic language: English (India) / Hindi + English / Telugu + English* (default Hindi + English). The Hindi and Telugu modes usually still catch English medical words, but the browser mic does **not** handle free code-switching. Use Wispr Flow for that.
-3. **"Say these" doctor guide**: before and during dictation, a checklist for this patient's insurer and suspected diagnosis: diagnosis, history, vitals (BP, pulse, SpO2), diagnosis-specific evidence (e.g. GRBS and ketones for DKA, platelets and NS1 for dengue, ECG and troponin for MI), planned treatment, medicines, room and why, expected days and estimated cost. Items **tick off live** as the text arrives (a debounced check runs the same parser on the server), so the doctor doesn't have to remember the list.
-4. **Structure it** produces the pre-auth draft: provisional diagnosis, ICD-10, duration and history, vitals, key investigations, planned procedure, room type, expected length of stay, estimated cost, medical-necessity justification and medicines mentioned.
-   - Every field has a **confidence colour** (green = heard clearly, amber = inferred, red = missing or a problem) plus the words it came from.
-   - The **original dictation** is shown alongside as the audit trail.
-5. **Safety net: what the insurer will query**:
-   - A **missing items** checklist from a hard-coded payer requirements map (`app/data.py`) plus diagnosis evidence.
-   - **Did you mean…?** chips for misheard drug names (e.g. "metaformin" → *Metformin*).
-   - **Impossible values** flagged red (SpO2 140%, BP 80/120, platelets in the wrong unit).
+   - **Primary: Wispr Flow.** The dictate card says *"Hold Fn to dictate with Wispr Flow · Hinglish & Telugu-English welcome"*. Click the box, hold the Flow hotkey (Fn on Mac by default) and speak mixed-language naturally; Flow types it in.
+   - **Fallback: browser mic** (Web Speech API, Chrome/Edge), tucked under *"No Wispr Flow? Use the browser mic"*. It hears **one language per session**: *English (India) / Hindi + English / Telugu + English* (default Hindi + English). The Hindi and Telugu modes usually still catch English medical words, but the browser mic does **not** handle free code-switching. Use Wispr Flow for that.
+3. **"Say these" doctor guide**: beside the dictate box, a checklist for this patient's insurer and suspected diagnosis: diagnosis, history, vitals (BP, pulse, SpO2), diagnosis-specific evidence (e.g. GRBS and ketones for DKA, platelets and NS1 for dengue, ECG and troponin for MI), planned treatment, medicines, room and why, expected days and estimated cost. Items **tick off live** as the text arrives (a debounced check runs the same parser on the server), so the doctor doesn't have to remember the list.
+4. **Create claim** produces the pre-auth draft (the claim draft): provisional diagnosis, ICD-10, duration and history, vitals, key investigations, planned procedure, room type, expected length of stay, estimated cost, medical-necessity justification and medicines mentioned.
+   - Every field has plain labels and a small **confidence dot** (green = heard clearly, amber = inferred, red = missing or a problem).
+   - Technical detail (the words each field came from, the original dictation, the history/audit trail and the dot legend) is folded into a collapsible **Details** section.
+5. **Needs your attention: what the insurer will query**, listed at the top of the draft:
+   - **Missing** items, from a checklist from a hard-coded payer requirements map (`app/data.py`) plus diagnosis evidence.
+   - **Did you mean…?** for misheard drug names (e.g. "metaformin" → *Metformin*), fixed with one tap on **Use Metformin**.
+   - **Impossible values** highlighted (SpO2 140%, BP 80/120, platelets in the wrong unit).
    - **Contradictions**: ICU care dictated but room type is General ward; SpO2 below 90% in a general ward.
-6. **Fix by voice**: tap **🎤 Dictate** on a missing item (or **Re-dictate** on a red flag) and speak only that item; it is merged into the draft.
-7. **Desk approves**: approval unlocks only when nothing is missing and there are no red flags. The case is marked *Pre-auth sent* with an audit trail (IST timestamps), and it can be printed or saved as a PDF.
-8. **Stage 2, query / enhancement**: a sample payer query is shown (editable). The doctor dictates the answer, and ClaimVoice drafts the reply with recipient, subject, supporting findings and any extra days or revised estimate.
-9. **Stage 3, discharge summary**: dictate the hospital course and get a structured summary (diagnosis, treatment, condition, discharge medicines, follow-up) for the final claim.
+6. **Fix by voice**: tap **Say it** on a missing item (or **Say it again** on a contradiction or impossible value). The dictate box shows *"Just say: …"*; speak only that item and tap **Create claim**; it is merged into the draft.
+7. **Desk approves**: **Approve & send to insurer** unlocks only when nothing needs attention (*"Nothing missing. Ready for the insurance desk."*). The case is marked *Sent to insurer* with an audit trail (IST timestamps), and it can be printed or saved as a PDF.
+8. **Step 2, Insurer questions** (query / enhancement): a sample payer query is shown (editable). The doctor dictates the answer, taps **Create reply**, and ClaimVoice drafts the reply with recipient, subject, supporting findings and any extra days or revised estimate.
+9. **Step 3, Discharge**: dictate the hospital course, tap **Create discharge summary** and get a structured summary (diagnosis, treatment, condition, discharge medicines, follow-up) for the final claim.
 
-![Say these guide ticking off as Wispr Flow dictation arrives](docs/guide.png)
+![Patient page: Wispr Flow dictate box with the Say these checklist ticking off](docs/guide.png)
 
-![Pre-auth draft](docs/preauth.png)
+![Claim draft with Needs your attention: Use Metformin, ICU vs general ward, missing ketones](docs/preauth.png)
+
+![All fixed by voice, approved and sent to the insurer](docs/approved.png)
+
+| Step 2 · Insurer questions | Step 3 · Discharge | Mobile |
+|---|---|---|
+| ![Reply to the insurer's question drafted from the doctor's voice answer](docs/query.png) | ![Discharge summary](docs/discharge.png) | ![Patient page on a phone](docs/mobile.png) |
 
 ## Try it in 60 seconds
 
@@ -56,17 +64,17 @@ docker compose up --build
 # open http://localhost:3000   (use Chrome or Edge for the live mic)
 ```
 
-No `.env` and no keys are needed. The app runs fully offline with the rule-based parser and shows the banner *"AI key not set, using offline parser"*.
+No `.env` and no keys are needed. The app runs fully offline with the rule-based parser and shows a small *"Offline mode · AI key not set"* chip in the top bar (hover it for details).
 
 ### Demo steps
 
-1. Open **Lakshmi Devi (PM-JAY)**. Note the **Claim journey** stages and the **Say these** list for suspected DKA.
-2. Click the Wispr Flow box, hold Fn and say the sample below in Hinglish, or tap **Load sample dictation**. Watch the list tick off; *ketones* stays unticked.
-3. Tap **Structure it**. You'll see the *Did you mean Metformin?* chip, a red **ICU vs General ward** contradiction, and **Urine/serum ketones result** under Missing items.
-4. Tap **Yes, Metformin**. Tap **🎤 Dictate** next to the ketones item and say *"urine ketones positive"*. Tap **Re-dictate** on the contradiction and say *"admit in ICU"*.
-5. The approve button unlocks. Tap **Desk: approve and send pre-auth**.
-6. Open **2 · Query / enhancement**, load the sample reply and tap **Draft reply**.
-7. Open **3 · Discharge + final bill**, load the sample and tap **Draft discharge summary**.
+1. Open **Lakshmi Devi (PM-JAY)**. Note the three-step progress bar (**Pre-auth → Insurer questions → Discharge**) and the **Say these** list for suspected DKA.
+2. Click the Wispr Flow box, hold Fn and say the sample below in Hinglish, or tap **Try a sample**. Watch the list tick off; *ketones* stays unticked.
+3. Tap **Create claim**. Under **Needs your attention** you'll see *Did you mean Metformin?*, the **ICU vs general ward** contradiction, and *Missing: Urine/serum ketones result*.
+4. Tap **Use Metformin**. Tap **Say it** next to the ketones item, say *"urine ketones positive"* and tap **Create claim**. Tap **Say it again** on the ICU item, say *"admit in ICU"* and tap **Create claim**.
+5. *Nothing missing* appears and the button unlocks. Tap **Approve & send to insurer**.
+6. Open step **2 · Insurer questions**, tap **Try a sample** and **Create reply**.
+7. Open step **3 · Discharge**, tap **Try a sample** and **Create discharge summary**.
 
 ### Sample dictation (Hinglish)
 
@@ -115,12 +123,12 @@ FastAPI (Python 3.12, port 3000)
 
 | Endpoint | What it does |
 |---|---|
-| `GET /api/config` | Whether AI is on, plus the offline banner text |
+| `GET /api/config` | Whether AI is on, plus the offline-mode note |
 | `GET /api/patients` · `GET /api/patients/{id}` | Ward list and case |
 | `POST /api/patients/{id}/structure` | `{text, lang, item?}`: full dictation, or one missing item merged into the draft |
 | `POST /api/patients/{id}/apply-suggestion` | Accept a "Did you mean…?" correction |
 | `POST /api/patients/{id}/edit` | Desk corrects a field by hand |
-| `POST /api/patients/{id}/approve` | Desk approval (409 until missing items and red flags are cleared) |
+| `POST /api/patients/{id}/approve` | Desk approval (409 until every *Needs your attention* item is cleared) |
 | `POST /api/patients/{id}/guide` | `{text, stage}`: live "Say these" checklist coverage (preauth / query / discharge) |
 | `POST /api/patients/{id}/query` | Stage 2: query / enhancement reply from dictation |
 | `POST /api/patients/{id}/discharge` | Stage 3: discharge summary from dictation |
