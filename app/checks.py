@@ -36,8 +36,11 @@ def say_items(fields: dict, package_say: list | None) -> list[dict]:
     keys = package_say or GENERIC_SAY
     out = []
     for k in keys:
-        if k == "plan":
-            done = bool(_get(fields, "procedure") or _get(fields, "justification"))
+        if k == "plan":  # an auto-drafted justification is not a plan the doctor said
+            done = bool(_get(fields, "procedure"))
+        elif k == "history":  # payers want complaints *with duration*; symptoms alone don't count
+            h = fields.get("history") or {}
+            done = bool(h.get("value")) and h.get("confidence") == "high"
         else:
             v = _get(fields, k)
             done = v not in (None, "", [], {})

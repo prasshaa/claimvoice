@@ -141,3 +141,8 @@ def test_audit(cl):
     cl.post("/api/cases/c2/notes", json={"text": "SpO2 93, afebrile"}, headers=DR)
     a = cl.get("/api/audit?case=c2").json()
     assert a[0]["action"] == "Daily note dictated" and a[0]["actor"] == "Dr. Rao"
+
+
+def test_evals_endpoint(cl):
+    r = cl.get("/api/evals").json()
+    assert r["n"] >= 150 and r["metrics"] and r["failure_modes"] and r["heldout"]["n"] == 16

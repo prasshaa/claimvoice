@@ -1,0 +1,4352 @@
+[
+ {
+  "id": "s001",
+  "set": "english",
+  "lang": "english",
+  "text": "40 year old female. Known diabetic on metformin, vomiting since 3 days and drowsy. BP 137/74, pulse 120, SpO2 95. GRBS 353. Urine ketones positive. ABG pH 7.13, bicarbonate 8. Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids. Keep in HDU because drowsy with severe acidosis. 3 days.",
+  "truth": {
+   "package": "MG059A",
+   "age": 40,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "137/74",
+   "spo2": 95,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s002",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "69 saal ka male patient. Known diabetic hai metformin pe, 4 din se ulti aur drowsy hai. BP 97/87, pulse 86, SpO2 99. GRBS 390 aaya. Urine ketones positive hai. ABG mein pH 7.19, bicarbonate 6. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion aur IV fluids start karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "truth": {
+   "package": "MG059A",
+   "age": 69,
+   "sex": "M",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "97/87",
+   "spo2": 99,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s003",
+  "set": "noisy",
+  "lang": "english",
+  "text": "74 year so old female known diabetic on metformin, vomiting since 5 days and drowsy bp basically 143/87, umm pulse rate 86, sat 96 grbs 444 urine ketones positive positive abg ph 7.15, bicarbonate 9 diagnosis diabetic ketoacidosis plan insulin infusion and iv iv fluids keep in hdu because drowsy with severe acidosis 3 days",
+  "truth": {
+   "package": "MG059A",
+   "age": 74,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "143/87",
+   "spo2": 96,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s004",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "27 year old female. BP 144/62, pulse 116, SpO2 94. GRBS 435. Urine ketones positive. ABG pH 7.14, bicarbonate 9. Diagnosis diabetic ketoacidosis. Keep in HDU because drowsy with severe acidosis. 3 days.",
+  "truth": {
+   "package": "MG059A",
+   "age": 27,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [
+    "history",
+    "plan"
+   ],
+   "dropped": [
+    "plan",
+    "history"
+   ],
+   "bp": "144/62",
+   "spo2": 94,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s005",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "55 saal ka female patient. BP 104/69, pulse 81, SpO2 94. GRBS 375 aaya. Urine ketones positive hai. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion aur IV fluids start karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "truth": {
+   "package": "MG059A",
+   "age": 55,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [
+    "history",
+    "labs.abg"
+   ],
+   "dropped": [
+    "labs.abg",
+    "history"
+   ],
+   "bp": "104/69",
+   "spo2": 94,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s006",
+  "set": "english",
+  "lang": "english",
+  "text": "30 year old female. Known diabetic on metformin, vomiting since 2 days and drowsy. BP 119/91, pulse 106, SpO2 98. GRBS 331. Urine ketones positive. ABG pH 7.19, bicarbonate 12. Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids. Keep in HDU because drowsy with severe acidosis. 3 days.",
+  "truth": {
+   "package": "MG059A",
+   "age": 30,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "119/91",
+   "spo2": 98,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s007",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "30 saal ka female patient. Known diabetic hai metformin pe, 2 din se ulti aur drowsy hai. BP 116/70, pulse 112, SpO2 99. GRBS 549 aaya. Urine ketones positive hai. ABG mein pH 7.12, bicarbonate 6. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion aur IV fluids start karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "truth": {
+   "package": "MG059A",
+   "age": 30,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "116/70",
+   "spo2": 99,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s008",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "27 saal ka male patient. Known diabetic hai metformin metformin pe, 5 you know din se ulti aur you know drowsy hai. BP 119/64, pulse 100, sat 96. GRBS 503 aaya. Urine ketones uh positive hai. umm ABG mein pH 7.13, bicarbonate bicarbonate 6. Diagnosis DKA, matlab diabetic ketoacidosis. uh Insulin Insulin infusion aur IV haan fluids start you know karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "truth": {
+   "package": "MG059A",
+   "age": 27,
+   "sex": "M",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "119/64",
+   "spo2": 96,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s009",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "55 year old female. Known diabetic on metformin, vomiting since 4 days and drowsy. BP 117/84, pulse 121, SpO2 94. Urine ketones positive. ABG pH 7.13, bicarbonate 11. Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids. 3 days.",
+  "truth": {
+   "package": "MG059A",
+   "age": 55,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [
+    "labs.blood_sugar",
+    "room_type"
+   ],
+   "dropped": [
+    "room_type",
+    "labs.blood_sugar"
+   ],
+   "bp": "117/84",
+   "spo2": 94,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s010",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "67 saal ka male patient. Known diabetic hai metformin pe, 5 din se ulti aur drowsy hai. BP 120/86, pulse 108, SpO2 98. GRBS 384 aaya. Urine ketones positive hai. ABG mein pH 7.10, bicarbonate 7. Diagnosis DKA, diabetic ketoacidosis. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "truth": {
+   "package": "MG059A",
+   "age": 67,
+   "sex": "M",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [
+    "plan"
+   ],
+   "dropped": [
+    "plan"
+   ],
+   "bp": "120/86",
+   "spo2": 98,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s011",
+  "set": "english",
+  "lang": "english",
+  "text": "75 year old female. Pain right lower abdomen since 6 days with vomiting. BP 109/87, pulse 113, temperature 100 F. USG shows inflamed appendix. WBC 12729. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days.",
+  "truth": {
+   "package": "SG017B",
+   "age": 75,
+   "sex": "F",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "109/87",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s012",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "63 saal ka male patient. 3 din se right lower pet mein dard aur ulti. BP 100/84, pulse 118, temperature 100 F. USG mein appendix inflamed hai. WBC 13310. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din.",
+  "truth": {
+   "package": "SG017B",
+   "age": 63,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "100/84",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s013",
+  "set": "noisy",
+  "lang": "english",
+  "text": "25 year old male. Pain right lower abdomen since 2 uh days with vomiting. basically BP matlab 110/87, pulse rate 114, temperature 100 100 F. USG shows inflamed appendix. WBC 15988. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days. umm",
+  "truth": {
+   "package": "SG017B",
+   "age": 25,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "110/87",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s014",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "72 year old male. Pain right lower abdomen since 5 days with vomiting. BP 124/66, pulse 112, temperature 100 F. USG shows inflamed appendix. WBC 18383. Diagnosis acute appendicitis. 2 days.",
+  "truth": {
+   "package": "SG017B",
+   "age": 72,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [
+    "plan"
+   ],
+   "dropped": [
+    "plan"
+   ],
+   "bp": "124/66",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s015",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "23 saal ka male patient. 3 din se right lower pet mein dard aur ulti. BP 123/62, pulse 109, temperature 100 F. USG mein appendix inflamed hai. Diagnosis acute appendicitis. 2 din.",
+  "truth": {
+   "package": "SG017B",
+   "age": 23,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [
+    "labs.wbc",
+    "plan"
+   ],
+   "dropped": [
+    "labs.wbc",
+    "plan"
+   ],
+   "bp": "123/62",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s016",
+  "set": "english",
+  "lang": "english",
+  "text": "50 year old male. Pain right lower abdomen since 3 days with vomiting. BP 123/85, pulse 81, temperature 100 F. USG shows inflamed appendix. WBC 17425. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days.",
+  "truth": {
+   "package": "SG017B",
+   "age": 50,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "123/85",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s017",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "58 saal ka male patient. 5 din se right lower pet mein dard aur ulti. BP 109/62, pulse 80, temperature 100 F. USG mein appendix inflamed hai. WBC 17931. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din.",
+  "truth": {
+   "package": "SG017B",
+   "age": 58,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "109/62",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s018",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "47 saal ka haan female patient so 6 din se right lower umm pet mein dard aur haan ulti bp 104/89, pulse rate 83, temperature 100 f usg mein appendix inflamed hai wbc wbc 16380 diagnosis acute acute appendicitis laparoscopic appendicectomy plan kiya hai 2 basically din",
+  "truth": {
+   "package": "SG017B",
+   "age": 47,
+   "sex": "F",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "104/89",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s019",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "76 year old male. Pain right lower abdomen since 2 days with vomiting. BP 103/83, pulse 83, temperature 100 F. USG shows inflamed appendix. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days.",
+  "truth": {
+   "package": "SG017B",
+   "age": 76,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [
+    "labs.wbc"
+   ],
+   "dropped": [
+    "labs.wbc"
+   ],
+   "bp": "103/83",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s020",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "61 saal ka male patient. USG mein appendix inflamed hai. WBC 13715. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din.",
+  "truth": {
+   "package": "SG017B",
+   "age": 61,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [
+    "history",
+    "vitals"
+   ],
+   "dropped": [
+    "vitals",
+    "history"
+   ],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s021",
+  "set": "english",
+  "lang": "english",
+  "text": "26 year old male. Chest pain since 5 hours, sweating. BP 133/78, pulse 121, SpO2 97. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. CAG shows 94 percent LAD block. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD. 3 days.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 26,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "133/78",
+   "spo2": 97,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s022",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "28 saal ka male patient. 6 ghante se seene mein dard, pasina. BP 130/84, pulse 97, SpO2 94. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 91 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 28,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "130/84",
+   "spo2": 94,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s023",
+  "set": "noisy",
+  "lang": "english",
+  "text": "65 basically 65 year old male chest pain since 2 hours, sweating bp umm 123/64, pulse 108, spo2 haan 98 ecg shows st elevation in v1 to v4 troponin umm positive haan 2d echo ef 40 percent matlab cag shows 94 umm percent haan lad block diagnosis acute anterior wall stemi plan ptca with drug eluting stent to lad 3 days",
+  "truth": {
+   "package": "MC011A2",
+   "age": 65,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "123/64",
+   "spo2": 98,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s024",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "24 year old male. Chest pain since 4 hours, sweating. BP 101/69, pulse 92, SpO2 99. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. CAG shows 94 percent LAD block. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 24,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "los_days"
+   ],
+   "dropped": [
+    "los_days"
+   ],
+   "bp": "101/69",
+   "spo2": 99
+  }
+ },
+ {
+  "id": "s025",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "33 saal ka male patient. 6 ghante se seene mein dard, pasina. BP 120/89, pulse 105, SpO2 96. ECG mein ST elevation V1 se V4. Echo mein EF 40 percent. CAG mein 96 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 33,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.troponin"
+   ],
+   "dropped": [
+    "labs.troponin"
+   ],
+   "bp": "120/89",
+   "spo2": 96,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s026",
+  "set": "english",
+  "lang": "english",
+  "text": "76 year old male. Chest pain since 2 hours, sweating. BP 97/66, pulse 104, SpO2 95. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. CAG shows 92 percent LAD block. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD. 3 days.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 76,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "97/66",
+   "spo2": 95,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s027",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "67 saal ka male patient. 4 ghante se seene mein dard, pasina. BP 102/87, pulse 111, SpO2 94. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 91 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 67,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "102/87",
+   "spo2": 94,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s028",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "75 uh saal ka female patient 2 ghante se seene umm mein dard, pasina bp 124/78, pulse 82, 82, sat 99 ecg mein haan st elevation elevation v1 se uh v4 v4 troponin positive so hai echo basically mein uh ef 40 percent haan cag cag mein 99 percent lad block diagnosis anterior wall mi, stemi uh ptca with drug eluting stent stent lad mein 3 din",
+  "truth": {
+   "package": "MC011A2",
+   "age": 75,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "124/78",
+   "spo2": 99,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s029",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "71 year old male. Chest pain since 5 hours, sweating. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD. 3 days.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 71,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.cag",
+    "vitals"
+   ],
+   "dropped": [
+    "vitals",
+    "labs.cag"
+   ],
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s030",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "43 saal ka female patient. 6 ghante se seene mein dard, pasina. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 90 percent LAD block. Diagnosis anterior wall MI, STEMI. 3 din.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 43,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "plan",
+    "vitals"
+   ],
+   "dropped": [
+    "plan",
+    "vitals"
+   ],
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s031",
+  "set": "english",
+  "lang": "english",
+  "text": "54 year old female. Chest pain since 2 hours. BP 99/86, pulse 123. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 54,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "99/86"
+  }
+ },
+ {
+  "id": "s032",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "66 saal ka female patient. 3 ghante se chest pain. BP 139/68, pulse 104. ECG mein inferior leads ST elevation. Troponin positive. Diagnosis inferior wall STEMI. PTCA bare metal stent ke saath.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 66,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "139/68"
+  }
+ },
+ {
+  "id": "s033",
+  "set": "noisy",
+  "lang": "english",
+  "text": "24 year old male chest pain since 5 hours bp 110/89, pulse rate 123 ecg shows uh st elevation so inferior leads troponin troponin positive diagnosis inferior wall stemi plan ptca with bare metal stent",
+  "truth": {
+   "package": "MC011A1",
+   "age": 24,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "110/89"
+  }
+ },
+ {
+  "id": "s034",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "61 year old female. Chest pain since 2 hours. BP 118/66, pulse 101. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 61,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.ecg"
+   ],
+   "dropped": [
+    "labs.ecg"
+   ],
+   "bp": "118/66"
+  }
+ },
+ {
+  "id": "s035",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "23 saal ka male patient. 6 ghante se chest pain. Troponin positive. Diagnosis inferior wall STEMI. PTCA bare metal stent ke saath.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 23,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.ecg",
+    "vitals"
+   ],
+   "dropped": [
+    "vitals",
+    "labs.ecg"
+   ]
+  }
+ },
+ {
+  "id": "s036",
+  "set": "english",
+  "lang": "english",
+  "text": "56 year old male. Chest pain since 2 hours. BP 142/84, pulse 99. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 56,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "142/84"
+  }
+ },
+ {
+  "id": "s037",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "41 saal ka male patient. 4 ghante se chest pain. BP 150/74, pulse 109. ECG mein inferior leads ST elevation. Troponin positive. Diagnosis inferior wall STEMI. PTCA bare metal stent ke saath.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 41,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "150/74"
+  }
+ },
+ {
+  "id": "s038",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "26 saal ka male patient. 4 ghante se chest pain. BP 109/83, pulse 121. ECG mein inferior inferior leads ST elevation. you know Troponin positive. Diagnosis inferior wall STEMI. PTCA uh bare metal stent ke saath.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 26,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "109/83"
+  }
+ },
+ {
+  "id": "s039",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "22 year old female. BP 119/91, pulse 95. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 22,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [
+    "history"
+   ],
+   "bp": "119/91"
+  }
+ },
+ {
+  "id": "s040",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "31 saal ka male patient. 5 ghante se chest pain. ECG mein inferior leads ST elevation. Troponin positive. Diagnosis inferior wall STEMI. PTCA bare metal stent ke saath.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 31,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ]
+  }
+ },
+ {
+  "id": "s041",
+  "set": "english",
+  "lang": "english",
+  "text": "40 year old female. Chest pain since 6 hours, came late to us. BP 130/65, pulse 82. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 40,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "130/65"
+  }
+ },
+ {
+  "id": "s042",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "63 saal ka female patient. 4 ghante se chest pain. BP 144/90, pulse 110. ECG mein ST elevation. Troponin positive. Diagnosis acute STEMI. Tenecteplase se thrombolysis karenge.",
+  "truth": {
+   "package": "MC020A",
+   "age": 63,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "144/90"
+  }
+ },
+ {
+  "id": "s043",
+  "set": "noisy",
+  "lang": "english",
+  "text": "27 year old female. Chest pain so since 5 hours, came late matlab to us. BP 131/82, pulse 104. haan ECG shows ST elevation. Troponin positive. Diagnosis Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath matlab lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 27,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "131/82"
+  }
+ },
+ {
+  "id": "s044",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "76 year old female. Chest pain since 2 hours, came late to us. BP 99/81, pulse 103. ECG shows ST elevation. Diagnosis acute STEMI.",
+  "truth": {
+   "package": "MC020A",
+   "age": 76,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.troponin",
+    "plan"
+   ],
+   "dropped": [
+    "plan",
+    "labs.troponin"
+   ],
+   "bp": "99/81"
+  }
+ },
+ {
+  "id": "s045",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "59 saal ka female patient. 4 ghante se chest pain. BP 129/63, pulse 96. ECG mein ST elevation. Diagnosis acute STEMI. Tenecteplase se thrombolysis karenge.",
+  "truth": {
+   "package": "MC020A",
+   "age": 59,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.troponin"
+   ],
+   "dropped": [
+    "labs.troponin"
+   ],
+   "bp": "129/63"
+  }
+ },
+ {
+  "id": "s046",
+  "set": "english",
+  "lang": "english",
+  "text": "76 year old female. Chest pain since 2 hours, came late to us. BP 133/81, pulse 116. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 76,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "133/81"
+  }
+ },
+ {
+  "id": "s047",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "31 saal ka female patient. 4 ghante se chest pain. BP 140/80, pulse 103. ECG mein ST elevation. Troponin positive. Diagnosis acute STEMI. Tenecteplase se thrombolysis karenge.",
+  "truth": {
+   "package": "MC020A",
+   "age": 31,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "140/80"
+  }
+ },
+ {
+  "id": "s048",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "65 saal ka male patient 6 ghante se chest pain bp 124/92, 124/92, pulse rate 117 ecg mein st elevation troponin umm positive diagnosis acute stemi tenecteplase se thrombolysis karenge",
+  "truth": {
+   "package": "MC020A",
+   "age": 65,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "124/92"
+  }
+ },
+ {
+  "id": "s049",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "71 year old male. Chest pain since 5 hours, came late to us. BP 127/72, pulse 91. Troponin positive. Diagnosis acute STEMI.",
+  "truth": {
+   "package": "MC020A",
+   "age": 71,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.ecg",
+    "plan"
+   ],
+   "dropped": [
+    "labs.ecg",
+    "plan"
+   ],
+   "bp": "127/72"
+  }
+ },
+ {
+  "id": "s050",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "31 saal ka male patient. 3 ghante se chest pain. BP 113/80, pulse 95. Troponin positive. Diagnosis acute STEMI. Tenecteplase se thrombolysis karenge.",
+  "truth": {
+   "package": "MC020A",
+   "age": 31,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [
+    "labs.ecg"
+   ],
+   "dropped": [
+    "labs.ecg"
+   ],
+   "bp": "113/80"
+  }
+ },
+ {
+  "id": "s051",
+  "set": "english",
+  "lang": "english",
+  "text": "54 year old male. Recurrent right upper abdominal pain since 3 months after fatty food. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 days.",
+  "truth": {
+   "package": "SG039C",
+   "age": 54,
+   "sex": "M",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s052",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "29 saal ka male patient. 3 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. Lap chole plan hai. 2 din.",
+  "truth": {
+   "package": "SG039C",
+   "age": 29,
+   "sex": "M",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s053",
+  "set": "noisy",
+  "lang": "english",
+  "text": "23 year old female uh recurrent right upper abdominal pain since basically 5 basically months after fatty food usg shows multiple gall stones with thick wall gallbladder diagnosis chronic calculous cholecystitis plan lap cholecystectomy 2 days",
+  "truth": {
+   "package": "SG039C",
+   "age": 23,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s054",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "46 year old female. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 days.",
+  "truth": {
+   "package": "SG039C",
+   "age": 46,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [
+    "history"
+   ],
+   "dropped": [
+    "history"
+   ],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s055",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "74 saal ka male patient. 5 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis.",
+  "truth": {
+   "package": "SG039C",
+   "age": 74,
+   "sex": "M",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [
+    "los_days",
+    "plan"
+   ],
+   "dropped": [
+    "los_days",
+    "plan"
+   ]
+  }
+ },
+ {
+  "id": "s056",
+  "set": "english",
+  "lang": "english",
+  "text": "22 year old female. Recurrent right upper abdominal pain since 3 months after fatty food. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 days.",
+  "truth": {
+   "package": "SG039C",
+   "age": 22,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s057",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "31 saal ka female patient. 6 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. Lap chole plan hai. 2 din.",
+  "truth": {
+   "package": "SG039C",
+   "age": 31,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s058",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "72 saal ka so female patient. 4 mahine se right upper haan pet mein dard, khana khane ke baad. you know USG mein multiple umm gall stones. Diagnosis cholelithiasis with colecystitis. Lap chole plan hai. 2 din.",
+  "truth": {
+   "package": "SG039C",
+   "age": 72,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s059",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "69 year old female. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy.",
+  "truth": {
+   "package": "SG039C",
+   "age": 69,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [
+    "history",
+    "los_days"
+   ],
+   "dropped": [
+    "los_days",
+    "history"
+   ]
+  }
+ },
+ {
+  "id": "s060",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "50 saal ka female patient. 5 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. 2 din.",
+  "truth": {
+   "package": "SG039C",
+   "age": 50,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [
+    "plan"
+   ],
+   "dropped": [
+    "plan"
+   ],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s061",
+  "set": "english",
+  "lang": "english",
+  "text": "75 year old female. Heavy menstrual bleeding since 4 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 75,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s062",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "54 saal ka female patient. 2 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge.",
+  "truth": {
+   "package": "SO010A",
+   "age": 54,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s063",
+  "set": "noisy",
+  "lang": "english",
+  "text": "25 year old female. Heavy menstrual bleeding since 3 months, Hb 8. USG shows shows bulky uterus with multiple fibroids. Diagnosis uh fibroid uterus you know with menorrhagia. Plan total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 25,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s064",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "78 year old female. Heavy menstrual bleeding since 5 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia.",
+  "truth": {
+   "package": "SO010A",
+   "age": 78,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [
+    "plan"
+   ],
+   "dropped": [
+    "plan"
+   ]
+  }
+ },
+ {
+  "id": "s065",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "64 saal ka female patient. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge.",
+  "truth": {
+   "package": "SO010A",
+   "age": 64,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [
+    "history"
+   ],
+   "dropped": [
+    "history"
+   ]
+  }
+ },
+ {
+  "id": "s066",
+  "set": "english",
+  "lang": "english",
+  "text": "53 year old female. Heavy menstrual bleeding since 5 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 53,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s067",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "69 saal ka female patient. 5 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge.",
+  "truth": {
+   "package": "SO010A",
+   "age": 69,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s068",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "65 saal ka female patient 2 2 mahine se heavy heavy bleeding, hb 8 usg mein bulky bulky uterus, multiple multiple fibroids diagnosis fibroid uterus abdominal hysterectomy karenge",
+  "truth": {
+   "package": "SO010A",
+   "age": 65,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s069",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "74 year old female. Heavy menstrual bleeding since 2 months, Hb 8. Diagnosis fibroid uterus with menorrhagia.",
+  "truth": {
+   "package": "SO010A",
+   "age": 74,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [
+    "labs.usg",
+    "plan"
+   ],
+   "dropped": [
+    "plan",
+    "labs.usg"
+   ]
+  }
+ },
+ {
+  "id": "s070",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "64 saal ka female patient. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge.",
+  "truth": {
+   "package": "SO010A",
+   "age": 64,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [
+    "history"
+   ],
+   "dropped": [
+    "history"
+   ]
+  }
+ },
+ {
+  "id": "s071",
+  "set": "english",
+  "lang": "english",
+  "text": "73 year old male. Fever since 4 days with body pain. BP 117/77, pulse 111, temperature 102 F. NS1 positive. Platelets 45000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. General ward. 4 days.",
+  "truth": {
+   "package": "MG004A",
+   "age": 73,
+   "sex": "M",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "117/77",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s072",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "30 saal ka female patient. 6 din se bukhar aur body pain. BP 146/73, pulse 84, temperature 102 F. NS1 positive aaya. Platelets 50000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din.",
+  "truth": {
+   "package": "MG004A",
+   "age": 30,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "146/73",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s073",
+  "set": "noisy",
+  "lang": "english",
+  "text": "46 year old female fever since 6 days with body uh pain bp 131/73, pulse 107, 107, temperature 102 so f ns1 positive platelets 90000 diagnosis dengue fever with thrombocytopaenia haan plan matlab iv umm fluids and platelet umm monitoring general ward 4 days",
+  "truth": {
+   "package": "MG004A",
+   "age": 46,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "131/73",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s074",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "45 year old female. Fever since 5 days with body pain. NS1 positive. Platelets 87000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. General ward. 4 days.",
+  "truth": {
+   "package": "MG004A",
+   "age": 45,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s075",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "45 saal ka female patient. 5 din se bukhar aur body pain. BP 127/66, pulse 94, temperature 102 F. Platelets 31000. Diagnosis dengue fever. General ward mein. 4 din.",
+  "truth": {
+   "package": "MG004A",
+   "age": 45,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [
+    "labs.ns1",
+    "plan"
+   ],
+   "dropped": [
+    "plan",
+    "labs.ns1"
+   ],
+   "bp": "127/66",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s076",
+  "set": "english",
+  "lang": "english",
+  "text": "42 year old male. Fever since 5 days with body pain. BP 150/73, pulse 114, temperature 102 F. NS1 positive. Platelets 82000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. General ward. 4 days.",
+  "truth": {
+   "package": "MG004A",
+   "age": 42,
+   "sex": "M",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "150/73",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s077",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "42 saal ka female patient. 6 din se bukhar aur body pain. BP 106/81, pulse 108, temperature 102 F. NS1 positive aaya. Platelets 77000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din.",
+  "truth": {
+   "package": "MG004A",
+   "age": 42,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "106/81",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s078",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "46 saal ka matlab ka female patient. 2 umm din se bukhar aur aur body pain. BP 103/74, pulse uh 97, temperature 102 F. NS1 umm positive aaya. so Platelets 84000. Diagnosis dengue fever. IV fluids aur platelet basically monitoring. General ward mein. mein. 4 din.",
+  "truth": {
+   "package": "MG004A",
+   "age": 46,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "103/74",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s079",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "55 year old male. Fever since 5 days with body pain. Platelets 52000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. General ward. 4 days.",
+  "truth": {
+   "package": "MG004A",
+   "age": 55,
+   "sex": "M",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [
+    "labs.ns1",
+    "vitals"
+   ],
+   "dropped": [
+    "labs.ns1",
+    "vitals"
+   ],
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s080",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "70 saal ka male patient. BP 111/68, pulse 90, temperature 102 F. NS1 positive aaya. Platelets 57000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din.",
+  "truth": {
+   "package": "MG004A",
+   "age": 70,
+   "sex": "M",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [
+    "history"
+   ],
+   "dropped": [
+    "history"
+   ],
+   "bp": "111/68",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s081",
+  "set": "english",
+  "lang": "english",
+  "text": "26 year old female. Cough and breathlessness since 5 days with fever. SpO2 81 percent on room air, BP 98/77, pulse 116. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 26,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "98/77",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s082",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "31 saal ka male patient. 5 din se khansi, saans phoolna aur bukhar. SpO2 80 percent room air pe, BP 114/73, pulse 94. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din.",
+  "truth": {
+   "package": "MG017A",
+   "age": 31,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "114/73",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s083",
+  "set": "noisy",
+  "lang": "english",
+  "text": "47 umm year old female. Cough and breathlessness since 5 matlab days with fever. SpO2 86 percent on on room air, BP 122/92, pulse 117. matlab Chest x ray shows right lower lobe consolidations. basically Diagnosis you know severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 47,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "122/92",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s084",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "73 year old male. Cough and breathlessness since 4 days with fever. SpO2 85 percent on room air, BP 139/90, pulse 120. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 73,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "labs.xray"
+   ],
+   "dropped": [
+    "labs.xray"
+   ],
+   "bp": "139/90",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s085",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "36 saal ka female patient. 3 din se khansi, saans phoolna aur bukhar. SpO2 89 percent room air pe, BP 109/78, pulse 94. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. HDU mein rakho, SpO2 low hai.",
+  "truth": {
+   "package": "MG017A",
+   "age": 36,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "los_days",
+    "plan"
+   ],
+   "dropped": [
+    "los_days",
+    "plan"
+   ],
+   "bp": "109/78",
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s086",
+  "set": "english",
+  "lang": "english",
+  "text": "43 year old male. Cough and breathlessness since 2 days with fever. SpO2 80 percent on room air, BP 96/83, pulse 97. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 43,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "96/83",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s087",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "22 saal ka female patient. 2 din se khansi, saans phoolna aur bukhar. SpO2 88 percent room air pe, BP 144/72, pulse 119. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din.",
+  "truth": {
+   "package": "MG017A",
+   "age": 22,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "144/72",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s088",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "70 saal ka male patient 5 din se khansi, saans matlab phoolna haan aur bukhar sat 89 percent room air pe, bp uh 101/86, pulse 81 chest x you know ray mein right lower lobe consolidations diagnosis severe matlab pneumonia pneumonia iv antibiotics basically aur uh oxygen support hdu mein mein rakho, spo2 low hai 4 din",
+  "truth": {
+   "package": "MG017A",
+   "age": 70,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "101/86",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s089",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "58 year old female. Cough and breathlessness since 2 days with fever. SpO2 87 percent on room air, BP 145/90, pulse 123. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 58,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "labs.xray"
+   ],
+   "dropped": [
+    "labs.xray"
+   ],
+   "bp": "145/90",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s090",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "47 saal ka female patient. 3 din se khansi, saans phoolna aur bukhar. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din.",
+  "truth": {
+   "package": "MG017A",
+   "age": 47,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s091",
+  "set": "english",
+  "lang": "english",
+  "text": "42 year old male. Cough with fever since 4 days. SpO2 95, BP 139/68, pulse 121. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics. General ward. 3 days.",
+  "truth": {
+   "package": "MG016A",
+   "age": 42,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "139/68",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s092",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "54 saal ka female patient. 6 din se khansi aur bukhar. SpO2 95, BP 104/66, pulse 107. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din.",
+  "truth": {
+   "package": "MG016A",
+   "age": 54,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "104/66",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s093",
+  "set": "noisy",
+  "lang": "english",
+  "text": "23 matlab year old male cough with fever uh since 6 days spo2 haan 95, bp 146/84, pulse 113 chest x ray matlab shows left lower zone consolidation so diagnosis basically community acquired pneumonia umm plan oral and iv antibiotics antibiotics general ward 3 so days",
+  "truth": {
+   "package": "MG016A",
+   "age": 23,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "146/84",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s094",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "42 year old female. Cough with fever since 6 days. SpO2 95, BP 118/62, pulse 103. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics.",
+  "truth": {
+   "package": "MG016A",
+   "age": 42,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "los_days",
+    "room_type"
+   ],
+   "dropped": [
+    "room_type",
+    "los_days"
+   ],
+   "bp": "118/62"
+  }
+ },
+ {
+  "id": "s095",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "61 saal ka female patient. 5 din se khansi aur bukhar. SpO2 95, BP 131/61, pulse 103. Diagnosis pneumonia. Antibiotics start karo. 3 din.",
+  "truth": {
+   "package": "MG016A",
+   "age": 61,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "labs.xray",
+    "room_type"
+   ],
+   "dropped": [
+    "room_type",
+    "labs.xray"
+   ],
+   "bp": "131/61",
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s096",
+  "set": "english",
+  "lang": "english",
+  "text": "72 year old male. Cough with fever since 5 days. SpO2 95, BP 119/81, pulse 90. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics. General ward. 3 days.",
+  "truth": {
+   "package": "MG016A",
+   "age": 72,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "119/81",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s097",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "24 saal ka male patient. 5 din se khansi aur bukhar. SpO2 95, BP 99/83, pulse 78. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din.",
+  "truth": {
+   "package": "MG016A",
+   "age": 24,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "99/83",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s098",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "34 saal ka male patient 5 5 din se khansi aur bukhar spo2 95, bp 108/92, pulse rate uh 89 x umm ray mein left lower zone consolidations diagnosis pneumonia antibiotics start karo umm general ward 3 din",
+  "truth": {
+   "package": "MG016A",
+   "age": 34,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "108/92",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s099",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "51 year old female. Cough with fever since 5 days. SpO2 95, BP 101/84, pulse 109. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics. General ward.",
+  "truth": {
+   "package": "MG016A",
+   "age": 51,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "los_days"
+   ],
+   "dropped": [
+    "los_days"
+   ],
+   "bp": "101/84",
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s100",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "78 saal ka male patient. 3 din se khansi aur bukhar. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din.",
+  "truth": {
+   "package": "MG016A",
+   "age": 78,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s101",
+  "set": "english",
+  "lang": "english",
+  "text": "38 year old male. Fever since 6 days with abdominal pain. BP 125/68, pulse 107, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 38,
+   "sex": "M",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "125/68",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s102",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "78 saal ka male patient. 4 din se bukhar aur pet dard. BP 122/69, pulse 114, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "truth": {
+   "package": "MG006A",
+   "age": 78,
+   "sex": "M",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "122/69",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s103",
+  "set": "noisy",
+  "lang": "english",
+  "text": "70 year uh old female. Fever you know since 2 days with abdominal pain. BP 118/81, pulse rate 113, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV uh ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 70,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "118/81",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s104",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "31 year old male. Fever since 3 days with abdominal pain. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 31,
+   "sex": "M",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [
+    "labs.widal",
+    "vitals"
+   ],
+   "dropped": [
+    "vitals",
+    "labs.widal"
+   ],
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s105",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "41 saal ka female patient. 4 din se bukhar aur pet dard. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "truth": {
+   "package": "MG006A",
+   "age": 41,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s106",
+  "set": "english",
+  "lang": "english",
+  "text": "39 year old female. Fever since 3 days with abdominal pain. BP 141/70, pulse 94, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 39,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "141/70",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s107",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "72 saal ka female patient. 6 din se bukhar aur pet dard. BP 131/88, pulse 97, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "truth": {
+   "package": "MG006A",
+   "age": 72,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "131/88",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s108",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "63 63 saal ka female patient 3 din se bukhar aur you know pet dard bp 124/87, pulse rate 111, matlab temperature 103 f widal positive hai diagnosis typhoid, enteric fever iv you know ceftriaxone umm shuru general ward so 3 din",
+  "truth": {
+   "package": "MG006A",
+   "age": 63,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "124/87",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s109",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "62 year old male. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 62,
+   "sex": "M",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [
+    "history",
+    "vitals"
+   ],
+   "dropped": [
+    "history",
+    "vitals"
+   ],
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s110",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "28 saal ka female patient. BP 104/61, pulse 94, temperature 103 F. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "truth": {
+   "package": "MG006A",
+   "age": 28,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [
+    "history",
+    "labs.widal"
+   ],
+   "dropped": [
+    "history",
+    "labs.widal"
+   ],
+   "bp": "104/61",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s111",
+  "set": "english",
+  "lang": "english",
+  "text": "59 year old male. Loose motions and vomiting since 2 days. BP 150/73, pulse 114. Sodium 135, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. General ward. 2 days.",
+  "truth": {
+   "package": "MG009A",
+   "age": 59,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "150/73",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s112",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "45 saal ka male patient. 2 din se loose motions aur ulti. BP 107/62, pulse 114. Sodium 131, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General ward. 2 din.",
+  "truth": {
+   "package": "MG009A",
+   "age": 45,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "107/62",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s113",
+  "set": "noisy",
+  "lang": "english",
+  "text": "68 year old male. Loose motions and vomiting since 4 days. BP 111/82, pulse rate 105. Sodium 130, potassium haan 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. uh General ward. 2 days.",
+  "truth": {
+   "package": "MG009A",
+   "age": 68,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "111/82",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s114",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "37 year old female. Loose motions and vomiting since 5 days. Sodium 135, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. General ward. 2 days.",
+  "truth": {
+   "package": "MG009A",
+   "age": 37,
+   "sex": "F",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s115",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "63 saal ka male patient. 5 din se loose motions aur ulti. BP 146/69, pulse 106. Sodium 138, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General ward.",
+  "truth": {
+   "package": "MG009A",
+   "age": 63,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [
+    "los_days"
+   ],
+   "dropped": [
+    "los_days"
+   ],
+   "bp": "146/69",
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s116",
+  "set": "english",
+  "lang": "english",
+  "text": "66 year old male. Loose motions and vomiting since 3 days. BP 105/87, pulse 89. Sodium 133, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. General ward. 2 days.",
+  "truth": {
+   "package": "MG009A",
+   "age": 66,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "105/87",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s117",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "57 saal ka female patient. 6 din se loose motions aur ulti. BP 108/91, pulse 102. Sodium 135, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General ward. 2 din.",
+  "truth": {
+   "package": "MG009A",
+   "age": 57,
+   "sex": "F",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "108/91",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s118",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "35 saal ka male patient 2 din se loose motions aur ulti bp bp 140/73, pulse 82 sodium 138, potassium 3.2 umm diagnosis acute gastroenteritis, moderate dehydration iv fluids aur ondansetron general ward 2 din",
+  "truth": {
+   "package": "MG009A",
+   "age": 35,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "140/73",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s119",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "69 year old male. Loose motions and vomiting since 3 days. BP 144/60, pulse 107. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. General ward.",
+  "truth": {
+   "package": "MG009A",
+   "age": 69,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [
+    "labs.electrolytes",
+    "los_days"
+   ],
+   "dropped": [
+    "los_days",
+    "labs.electrolytes"
+   ],
+   "bp": "144/60",
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s120",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "52 saal ka male patient. 2 din se loose motions aur ulti. Sodium 139, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. General ward. 2 din.",
+  "truth": {
+   "package": "MG009A",
+   "age": 52,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [
+    "plan",
+    "vitals"
+   ],
+   "dropped": [
+    "vitals",
+    "plan"
+   ],
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s121",
+  "set": "english",
+  "lang": "english",
+  "text": "77 year old female. High grade fever since 2 days with chills, malaria and dengue negative. BP 113/67, pulse 111, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics. General ward. 2 days.",
+  "truth": {
+   "package": "MG001A",
+   "age": 77,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "113/67",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s122",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "46 saal ka female patient. 2 din se tez bukhar, malaria dengue negative. BP 116/77, pulse 112, temperature 103 F. Diagnosis acute febrile illness. IV fluids aur paracetamol. General ward. 2 din.",
+  "truth": {
+   "package": "MG001A",
+   "age": 46,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "116/77",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s123",
+  "set": "noisy",
+  "lang": "english",
+  "text": "51 51 year old female. High grade grade fever so since 2 days with chills, malaria matlab and dengue negative. matlab BP 146/63, pulse 92, temperature 103 F. Diagnosis Diagnosis acute febrile illness. Plan IV fluids and antipyretics. General ward. 2 days.",
+  "truth": {
+   "package": "MG001A",
+   "age": 51,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "146/63",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s124",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "68 year old male. High grade fever since 3 days with chills, malaria and dengue negative. BP 124/90, pulse 86, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics.",
+  "truth": {
+   "package": "MG001A",
+   "age": 68,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [
+    "los_days",
+    "room_type"
+   ],
+   "dropped": [
+    "room_type",
+    "los_days"
+   ],
+   "bp": "124/90"
+  }
+ },
+ {
+  "id": "s125",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "31 saal ka female patient. 3 din se tez bukhar, malaria dengue negative. BP 117/92, pulse 107, temperature 103 F. Diagnosis acute febrile illness. 2 din.",
+  "truth": {
+   "package": "MG001A",
+   "age": 31,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [
+    "plan",
+    "room_type"
+   ],
+   "dropped": [
+    "room_type",
+    "plan"
+   ],
+   "bp": "117/92",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s126",
+  "set": "english",
+  "lang": "english",
+  "text": "23 year old male. High grade fever since 2 days with chills, malaria and dengue negative. BP 150/65, pulse 94, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics. General ward. 2 days.",
+  "truth": {
+   "package": "MG001A",
+   "age": 23,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "150/65",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s127",
+  "set": "hinglish",
+  "lang": "hinglish",
+  "text": "65 saal ka male patient. 5 din se tez bukhar, malaria dengue negative. BP 99/90, pulse 99, temperature 103 F. Diagnosis acute febrile illness. IV fluids aur paracetamol. General ward. 2 din.",
+  "truth": {
+   "package": "MG001A",
+   "age": 65,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "99/90",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s128",
+  "set": "noisy",
+  "lang": "hinglish",
+  "text": "41 saal so ka male patient. 6 basically din se tez basically bukhar, malaria dengue negative. BP 138/76, pulse 93, you know temperature 103 F. Diagnosis acute febrile illness. umm IV fluids aur so paracetamol. umm General ward. 2 din.",
+  "truth": {
+   "package": "MG001A",
+   "age": 41,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "138/76",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s129",
+  "set": "incomplete",
+  "lang": "english",
+  "text": "28 year old female. BP 143/88, pulse 96, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics. 2 days.",
+  "truth": {
+   "package": "MG001A",
+   "age": 28,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [
+    "history",
+    "room_type"
+   ],
+   "dropped": [
+    "history",
+    "room_type"
+   ],
+   "bp": "143/88",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s130",
+  "set": "incomplete",
+  "lang": "hinglish",
+  "text": "37 saal ka male patient. 4 din se tez bukhar, malaria dengue negative. Diagnosis acute febrile illness. IV fluids aur paracetamol. General ward. 2 din.",
+  "truth": {
+   "package": "MG001A",
+   "age": 37,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [
+    "vitals"
+   ],
+   "dropped": [
+    "vitals"
+   ],
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "m000",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed",
+  "text": "Bed 24, Lakshmi Devi. 40 saal ka male patient. 2 din se khansi aur bukhar. SpO2 95, BP 126/77, pulse 97. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din. Bed 18, Ravi Teja. 73 saal ka male patient. 4 ghante se seene mein dard, pasina. BP 144/74, pulse 84, SpO2 95. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 97 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Next patient, bed number 15 Gopal Krishna. 65 saal ka male patient. 2 ghante se chest pain. BP 129/78, pulse 78. ECG mein inferior leads ST elevation. Troponin positive. Diagnosis inferior wall STEMI. PTCA bare metal stent ke saath.",
+  "ward": [
+   {
+    "id": "r0p0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 24",
+    "package": "MG016A"
+   },
+   {
+    "id": "r0p1",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 18",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r0p2",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 15",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r0x0",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r0x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r0p0",
+    "r0p1",
+    "r0p2"
+   ],
+   "packages": [
+    "MG016A",
+    "MC011A2",
+    "MC011A1"
+   ]
+  }
+ },
+ {
+  "id": "m001",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "name_only",
+  "text": "Padma Kumari. 48 year old male. Cough and breathlessness since 6 days with fever. SpO2 81 percent on room air, BP 134/64, pulse 115. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days. Venkat Rao. 58 saal ka male patient. Known diabetic hai metformin pe, 3 din se ulti aur drowsy hai. BP 109/77, pulse 98, SpO2 97. GRBS 394 aaya. Urine ketones positive hai. ABG mein pH 7.15, bicarbonate 12. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion aur IV fluids start karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "ward": [
+   {
+    "id": "r1p0",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 19",
+    "package": "MG017A"
+   },
+   {
+    "id": "r1p1",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 18",
+    "package": "MG059A"
+   },
+   {
+    "id": "r1x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r1x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r1p0",
+    "r1p1"
+   ],
+   "packages": [
+    "MG017A",
+    "MG059A"
+   ]
+  }
+ },
+ {
+  "id": "m002",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed",
+  "text": "Bed 20, Venkat Rao. 48 saal ka male patient. 6 din se bukhar aur pet dard. BP 139/86, pulse 84, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din. Bed 7. 41 saal ka male patient. 5 din se khansi aur bukhar. SpO2 95, BP 132/62, pulse 116. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din. Next patient, bed number 22 Lakshmi Devi. 76 saal ka male patient. 2 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. Lap chole plan hai. 2 din.",
+  "ward": [
+   {
+    "id": "r2p0",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 20",
+    "package": "MG006A"
+   },
+   {
+    "id": "r2p1",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 7",
+    "package": "MG016A"
+   },
+   {
+    "id": "r2p2",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 22",
+    "package": "SG039C"
+   },
+   {
+    "id": "r2x0",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r2x1",
+    "name": "Suresh Babu",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r2p0",
+    "r2p1",
+    "r2p2"
+   ],
+   "packages": [
+    "MG006A",
+    "MG016A",
+    "SG039C"
+   ]
+  }
+ },
+ {
+  "id": "m003",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words",
+  "text": "bed number 18 Kavitha Reddy. 48 saal ka male patient. 6 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. Lap chole plan hai. 2 din. Next patient, bed number 25 Fatima Begum. 49 year old male. Cough and breathlessness since 4 days with fever. SpO2 89 percent on room air, BP 138/86, pulse 80. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. 4 days. Next patient, bed number 16 Ravi Teja. 47 year old female. High grade fever since 3 days with chills, malaria and dengue negative. BP 110/92, pulse 85, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics. General ward. 2 days. Next patient, bed number 10 Sunita Bai. 24 saal ka male patient. 2 din se khansi aur bukhar. SpO2 95, BP 121/80, pulse 118. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din.",
+  "ward": [
+   {
+    "id": "r3p0",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 18",
+    "package": "SG039C"
+   },
+   {
+    "id": "r3p1",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 25",
+    "package": "MG017A"
+   },
+   {
+    "id": "r3p2",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 16",
+    "package": "MG001A"
+   },
+   {
+    "id": "r3p3",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 10",
+    "package": "MG016A"
+   },
+   {
+    "id": "r3x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r3x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r3p0",
+    "r3p1",
+    "r3p2",
+    "r3p3"
+   ],
+   "packages": [
+    "SG039C",
+    "MG017A",
+    "MG001A",
+    "MG016A"
+   ]
+  }
+ },
+ {
+  "id": "m004",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_and_name",
+  "text": "Bed 9, Sunita Bai. 27 saal ka male patient. 6 ghante se seene mein dard, pasina. BP 96/65, pulse 85, SpO2 95. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 94 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Bed 23, Suresh Babu. 61 year old female. Pain right lower abdomen since 4 days with vomiting. BP 121/73, pulse 79, temperature 100 F. USG shows inflamed appendix. WBC 14169. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days.",
+  "ward": [
+   {
+    "id": "r4p0",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 9",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r4p1",
+    "name": "Suresh Babu",
+    "bed": "Ward A / Bed 23",
+    "package": "SG017B"
+   },
+   {
+    "id": "r4x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r4x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r4p0",
+    "r4p1"
+   ],
+   "packages": [
+    "MC011A2",
+    "SG017B"
+   ]
+  }
+ },
+ {
+  "id": "m005",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words+noisy",
+  "text": "bed number 24 kavitha reddy uh 48 year old female so chest pain since 5 hours, came basically late late to us bp 114/73, pulse 123 ecg shows st matlab elevation troponin positive diagnosis acute stemi plan thrombolysis with tenecteplase, tenecteplase, cath lab not matlab available next patient, bed basically number 20 lakshmi devi 48 year old matlab female cough with fever since 2 days sat 95, you know bp 120/63, 120/63, pulse uh 104 chest x ray umm shows left you know lower zone consolidations diagnosis community acquired basically pneumonia plan oral and iv antibiotics antibiotics general ward matlab 3 days days next patient, bed number 21 venkat rao basically 58 year umm old haan male fever basically since 5 days with body pain bp 127/91, haan pulse 119, temperature so 102 f ns1 positive platelets 64000 diagnosis dengue fever with thrombocytopenia plan iv fluids and haan platelet monitoring general umm ward 4 days next patient, bed number you know 13 fatima matlab begum 43 year old male high grade fever since 5 days with chills, malaria and dengue negative bp 144/88, pulse 117, you know temperature umm 103 f diagnosis acute febrile illness plan you know iv fluids so and antipyretics general ward 2 basically days",
+  "ward": [
+   {
+    "id": "r5p0",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 24",
+    "package": "MC020A"
+   },
+   {
+    "id": "r5p1",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 20",
+    "package": "MG016A"
+   },
+   {
+    "id": "r5p2",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 21",
+    "package": "MG004A"
+   },
+   {
+    "id": "r5p3",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 13",
+    "package": "MG001A"
+   },
+   {
+    "id": "r5x0",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r5x1",
+    "name": "Suresh Babu",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r5p0",
+    "r5p1",
+    "r5p2",
+    "r5p3"
+   ],
+   "packages": [
+    "MC020A",
+    "MG016A",
+    "MG004A",
+    "MG001A"
+   ]
+  }
+ },
+ {
+  "id": "m006",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words+noisy",
+  "text": "bed number so 12 arjun naidu 68 year old female cough and breathlessness basically since since 2 uh days with fever sat 81 percent on room air, air, bp haan 116/85, pulse pulse rate 88 chest you know x ray shows right lower lobe consolidation diagnosis severe pneumonia plan iv antibiotics and so oxygen support hdu because spo2 uh is low 4 4 days next patient, bed number 17 mohammed rafi 53 year old male chest pain since 6 so hours bp 132/87, pulse 105 ecg shows st elevation inferior leads troponin positive diagnosis inferior wall stemi you know plan ptca ptca with bare metal stent next umm patient, bed you know number 4 matlab syed imran so 35 year year old male umm fever since 6 days matlab with abdominal you know pain bp 98/88, pulse 95, temperature 103 f widal positive diagnosis uh enteric fever plan you know iv ceftriaxone ceftriaxone general ward 3 days next patient, bed number 18 ravi teja 49 saal ka female patient 5 mahine se heavy matlab bleeding, hb 8 uh usg mein bulky uterus, multiple fibroids haan diagnosis diagnosis fibroid umm uterus uterus abdominal hysterectomy karenge",
+  "ward": [
+   {
+    "id": "r6p0",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 12",
+    "package": "MG017A"
+   },
+   {
+    "id": "r6p1",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 17",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r6p2",
+    "name": "Syed Imran",
+    "bed": "Ward A / Bed 4",
+    "package": "MG006A"
+   },
+   {
+    "id": "r6p3",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 18",
+    "package": "SO010A"
+   },
+   {
+    "id": "r6x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r6x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r6p0",
+    "r6p1",
+    "r6p2",
+    "r6p3"
+   ],
+   "packages": [
+    "MG017A",
+    "MC011A1",
+    "MG006A",
+    "SO010A"
+   ]
+  }
+ },
+ {
+  "id": "m007",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_and_name+noisy",
+  "text": "Bed 9, Ravi Teja. 40 year umm old male. Fever since 6 days with body pain. BP 145/65, basically pulse rate 91, umm temperature 102 F. NS1 positive. Platelets 46000. Diagnosis dengue fever with thrombocytopaenia. Plan IV fluids and platelet basically monitoring. General ward. 4 days. Bed 4, Arjun Naidu. 52 saal ka you know female patient. 5 din haan se basically bukhar aur pet dard. BP 105/73, pulse 102, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "ward": [
+   {
+    "id": "r7p0",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 9",
+    "package": "MG004A"
+   },
+   {
+    "id": "r7p1",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 4",
+    "package": "MG006A"
+   },
+   {
+    "id": "r7x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r7x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r7p0",
+    "r7p1"
+   ],
+   "packages": [
+    "MG004A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m008",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_and_name",
+  "text": "Bed 1, Ramesh Kumar. 22 saal ka female patient. 6 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge. Bed 11, Fatima Begum. 72 saal ka male patient. 6 din se right lower pet mein dard aur ulti. BP 139/63, pulse 117, temperature 100 F. USG mein appendix inflamed hai. WBC 17809. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din. Bed 13, Mohammed Rafi. 75 saal ka female patient. 3 ghante se seene mein dard, pasina. BP 104/77, pulse 89, SpO2 97. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 90 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Bed 27, Syed Imran. 31 saal ka male patient. 5 din se khansi, saans phoolna aur bukhar. SpO2 86 percent room air pe, BP 102/69, pulse 100. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din.",
+  "ward": [
+   {
+    "id": "r8p0",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 1",
+    "package": "SO010A"
+   },
+   {
+    "id": "r8p1",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 11",
+    "package": "SG017B"
+   },
+   {
+    "id": "r8p2",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 13",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r8p3",
+    "name": "Syed Imran",
+    "bed": "Ward A / Bed 27",
+    "package": "MG017A"
+   },
+   {
+    "id": "r8x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r8x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r8p0",
+    "r8p1",
+    "r8p2",
+    "r8p3"
+   ],
+   "packages": [
+    "SO010A",
+    "SG017B",
+    "MC011A2",
+    "MG017A"
+   ]
+  }
+ },
+ {
+  "id": "m009",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "bed 11 matlab 25 saal ka male uh patient 2 2 ghante so se chest pain bp 104/84, basically pulse 117 ecg mein haan st elevation troponin positive diagnosis acute matlab stemi tenecteplase se thrombolysis karenge bed matlab 17 36 saal ka female patient 4 ghante se chest matlab pain bp 99/67, pulse basically 91 matlab ecg mein inferior leads st elevation umm troponin positive diagnosis diagnosis inferior wall matlab stemi ptca bare metal stent haan ke saath bed 16 60 saal ka male patient 2 din se tez basically bukhar, malaria you know dengue negative bp 143/73, pulse pulse 94, so temperature 103 f diagnosis acute febrile illness iv fluids aur paracetamol umm general ward so 2 din bed basically 25 37 you know year old male matlab cough with fever since 3 days spo2 spo2 95, so bp 109/79, pulse 102 chest umm x ray shows haan left lower basically zone consolidations diagnosis diagnosis community acquired umm pneumonia plan oral matlab and iv antibiotics general ward matlab 3 3 days",
+  "ward": [
+   {
+    "id": "r9p0",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 11",
+    "package": "MC020A"
+   },
+   {
+    "id": "r9p1",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 17",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r9p2",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 16",
+    "package": "MG001A"
+   },
+   {
+    "id": "r9p3",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 25",
+    "package": "MG016A"
+   },
+   {
+    "id": "r9x0",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r9x1",
+    "name": "Suresh Babu",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r9p0",
+    "r9p1",
+    "r9p2",
+    "r9p3"
+   ],
+   "packages": [
+    "MC020A",
+    "MC011A1",
+    "MG001A",
+    "MG016A"
+   ]
+  }
+ },
+ {
+  "id": "m010",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "bed 3 52 52 year old female chest pain since so 6 hours, hours, came late to us matlab bp 119/65, pulse 111 ecg shows st elevation troponin positive diagnosis acute stemi stemi plan thrombolysis thrombolysis with tenecteplase, tenecteplase, cath lab lab not available bed 5 56 year old haan male basically fever since 3 days with body pain bp 110/79, pulse 91, temperature 102 102 f ns1 positive platelets haan 64000 diagnosis dengue fever with basically thrombocytopaenia plan iv haan fluids and platelet monitoring matlab general uh ward 4 days bed 24 38 saal ka female patient 6 ghante se chest pain bp 133/90, pulse 83 ecg mein inferior leads basically st elevation troponin positive diagnosis inferior wall stemi ptca bare metal stent ke saath",
+  "ward": [
+   {
+    "id": "r10p0",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 3",
+    "package": "MC020A"
+   },
+   {
+    "id": "r10p1",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 5",
+    "package": "MG004A"
+   },
+   {
+    "id": "r10p2",
+    "name": "Prakash Rao",
+    "bed": "Ward A / Bed 24",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r10x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r10x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r10p0",
+    "r10p1",
+    "r10p2"
+   ],
+   "packages": [
+    "MC020A",
+    "MG004A",
+    "MC011A1"
+   ]
+  }
+ },
+ {
+  "id": "m011",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only",
+  "text": "Bed 14. 44 year old male. Chest pain since 5 hours, came late to us. BP 144/64, pulse 81. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available. Bed 27. 38 saal ka female patient. 3 din se right lower pet mein dard aur ulti. BP 143/69, pulse 83, temperature 100 F. USG mein appendix inflamed hai. WBC 18430. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din. Bed 20. 62 saal ka male patient. 4 din se loose motions aur ulti. BP 118/66, pulse 112. Sodium 139, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General ward. 2 din. Bed 21. 70 year old female. Fever since 6 days with abdominal pain. BP 140/73, pulse 116, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "ward": [
+   {
+    "id": "r11p0",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 14",
+    "package": "MC020A"
+   },
+   {
+    "id": "r11p1",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 27",
+    "package": "SG017B"
+   },
+   {
+    "id": "r11p2",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 20",
+    "package": "MG009A"
+   },
+   {
+    "id": "r11p3",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 21",
+    "package": "MG006A"
+   },
+   {
+    "id": "r11x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r11x1",
+    "name": "Suresh Babu",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r11p0",
+    "r11p1",
+    "r11p2",
+    "r11p3"
+   ],
+   "packages": [
+    "MC020A",
+    "SG017B",
+    "MG009A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m012",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_and_name",
+  "text": "Bed 23, Suresh Babu. 60 year old female. Heavy menstrual bleeding since 3 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy. Bed 17, Ravi Teja. 32 saal ka female patient. 5 din se right lower pet mein dard aur ulti. BP 101/78, pulse 109, temperature 100 F. USG mein appendix inflamed hai. WBC 13038. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din. Bed 29, Meena Kumari. 36 saal ka female patient. 3 din se bukhar aur body pain. BP 98/74, pulse 86, temperature 102 F. NS1 positive aaya. Platelets 49000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din.",
+  "ward": [
+   {
+    "id": "r12p0",
+    "name": "Suresh Babu",
+    "bed": "Ward A / Bed 23",
+    "package": "SO010A"
+   },
+   {
+    "id": "r12p1",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 17",
+    "package": "SG017B"
+   },
+   {
+    "id": "r12p2",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 29",
+    "package": "MG004A"
+   },
+   {
+    "id": "r12x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r12x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r12p0",
+    "r12p1",
+    "r12p2"
+   ],
+   "packages": [
+    "SO010A",
+    "SG017B",
+    "MG004A"
+   ]
+  }
+ },
+ {
+  "id": "m013",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words+noisy",
+  "text": "bed number 12 Fatima Begum. haan 58 year old male. Recurrent right upper abdominal pain since uh 4 months after fatty food. food. USG USG shows multiple gall so stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 days. Next so patient, bed number 9 haan Lakshmi Devi. Devi. 34 you know year old uh female. Cough and breathlessness since 3 days so with fever. sat 80 percent on room air, BP 117/60, pulse rate 103. 103. Chest x ray shows right so lower lobe consolidation. Diagnosis severe pneumonia. you know Plan IV antibiotics and and oxygen support. HDU because SpO2 is low. low. 4 days.",
+  "ward": [
+   {
+    "id": "r13p0",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 12",
+    "package": "SG039C"
+   },
+   {
+    "id": "r13p1",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 9",
+    "package": "MG017A"
+   },
+   {
+    "id": "r13x0",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r13x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r13p0",
+    "r13p1"
+   ],
+   "packages": [
+    "SG039C",
+    "MG017A"
+   ]
+  }
+ },
+ {
+  "id": "m014",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed+noisy",
+  "text": "Lakshmi Devi. 33 saal ka female patient. 4 4 din se right lower pet mein dard aur ulti. BP 121/75, pulse 111, uh temperature basically 100 F. uh USG mein appendix uh inflamed hai. WBC 17514. Diagnosis acute appendicitis. Laparoscopic appendicectomy plan kiya hai. 2 din. Next patient, bed number 25 Suresh Babu. 53 year old male. Cough and breathlessness since 2 matlab days with fever. sat 80 percent you know on room air, air, BP 145/78, pulse umm 103. you know Chest x ray shows right lower you know lobe lobe consolidations. Diagnosis severe pneumonia. Plan so IV antibiotics and basically oxygen support. HDU because matlab SpO2 is low. 4 days. Bed 16, Ramesh Kumar. 23 saal ka female patient. 2 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge. Fatima Begum. 58 so saal ka male patient. 6 so din se bukhar uh aur body pain. BP 150/60, pulse haan 111, temperature 102 F. NS1 NS1 positive aaya. Platelets 70000. Diagnosis dengue fever. basically IV you know fluids aur platelet monitoring. you know General ward mein. 4 din.",
+  "ward": [
+   {
+    "id": "r14p0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 24",
+    "package": "SG017B"
+   },
+   {
+    "id": "r14p1",
+    "name": "Suresh Babu",
+    "bed": "Ward A / Bed 25",
+    "package": "MG017A"
+   },
+   {
+    "id": "r14p2",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 16",
+    "package": "SO010A"
+   },
+   {
+    "id": "r14p3",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 17",
+    "package": "MG004A"
+   },
+   {
+    "id": "r14x0",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r14x1",
+    "name": "Syed Imran",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r14p0",
+    "r14p1",
+    "r14p2",
+    "r14p3"
+   ],
+   "packages": [
+    "SG017B",
+    "MG017A",
+    "SO010A",
+    "MG004A"
+   ]
+  }
+ },
+ {
+  "id": "m015",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only",
+  "text": "Bed 8. 22 saal ka male patient. 3 ghante se seene mein dard, pasina. BP 115/88, pulse 89, SpO2 99. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 99 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Bed 27. 59 year old female. Cough with fever since 3 days. SpO2 95, BP 138/72, pulse 109. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics. General ward. 3 days. Bed 17. 42 year old male. Fever since 3 days with abdominal pain. BP 132/62, pulse 97, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "ward": [
+   {
+    "id": "r15p0",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 8",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r15p1",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 27",
+    "package": "MG016A"
+   },
+   {
+    "id": "r15p2",
+    "name": "Anjali Sharma",
+    "bed": "Ward A / Bed 17",
+    "package": "MG006A"
+   },
+   {
+    "id": "r15x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r15x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r15p0",
+    "r15p1",
+    "r15p2"
+   ],
+   "packages": [
+    "MC011A2",
+    "MG016A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m016",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed",
+  "text": "Bed 6. 53 saal ka male patient. 5 din se khansi, saans phoolna aur bukhar. SpO2 81 percent room air pe, BP 122/73, pulse 99. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din. Next patient, bed number 2 Sunita Bai. 62 saal ka male patient. 6 din se loose motions aur ulti. BP 102/82, pulse 83. Sodium 133, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General ward. 2 din. Bed 13, Kavitha Reddy. 49 year old female. Cough with fever since 5 days. SpO2 95, BP 144/69, pulse 117. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral and IV antibiotics. General ward. 3 days.",
+  "ward": [
+   {
+    "id": "r16p0",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 6",
+    "package": "MG017A"
+   },
+   {
+    "id": "r16p1",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 2",
+    "package": "MG009A"
+   },
+   {
+    "id": "r16p2",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 13",
+    "package": "MG016A"
+   },
+   {
+    "id": "r16x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r16x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r16p0",
+    "r16p1",
+    "r16p2"
+   ],
+   "packages": [
+    "MG017A",
+    "MG009A",
+    "MG016A"
+   ]
+  }
+ },
+ {
+  "id": "m017",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words",
+  "text": "bed number 9 Arjun Naidu. 56 year old male. Chest pain since 6 hours, came late to us. BP 102/90, pulse 102. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available. Next patient, bed number 22 Sunita Bai. 75 year old female. Heavy menstrual bleeding since 3 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy. Next patient, bed number 24 Ravi Teja. 30 year old female. Known diabetic on metformin, vomiting since 2 days and drowsy. BP 108/72, pulse 92, SpO2 99. GRBS 345. Urine ketones positive. ABG pH 7.11, bicarbonate 9. Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids. Keep in HDU because drowsy with severe acidosis. 3 days.",
+  "ward": [
+   {
+    "id": "r17p0",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 9",
+    "package": "MC020A"
+   },
+   {
+    "id": "r17p1",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 22",
+    "package": "SO010A"
+   },
+   {
+    "id": "r17p2",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 24",
+    "package": "MG059A"
+   },
+   {
+    "id": "r17x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r17x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r17p0",
+    "r17p1",
+    "r17p2"
+   ],
+   "packages": [
+    "MC020A",
+    "SO010A",
+    "MG059A"
+   ]
+  }
+ },
+ {
+  "id": "m018",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "Bed 13. 35 saal ka male patient. 6 din se khansi, so saans phoolna aur aur bukhar. SpO2 81 matlab percent room air pe, BP 149/71, pulse so 98. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. basically IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din. Bed haan 8. 31 saal ka umm male patient. umm Known Known diabetic hai metformin pe, 3 din se ulti aur drowsy hai. BP 122/75, pulse 87, 87, SpO2 97. GRBS 543 aaya. you know Urine key tones positive hai. ABG mein pH 7.12, bicarbonate 12. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion infusion aur IV fluids start karo. HDU basically HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din. Bed 23. 42 saal ka female patient. 4 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, uterus, multiple multiple fibroids. Diagnosis fibroid uterus. haan Abdominal hysterectomy karenge. so Bed 21. matlab 43 year old female. umm Fever Fever since 5 5 days umm with so abdominal pain. umm BP 134/63, umm pulse 101, matlab temperature 103 F. Widal positive. Diagnosis Diagnosis enteric fever. Plan IV basically ceftriaxone. General matlab ward. 3 days.",
+  "ward": [
+   {
+    "id": "r18p0",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 13",
+    "package": "MG017A"
+   },
+   {
+    "id": "r18p1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 8",
+    "package": "MG059A"
+   },
+   {
+    "id": "r18p2",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 23",
+    "package": "SO010A"
+   },
+   {
+    "id": "r18p3",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 21",
+    "package": "MG006A"
+   },
+   {
+    "id": "r18x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r18x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r18p0",
+    "r18p1",
+    "r18p2",
+    "r18p3"
+   ],
+   "packages": [
+    "MG017A",
+    "MG059A",
+    "SO010A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m019",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only",
+  "text": "Bed 13. 55 saal ka male patient. 6 ghante se seene mein dard, pasina. BP 135/76, pulse 100, SpO2 95. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 92 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Bed 4. 38 saal ka female patient. 5 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge. Bed 6. 51 saal ka male patient. 2 din se bukhar aur pet dard. BP 105/84, pulse 103, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din.",
+  "ward": [
+   {
+    "id": "r19p0",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 13",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r19p1",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 4",
+    "package": "SO010A"
+   },
+   {
+    "id": "r19p2",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 6",
+    "package": "MG006A"
+   },
+   {
+    "id": "r19x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r19x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r19p0",
+    "r19p1",
+    "r19p2"
+   ],
+   "packages": [
+    "MC011A2",
+    "SO010A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m020",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_and_name",
+  "text": "Bed 22, Suresh Babu. 56 saal ka female patient. 2 mahine se right upper pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis cholelithiasis with cholecystitis. Lap chole plan hai. 2 din. Bed 10, Padma Kumari. 49 year old female. Heavy menstrual bleeding since 3 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy. Bed 23, Meena Kumari. 73 year old male. Fever since 6 days with body pain. BP 103/60, pulse 91, temperature 102 F. NS1 positive. Platelets 45000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. General ward. 4 days. Bed 1, Venkat Rao. 52 saal ka male patient. Known diabetic hai metformin pe, 2 din se ulti aur drowsy hai. BP 123/91, pulse 121, SpO2 96. GRBS 461 aaya. Urine ketones positive hai. ABG mein pH 7.13, bicarbonate 12. Diagnosis DKA, diabetic ketoacidosis. Insulin infusion aur IV fluids start karo. HDU mein rakho kyunki drowsy hai, severe acidosis. 3 din.",
+  "ward": [
+   {
+    "id": "r20p0",
+    "name": "Suresh Babu",
+    "bed": "Ward A / Bed 22",
+    "package": "SG039C"
+   },
+   {
+    "id": "r20p1",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 10",
+    "package": "SO010A"
+   },
+   {
+    "id": "r20p2",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 23",
+    "package": "MG004A"
+   },
+   {
+    "id": "r20p3",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 1",
+    "package": "MG059A"
+   },
+   {
+    "id": "r20x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r20x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r20p0",
+    "r20p1",
+    "r20p2",
+    "r20p3"
+   ],
+   "packages": [
+    "SG039C",
+    "SO010A",
+    "MG004A",
+    "MG059A"
+   ]
+  }
+ },
+ {
+  "id": "m021",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "bed 20 33 year umm old female cough with fever fever since 4 days sat 95, bp 113/77, pulse 84 84 chest x basically ray shows so left haan lower zone consolidations diagnosis community acquired pneumonia plan basically oral basically and and iv antibiotics general ward 3 days bed 27 44 year old female fever uh since 4 so days with abdominal pain bp 110/60, pulse 83, temperature temperature 103 f haan widal positive diagnosis enteric fever plan iv uh ceftriaxone ceftriaxone general ward 3 days",
+  "ward": [
+   {
+    "id": "r21p0",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 20",
+    "package": "MG016A"
+   },
+   {
+    "id": "r21p1",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 27",
+    "package": "MG006A"
+   },
+   {
+    "id": "r21x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r21x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r21p0",
+    "r21p1"
+   ],
+   "packages": [
+    "MG016A",
+    "MG006A"
+   ]
+  }
+ },
+ {
+  "id": "m022",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "name_only+noisy",
+  "text": "meena kumari 40 saal ka female patient 3 din haan se bukhar aur body pain pain bp you know 134/70, pulse rate 110, umm temperature 102 f umm f ns1 umm positive aaya platelets 66000 diagnosis dengue fever iv fluids aur aur platelet monitoring umm general ward mein 4 din anjali sharma 60 saal ka female patient so 6 din se right lower pet mein dard aur matlab ulti bp 113/60, pulse 91, temperature so 100 f usg mein haan appendix inflamed umm hai wbc 14540 diagnosis acute appendicitis laparoscopic appendicectomy plan kiya hai 2 din gopal krishna 61 year old female heavy menstrual bleeding you know since 5 uh months, hb 8 usg shows bulky uterus with multiple so fibroids diagnosis uh fibroid uterus with menorrhagia plan matlab total abdominal umm hysterectomy",
+  "ward": [
+   {
+    "id": "r22p0",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 12",
+    "package": "MG004A"
+   },
+   {
+    "id": "r22p1",
+    "name": "Anjali Sharma",
+    "bed": "Ward A / Bed 26",
+    "package": "SG017B"
+   },
+   {
+    "id": "r22p2",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 28",
+    "package": "SO010A"
+   },
+   {
+    "id": "r22x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r22x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r22p0",
+    "r22p1",
+    "r22p2"
+   ],
+   "packages": [
+    "MG004A",
+    "SG017B",
+    "SO010A"
+   ]
+  }
+ },
+ {
+  "id": "m023",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "Bed 27. 57 year old male. Known diabetic you know on you know metformin, vomiting since 5 days and drowsy. BP 128/64, pulse rate 85, you know SpO2 96. GRBS 491. Urine key key tones positive. ABG umm pH 7.17, bicarbonate basically 12. Diagnosis haan diabetic ketoacidosis. Plan insulin infusion and IV fluids. Keep in HDU because drowsy with severe acidosis. 3 days. haan Bed 26. so 57 year old old female. Cough and breathlessness since 2 days with fever. SpO2 89 percent on basically room air, BP 142/63, pulse 93. Chest x ray shows right lower lobe consolidations. consolidations. Diagnosis severe pneumonia. Plan IV antibiotics and oxygen support. HDU because SpO2 is low. uh 4 days. Bed basically 16. you know 22 uh year old female. Heavy menstrual bleeding since 4 months, Hb 8. USG shows bulky so uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total haan abdominal hysterectomy.",
+  "ward": [
+   {
+    "id": "r23p0",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 27",
+    "package": "MG059A"
+   },
+   {
+    "id": "r23p1",
+    "name": "Lakshmi Devi",
+    "bed": "Ward A / Bed 26",
+    "package": "MG017A"
+   },
+   {
+    "id": "r23p2",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 16",
+    "package": "SO010A"
+   },
+   {
+    "id": "r23x0",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r23x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r23p0",
+    "r23p1",
+    "r23p2"
+   ],
+   "packages": [
+    "MG059A",
+    "MG017A",
+    "SO010A"
+   ]
+  }
+ },
+ {
+  "id": "m024",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "name_only+noisy",
+  "text": "Sunita Bai. 57 saal ka female patient. 2 mahine se matlab right upper matlab pet mein dard, khana khane ke baad. USG mein multiple gall stones. Diagnosis umm cholelithiasis with colecystitis. Lap chole plan hai. 2 din. Ravi Teja. so 35 saal ka male matlab patient. 4 din se loose motions aur ulti. BP 107/86, pulse rate 106. Sodium 139, potassium 3.2. Diagnosis acute gastroenteritis, moderate dehydration. IV fluids aur ondansetron. General General ward. 2 din. Anjali Sharma. 51 year old male. Chest pain since 3 hours. BP 133/81, pulse pulse 86. ECG shows ST elevation you know inferior umm leads. Troponin positive. Diagnosis haan inferior wall STEMI. STEMI. Plan PTCA with bare metal stent.",
+  "ward": [
+   {
+    "id": "r24p0",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 12",
+    "package": "SG039C"
+   },
+   {
+    "id": "r24p1",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 13",
+    "package": "MG009A"
+   },
+   {
+    "id": "r24p2",
+    "name": "Anjali Sharma",
+    "bed": "Ward A / Bed 11",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r24x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r24x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r24p0",
+    "r24p1",
+    "r24p2"
+   ],
+   "packages": [
+    "SG039C",
+    "MG009A",
+    "MC011A1"
+   ]
+  }
+ },
+ {
+  "id": "m025",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words+noisy",
+  "text": "bed number 18 arjun naidu 76 year old female fever since 4 you know days matlab with body pain bp 150/61, pulse rate basically 110, temperature basically 102 you know f ns1 positive umm platelets 52000 diagnosis dengue fever with thrombocytopaenia plan uh iv fluids and platelet monitoring general ward haan 4 days next patient, bed number 6 meena kumari 66 saal ka male patient 4 din se loose motions aur ulti bp bp 144/84, pulse so 90 sodium 134, potassium 3.2 diagnosis acute uh gastroenteritis, moderate haan dehydration iv fluids aur ondansetron general ward 2 so din next patient, bed haan number 21 ramesh kumar 74 saal ka male patient 6 ghante umm se so chest pain bp 105/67, pulse umm 117 ecg mein inferior leads umm st elevation troponin positive diagnosis inferior inferior wall stemi ptca bare metal stent ke saath",
+  "ward": [
+   {
+    "id": "r25p0",
+    "name": "Arjun Naidu",
+    "bed": "Ward A / Bed 18",
+    "package": "MG004A"
+   },
+   {
+    "id": "r25p1",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 6",
+    "package": "MG009A"
+   },
+   {
+    "id": "r25p2",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 21",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r25x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r25x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r25p0",
+    "r25p1",
+    "r25p2"
+   ],
+   "packages": [
+    "MG004A",
+    "MG009A",
+    "MC011A1"
+   ]
+  }
+ },
+ {
+  "id": "m026",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words",
+  "text": "bed number 1 Suresh Babu. 53 saal ka female patient. 4 din se bukhar aur body pain. BP 97/89, pulse 94, temperature 102 F. NS1 positive aaya. Platelets 33000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din. Next patient, bed number 14 Fatima Begum. 59 year old male. Fever since 5 days with abdominal pain. BP 113/73, pulse 82, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days. Next patient, bed number 10 Padma Kumari. 30 year old male. High grade fever since 5 days with chills, malaria and dengue negative. BP 96/86, pulse 101, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids and antipyretics. General ward. 2 days.",
+  "ward": [
+   {
+    "id": "r26p0",
+    "name": "Suresh Babu",
+    "bed": "Ward A / Bed 1",
+    "package": "MG004A"
+   },
+   {
+    "id": "r26p1",
+    "name": "Fatima Begum",
+    "bed": "Ward A / Bed 14",
+    "package": "MG006A"
+   },
+   {
+    "id": "r26p2",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 10",
+    "package": "MG001A"
+   },
+   {
+    "id": "r26x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r26x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r26p0",
+    "r26p1",
+    "r26p2"
+   ],
+   "packages": [
+    "MG004A",
+    "MG006A",
+    "MG001A"
+   ]
+  }
+ },
+ {
+  "id": "m027",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "bed_only+noisy",
+  "text": "bed 14 53 saal ka ka female matlab patient patient 4 din matlab se khansi, saans phoolna aur bukhar spo2 you know 89 umm percent room so air pe, bp 145/63, so pulse 96 chest x ray uh mein right lower you know lobe consolidation diagnosis severe you know pneumonia iv antibiotics aur oxygen haan support hdu mein uh rakho, spo2 low hai 4 din bed 15 29 saal ka female patient 6 ghante se chest so chest pain bp matlab 110/88, pulse 112 you know ecg mein umm inferior leads basically st so elevation troponin positive diagnosis inferior wall you know stemi ptca bare metal stent ke you know saath bed 21 42 year old male so cough with fever since 2 days spo2 95, bp 137/69, pulse matlab 113 chest x ray shows left lower zone so consolidation diagnosis community acquired pneumonia plan umm oral umm and iv antibiotics general ward 3 days",
+  "ward": [
+   {
+    "id": "r27p0",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 14",
+    "package": "MG017A"
+   },
+   {
+    "id": "r27p1",
+    "name": "Ravi Teja",
+    "bed": "Ward A / Bed 15",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r27p2",
+    "name": "Venkat Rao",
+    "bed": "Ward A / Bed 21",
+    "package": "MG016A"
+   },
+   {
+    "id": "r27x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r27x1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r27p0",
+    "r27p1",
+    "r27p2"
+   ],
+   "packages": [
+    "MG017A",
+    "MC011A1",
+    "MG016A"
+   ]
+  }
+ },
+ {
+  "id": "m028",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed",
+  "text": "bed number 6 Mohammed Rafi. 55 saal ka female patient. 4 mahine se heavy bleeding, Hb 8. USG mein bulky uterus, multiple fibroids. Diagnosis fibroid uterus. Abdominal hysterectomy karenge. Bed 24. 45 saal ka female patient. 2 din se bukhar aur body pain. BP 120/81, pulse 111, temperature 102 F. NS1 positive aaya. Platelets 55000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din. Anjali Sharma. 53 year old female. Chest pain since 2 hours, came late to us. BP 147/87, pulse 84. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available.",
+  "ward": [
+   {
+    "id": "r28p0",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 6",
+    "package": "SO010A"
+   },
+   {
+    "id": "r28p1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 24",
+    "package": "MG004A"
+   },
+   {
+    "id": "r28p2",
+    "name": "Anjali Sharma",
+    "bed": "Ward A / Bed 13",
+    "package": "MC020A"
+   },
+   {
+    "id": "r28x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r28x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r28p0",
+    "r28p1",
+    "r28p2"
+   ],
+   "packages": [
+    "SO010A",
+    "MG004A",
+    "MC020A"
+   ]
+  }
+ },
+ {
+  "id": "m029",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "mixed",
+  "text": "Gopal Krishna. 63 saal ka female patient. 2 din se bukhar aur pet dard. BP 137/67, pulse 103, temperature 103 F. Widal positive hai. Diagnosis typhoid, enteric fever. IV ceftriaxone shuru. General ward. 3 din. Bed 8. 64 saal ka female patient. 6 din se khansi, saans phoolna aur bukhar. SpO2 81 percent room air pe, BP 139/89, pulse 122. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din. Next patient, bed number 18 Sunita Bai. 55 year old female. Chest pain since 4 hours. BP 147/62, pulse 84. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent. Next patient, bed number 27 Padma Kumari. 47 saal ka male patient. 5 din se khansi aur bukhar. SpO2 95, BP 129/73, pulse 97. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din.",
+  "ward": [
+   {
+    "id": "r29p0",
+    "name": "Gopal Krishna",
+    "bed": "Ward A / Bed 15",
+    "package": "MG006A"
+   },
+   {
+    "id": "r29p1",
+    "name": "Mohammed Rafi",
+    "bed": "Ward A / Bed 8",
+    "package": "MG017A"
+   },
+   {
+    "id": "r29p2",
+    "name": "Sunita Bai",
+    "bed": "Ward A / Bed 18",
+    "package": "MC011A1"
+   },
+   {
+    "id": "r29p3",
+    "name": "Padma Kumari",
+    "bed": "Ward A / Bed 27",
+    "package": "MG016A"
+   },
+   {
+    "id": "r29x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r29x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r29p0",
+    "r29p1",
+    "r29p2",
+    "r29p3"
+   ],
+   "packages": [
+    "MG006A",
+    "MG017A",
+    "MC011A1",
+    "MG016A"
+   ]
+  }
+ },
+ {
+  "id": "m030",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "name_only",
+  "text": "Meena Kumari. 41 saal ka female patient. 4 ghante se seene mein dard, pasina. BP 120/85, pulse 111, SpO2 98. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 percent. CAG mein 91 percent LAD block. Diagnosis anterior wall MI, STEMI. PTCA with drug eluting stent LAD mein. 3 din. Syed Imran. 55 saal ka female patient. 6 din se khansi aur bukhar. SpO2 95, BP 136/70, pulse 109. X ray mein left lower zone consolidation. Diagnosis pneumonia. Antibiotics start karo. General ward. 3 din. Kavitha Reddy. 61 saal ka female patient. 3 din se khansi, saans phoolna aur bukhar. SpO2 88 percent room air pe, BP 148/67, pulse 124. Chest x ray mein right lower lobe consolidation. Diagnosis severe pneumonia. IV antibiotics aur oxygen support. HDU mein rakho, SpO2 low hai. 4 din.",
+  "ward": [
+   {
+    "id": "r30p0",
+    "name": "Meena Kumari",
+    "bed": "Ward A / Bed 18",
+    "package": "MC011A2"
+   },
+   {
+    "id": "r30p1",
+    "name": "Syed Imran",
+    "bed": "Ward A / Bed 11",
+    "package": "MG016A"
+   },
+   {
+    "id": "r30p2",
+    "name": "Kavitha Reddy",
+    "bed": "Ward A / Bed 22",
+    "package": "MG017A"
+   },
+   {
+    "id": "r30x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r30x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r30p0",
+    "r30p1",
+    "r30p2"
+   ],
+   "packages": [
+    "MC011A2",
+    "MG016A",
+    "MG017A"
+   ]
+  }
+ },
+ {
+  "id": "m031",
+  "set": "multi",
+  "lang": "mixed",
+  "style": "next_words",
+  "text": "bed number 4 Anjali Sharma. 53 saal ka male patient. 2 din se bukhar aur body pain. BP 111/78, pulse 84, temperature 102 F. NS1 positive aaya. Platelets 66000. Diagnosis dengue fever. IV fluids aur platelet monitoring. General ward mein. 4 din. Next patient, bed number 8 Ramesh Kumar. 30 year old male. Loose motions and vomiting since 5 days. BP 114/64, pulse 97. Sodium 136, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids and ondansetron. General ward. 2 days.",
+  "ward": [
+   {
+    "id": "r31p0",
+    "name": "Anjali Sharma",
+    "bed": "Ward A / Bed 4",
+    "package": "MG004A"
+   },
+   {
+    "id": "r31p1",
+    "name": "Ramesh Kumar",
+    "bed": "Ward A / Bed 8",
+    "package": "MG009A"
+   },
+   {
+    "id": "r31x0",
+    "name": "Lakshmi Devi",
+    "bed": "Ward B / Bed 40",
+    "package": null
+   },
+   {
+    "id": "r31x1",
+    "name": "Venkat Rao",
+    "bed": "Ward B / Bed 41",
+    "package": null
+   }
+  ],
+  "truth": {
+   "order": [
+    "r31p0",
+    "r31p1"
+   ],
+   "packages": [
+    "MG004A",
+    "MG009A"
+   ]
+  }
+ }
+]

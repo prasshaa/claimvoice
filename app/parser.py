@@ -57,6 +57,10 @@ def normalise(text: str) -> str:
     t = re.sub(r"(\d),(\d{3})", r"\1\2", t)  # 42,000 -> 42000
     t = re.sub(r"(\d),(\d{2}),(\d{3})", r"\1\2\3", t)
     t = re.sub(r"\s+", " ", t)
+    # spoken fillers and stutters ("uh", "matlab", "metformin metformin") carry no clinical content
+    t = re.sub(r"(?i)\b(?:uh+|um+|umm+|hmm+|matlab|basically|you know|haan|accha|achha)\b[,]?\s*", "", t)
+    t = re.sub(r"(?i)\b(\w+)([,]?\s+\1\b)+", r"\1", t)
+    t = re.sub(r"\s+", " ", t)
     return t.strip()
 
 
@@ -68,12 +72,13 @@ DIAGNOSES = [
     (["dengue haemorrhagic", "dengue hemorrhagic"], "Dengue haemorrhagic fever", "A91"),
     (["dengue"], "Dengue fever", "A90"),
     (["anterior wall mi", "anterior wall stemi", "awmi"], "Acute anterior wall myocardial infarction (STEMI)", "I21.0"),
+    (["inferior wall mi", "inferior wall stemi", "iwmi"], "Acute inferior wall myocardial infarction (STEMI)", "I21.1"),
     (["myocardial infarction", "heart attack", "stemi", "nstemi", " mi "], "Acute myocardial infarction", "I21.9"),
     (["appendicitis"], "Acute appendicitis", "K35.80"),
+    (["severe pneumonia"], "Severe pneumonia", "J18.9"),
     (["pneumonia"], "Pneumonia, unspecified organism", "J18.9"),
     (["typhoid", "enteric fever"], "Typhoid fever", "A01.00"),
     (["malaria"], "Malaria, unspecified", "B54"),
-    (["severe pneumonia"], "Severe pneumonia", "J18.9"),
     (["gastroenteritis", "loose motions", "dast"], "Gastroenteritis / infectious diarrhoea", "A09"),
     (["urinary tract infection", "uti"], "Urinary tract infection", "N39.0"),
     (["copd"], "COPD with acute exacerbation", "J44.1"),
@@ -83,6 +88,7 @@ DIAGNOSES = [
     (["acute cholecystitis", "cholecystitis"], "Acute cholecystitis", "K81.0"),
     (["gall stone", "gallstone", "cholelithiasis"], "Cholelithiasis", "K80.20"),
     (["fibroid", "leiomyoma", "menorrhagia"], "Leiomyoma of uterus", "D25.9"),
+    (["acute febrile illness", "pyrexia of unknown origin", "puo", "viral fever"], "Acute febrile illness", "R50.9"),
     (["cataract"], "Senile cataract", "H25.9"),
     (["fracture neck of femur", "neck of femur fracture", "hip fracture"], "Fracture of neck of femur", "S72.00"),
 ]
@@ -216,7 +222,7 @@ def parse_vitals(low: str) -> tuple[dict, list[str]]:
     m = re.search(r"\b(?:pulse|heart rate|hr|pr)\D{0,8}(\d{2,3})", low)
     if m:
         v["pulse"] = int(m.group(1)); src.append(m.group(0).strip())
-    m = re.search(r"\b(?:spo2|sp o2|spo 2|sp02|s p o 2|s p o2|saturation|sats|oxygen saturation|o2 sat)\D{0,8}(\d{2,3})", low)
+    m = re.search(r"\b(?:spo2|sp o2|spo 2|sp02|s p o 2|s p o2|saturation|sats?|oxygen saturation|o2 sat)\D{0,8}(\d{2,3})", low)
     if m:
         v["spo2"] = int(m.group(1)); src.append(m.group(0).strip())
     m = re.search(r"\b(?:temperature|temp)\D{0,8}(\d{2,3}(?:\.\d)?)\s*(f|c|degree)?", low) or \
@@ -229,6 +235,12 @@ def parse_vitals(low: str) -> tuple[dict, list[str]]:
     if m:
         v["rr"] = int(m.group(1)); src.append(m.group(0).strip())
     return v, src
+
+
+def _finding(m: re.Match) -> str:
+    """Free-text imaging finding: stop at the next spoken section (works without punctuation)."""
+    t = re.split(r"\b(?:hai|diagnosis|plan|bp|pulse|spo2|sat|ecg|troponin|echo|wbc|temperature|and the|next)\b", m.group(1))[0]
+    return t.strip(" ,")
 
 
 def parse_labs(low: str) -> tuple[dict, list[str]]:
@@ -252,15 +264,15 @@ def parse_labs(low: str) -> tuple[dict, list[str]]:
     grab("ns1", r"\b(?:ns1|ns 1|dengue igm|igm)\D{0,6}(positive|negative|reactive|non reactive)")
     grab("troponin", r"\btroponin\D{0,8}(positive|negative|raised|elevated|normal|[\d.]+)")
     grab("ecg", r"\becg\D{0,12}((?:shows )?[a-z ]{0,30}?(?:st elevation|st depression|normal|lbbb|t inversion))")
-    grab("usg", r"\b(?:usg|ultrasound)[a-z ]{0,15}?(?:shows|showing|reveals)\s+([a-z ]{3,40}?)(?:[.,]|$)")
-    grab("xray", r"\b(?:chest x ?ray|cxr|x ?ray)[a-z ]{0,8}?(?:shows|showing|reveals)\s+([a-z ]{3,50}?)(?:[.,]|$)")
+    grab("usg", r"\b(?:usg|ultrasound)[a-z ]{0,15}?(?:shows|showing|showed|reveals|mein|me|suggestive of|s/o)\s+([a-z][a-z ]{2,44})", _finding)
+    grab("xray", r"\b(?:chest x ?ray|cxr|x ?ray)[a-z ]{0,8}?(?:shows|showing|showed|reveals|mein|me)\s+([a-z][a-z ]{2,54})", _finding)
     grab("widal", r"\bwidal\D{0,8}(positive|negative|[\d:/]+)")
     grab("malaria", r"\b(?:malaria test|mp|rdt)\D{0,8}(positive|negative)")
     grab("abg", r"\b(?:abg|arterial blood gas)\D{0,10}((?:ph\s*)?\d\.\d{1,2}(?:[a-z ,]{0,20}?(?:bicarb(?:onate)?|hco3)\D{0,6}\d{1,2})?)", lambda m: ("pH " + m.group(1)) if m.group(1)[0].isdigit() else m.group(1))
     if "abg" not in labs:
         grab("abg", r"\bph\s*(?:is|of|was)?\s*(\d\.\d{1,2})", lambda m: f"pH {m.group(1)}")
     grab("echo", r"\b(?:2d echo|echo)\D{0,12}((?:ef|ejection fraction)\D{0,4}\d{2}\s*(?:percent)?|[a-z ]{3,40}?(?:hypokinesia|akinesia|normal|dysfunction))")
-    grab("cag", r"\b(?:cag|coronary angiography|angiography|angiogram)[a-z ]{0,15}?(?:shows|showing|reveals|done)\s+([a-z0-9 %]{3,50}?)(?:[.,]|$)")
+    grab("cag", r"\b(?:cag|coronary angiography|angiography|angiogram)[a-z ]{0,15}?(?:shows|showing|showed|reveals|done|mein|me)\s+([a-z0-9][a-z0-9 %]{2,54})", _finding)
     grab("lft", r"\b(?:lft|bilirubin)\D{0,10}((?:normal|deranged|raised|[\d.]+))")
     grab("electrolytes", r"\b(?:electrolytes?|sodium|na)\D{0,8}((?:normal|low|high|deranged|\d{3}))")
     grab("hpe", r"\b(?:hpe|histopathology)\D{0,12}((?:awaited|pending|sent|confirms? [a-z ]{3,30}|shows [a-z ]{3,30}))")
@@ -313,11 +325,11 @@ def parse_justification(text: str, low: str) -> tuple[str | None, str]:
 
 def parse_history(low: str) -> tuple[str | None, str]:
     bits = []
-    for m in re.finditer(r"\b(\d+|[a-z]+)\s*(days|day|din|rojulu|roju|hours|weeks)\s+(se|nundi)\b", low):
+    for m in re.finditer(r"\b(\d+|[a-z]+)\s*(days|day|din|rojulu|roju|hours|ghante|ghanta|weeks|hafte|months|mahine|mahina)\s+(se|nundi)\b", low):
         bits.append(f"since {m.group(1)} {m.group(2)}")
     for m in re.finditer(r"\bsince\s+(\d+|[a-z]+)\s*(days|day|hours|hrs|weeks|months|years|din)\b", low):
         bits.append(m.group(0))
-    for m in re.finditer(r"\b(?:known (?:case of |diabetic|hypertensive)[a-z ]{0,25}|k/c/o [a-z ]{0,20}|diabetic|hypertensive)(?:[a-z ]{0,20}?\d+ years)?", low):
+    for m in re.finditer(r"\b(?:known (?:case of |diabetic|hypertensive)[a-z ]{0,25}|k/c/o [a-z ]{0,20}|diabetic(?! ketoacidosis)|hypertensive)(?:[a-z ]{0,20}?\d+ years)?", low):
         bits.append(m.group(0).strip())
     if not bits:
         return None, ""
@@ -376,12 +388,25 @@ def parse(text: str) -> dict:
     fields: dict[str, dict] = {}
 
     dx = None
-    for kws, name, code in DIAGNOSES:
-        k = _find_phrase(low, kws)
-        if k:
+    # 1) what the doctor explicitly calls the diagnosis wins ("diagnosis acute febrile illness")
+    mexp = re.search(r"\b(?:diagnosis|diagnosed|impression|provisional)(?: is| as| of)?[:, ]*([^.]{0,80})", low)
+    if mexp:
+        for kws, name, code in DIAGNOSES:
+            k = _find_phrase(mexp.group(1), kws)
+            if k:
+                dx = (name, code, "high", _snip(low, mexp))
+                break
+    # 2) otherwise the first diagnosis mentioned that is not negated ("dengue negative", "no pneumonia")
+    if not dx:
+        for kws, name, code in DIAGNOSES:
+            k = _find_phrase(low, kws)
+            if not k:
+                continue
             m = re.search(re.escape(k.strip()), low)
-            explicit = bool(re.search(r"(diagnosis|diagnosed|impression|provisional)[^.]{0,40}" + re.escape(k.strip()), low))
-            dx = (name, code, "high" if explicit else "medium", _snip(low, m))
+            after, before = low[m.end():m.end() + 22], low[max(0, m.start() - 12):m.start()]
+            if re.search(r"negative|ruled out|not likely|unlikely", after) or re.search(r"\bno\b|rule out|r/o", before):
+                continue
+            dx = (name, code, "medium", _snip(low, m))
             break
     if dx:
         fields["diagnosis"] = _field(dx[0], dx[2], dx[3])
@@ -430,7 +455,7 @@ def parse(text: str) -> dict:
     hist, hsrc = parse_history(low)
     if symptoms:
         hist = (f"Presenting: {', '.join(symptoms)}" + (f"; {hist}" if hist else ""))
-    fields["history"] = _field(hist, "high" if hsrc else ("medium" if hist else "low"), hsrc)
+    fields["history"] = _field(hist, "high" if hsrc else ("medium" if hist else "low"), hsrc or "symptoms heard, no duration")
 
     m_age = re.search(r"\b(\d{1,3})\s*(?:year|yr|yrs|years|saal|sal|ella)s?(?:[- ]old)?\b", low)
     fields["age"] = _field(int(m_age.group(1)) if m_age else None, "high" if m_age else "low", _snip(low, m_age, 5) if m_age else "")
