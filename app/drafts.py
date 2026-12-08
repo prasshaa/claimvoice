@@ -259,7 +259,7 @@ def query_reply(case: dict, q: dict, text: str) -> dict:
             f"Query: {q['text']}\n\nReply: {text.strip()}\n"
             + (f"\nFindings stated by the treating doctor: {'; '.join(facts)}." if facts else "")
             + (f"\n{'. '.join(rec)}." if rec else "")
-            + ("\nAttached: " + ", ".join(attach) + "." if attach else "")
+            + ("\nAttached: " + ", ".join(_label(case, a) for a in attach) + "." if attach else "")
             + f"\n\n{pt['doctor']} (Reg. {pt.get('doctor_reg', '')})")
     unanswered = []
     low = text.lower()
@@ -269,6 +269,11 @@ def query_reply(case: dict, q: dict, text: str) -> dict:
             unanswered.append(f"{m['label']}: upload {needs_docs[0]} or address it in the reply")
     q.update({"reply": body, "reply_text": text.strip(), "attachments": attach, "unanswered": unanswered, "drafted_at": db.iso()})
     return q
+
+
+def _label(case: dict, did: str) -> str:
+    d = next((x for x in _doc_ids(case) if x["id"] == did), None)
+    return d["label"].split(" (")[0] if d else did
 
 
 def _doc_ids(case: dict) -> list[dict]:
@@ -350,7 +355,7 @@ def review_dictate(case: dict, text: str) -> dict:
             f"Supporting record: diagnosis {fv(f, 'diagnosis') or ''}; investigations {labs_text(f) or 'on file'}; "
             f"{len(notes)} daily note(s) in the indoor case papers"
             + (f"; severity findings {', '.join(severity_evidence(f, (case.get('preauth') or {}).get('text', '').lower()))}" if severity_evidence(f, (case.get('preauth') or {}).get('text', '').lower()) else "")
-            + (f"; documents uploaded: {', '.join(present)}" if present else "") + ".\n"
+            + (f"; documents uploaded: {', '.join(_label(case, d) for d in present)}" if present else "") + ".\n"
             f"Request: reconsider and release ₹{claimed - approved:,}.\n\n{case['patient']['doctor']} · Reg. {case['patient'].get('doctor_reg', '')}")
     case["review"] = {"route": route, "pct": pct, "text": body, "dictation": text.strip(), "drafted_at": db.iso(), "status": "draft",
                       "amount": claimed - approved}

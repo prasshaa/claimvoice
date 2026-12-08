@@ -146,3 +146,12 @@ def test_audit(cl):
 def test_evals_endpoint(cl):
     r = cl.get("/api/evals").json()
     assert r["n"] >= 150 and r["metrics"] and r["failure_modes"] and r["heldout"]["n"] == 16
+
+
+def test_ai_down_falls_back_to_offline(cl, monkeypatch):
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-invalid")
+    monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9")  # nothing listens here
+    r = cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0]}, headers=DR).json()
+    pr = r["case"]["preauth"]
+    assert pr["engine"] == "offline" and pr["warning"] and "AI unavailable" in pr["warning"]
+    assert r["package"]["code"] == "MG059A"

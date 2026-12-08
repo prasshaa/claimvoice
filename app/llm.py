@@ -69,7 +69,7 @@ def structure(text: str) -> dict:
         "messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": text}],
         "response_format": {"type": "json_schema", "json_schema": {"name": "preauth", "strict": True, "schema": SCHEMA}},
     }
-    r = httpx.post(f"{base}/chat/completions", json=body, timeout=40,
+    r = httpx.post(f"{base}/chat/completions", json=body, timeout=20,
                    headers={"Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}"})
     r.raise_for_status()
     data = json.loads(r.json()["choices"][0]["message"]["content"])

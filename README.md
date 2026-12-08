@@ -1,155 +1,156 @@
 # ClaimVoice: say it once, the claim writes itself
 
-**A voice-first claim co-pilot for Indian hospitals.** The treating doctor speaks the clinical picture at the bedside in the code-mixed way doctors actually talk (Hinglish, Telugu-English), using **Wispr Flow** dictation. A live **"Say these"** checklist shows what this insurer needs for this diagnosis. ClaimVoice turns the dictation into the cashless pre-auth draft the insurer or PM-JAY expects, shows how sure it is about every field, and flags what the insurer will query **before** the form is sent. The insurance desk reviews and approves. The same voice flow covers the insurer's queries and the discharge summary.
+**A voice-first PM-JAY claim co-pilot for Indian hospitals.** The doctor dictates on rounds (with **Wispr Flow**, in English or Hinglish). ClaimVoice splits a whole round into per-patient notes, drafts the pre-auth, enhancement, query reply, discharge summary and review request in the shape the payer reads, and gives the insurance desk one queue with every deadline running. Hand-offs to TMS and NHCX are produced as files and **clearly labelled as simulated**.
 
-Built for the **India Runs on Voice** hackathon (Scaler × Wispr Flow), theme: healthcare access.
+Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. Scope: **PM-JAY first** (Telangana/HBP 2022 packages), with a private insurer (Star Health) shown on the same workflow.
 
-▶ **Demo video (2:45):** https://youtu.be/FY8UTGbQN-k
+| Doctor on rounds (mobile) | Insurance desk (desktop) |
+|---|---|
+| ![Rounds: one dictation split into patients](docs/screenshots/m03_rounds_split.png) | ![Desk queue with live deadlines](docs/screenshots/d01_queue.png) |
 
-![Today's patients: the ward list with insurer and claim status](docs/ward.png)
-
-## The problem
-
-Cashless hospital claims in India stall on paperwork:
-
-- In FY 2024-25 insurers paid **87.5% of health claims by count but only 71.14% of the rupees claimed**. 29.51 lakh claims worth ₹11,412 crore were rejected and ₹18,521 crore was deducted. (IRDAI Annual Report 2024-25)
-- **6 in 10** claimants in a LocalCircles survey waited **6 to 48 hours** for discharge approval, though IRDAI's master circular (May 2024) expects pre-auth decisions within **1 hour** and discharge authorisation within **3 hours**.
-- The loop repeats every day: the insurer raises a query, the desk chases a busy doctor, and the doctor types a justification hours later at a shared PC.
-
-The clinical reasoning already exists. Doctors say it out loud on rounds. Nobody writes it down in the shape the insurer reads.
-
-## One claim journey, three stages
-
-| Stage | What it is | Who receives it |
-|---|---|---|
-| **1 · Pre-auth** | The approval request sent at admission. The doctor's dictation fills it. | PM-JAY reviewer (via the Arogyamitra desk and scheme portal) or the insurer / TPA |
-| **2 · Insurer questions** (query / enhancement) | The reply when the payer asks for more information, or the stay needs more days, ICU or a higher estimate | Same payer |
-| **3 · Discharge** (summary + final bill) | Needed to settle the claim. ClaimVoice drafts the summary; the final bill comes from the hospital's billing system. | Same payer, with the final bill |
-
-## What the prototype does (one core flow, end to end)
-
-1. **Today's patients**: 5 seeded demo patients across **PM-JAY**, **Star Health** and **HDFC ERGO**, each with a suspected diagnosis and a plain-language claim status (*New*, *Needs attention*, *Ready to approve*, *Sent to insurer*, *Reply ready*, *Discharge ready*).
-2. **Speak**:
-   - **Primary: Wispr Flow.** The dictate card says *"Hold Fn to dictate with Wispr Flow · Hinglish & Telugu-English welcome"*. Click the box, hold the Flow hotkey (Fn on Mac by default) and speak mixed-language naturally; Flow types it in.
-   - **Fallback: browser mic** (Web Speech API, Chrome/Edge), tucked under *"No Wispr Flow? Use the browser mic"*. It hears **one language per session**: *English (India) / Hindi + English / Telugu + English* (default Hindi + English). The Hindi and Telugu modes usually still catch English medical words, but the browser mic does **not** handle free code-switching. Use Wispr Flow for that.
-3. **"Say these" doctor guide**: beside the dictate box, a checklist for this patient's insurer and suspected diagnosis: diagnosis, history, vitals (BP, pulse, SpO2), diagnosis-specific evidence (e.g. GRBS and ketones for DKA, platelets and NS1 for dengue, ECG and troponin for MI), planned treatment, medicines, room and why, expected days and estimated cost. Items **tick off live** as the text arrives (a debounced check runs the same parser on the server), so the doctor doesn't have to remember the list.
-4. **Create claim** produces the pre-auth draft (the claim draft): provisional diagnosis, ICD-10, duration and history, vitals, key investigations, planned procedure, room type, expected length of stay, estimated cost, medical-necessity justification and medicines mentioned.
-   - Every field has plain labels and a small **confidence dot** (green = heard clearly, amber = inferred, red = missing or a problem).
-   - Technical detail (the words each field came from, the original dictation, the history/audit trail and the dot legend) is folded into a collapsible **Details** section.
-5. **Needs your attention: what the insurer will query**, listed at the top of the draft:
-   - **Missing** items, from a checklist from a hard-coded payer requirements map (`app/data.py`) plus diagnosis evidence.
-   - **Did you mean…?** for misheard drug names (e.g. "metaformin" → *Metformin*), fixed with one tap on **Use Metformin**.
-   - **Impossible values** highlighted (SpO2 140%, BP 80/120, platelets in the wrong unit).
-   - **Contradictions**: ICU care dictated but room type is General ward; SpO2 below 90% in a general ward.
-6. **Fix by voice**: tap **Say it** on a missing item (or **Say it again** on a contradiction or impossible value). The dictate box shows *"Just say: …"*; speak only that item and tap **Create claim**; it is merged into the draft.
-7. **Desk approves**: **Approve & send to insurer** unlocks only when nothing needs attention (*"Nothing missing. Ready for the insurance desk."*). The case is marked *Sent to insurer* with an audit trail (IST timestamps), and it can be printed or saved as a PDF.
-8. **Step 2, Insurer questions** (query / enhancement): a sample payer query is shown (editable). The doctor dictates the answer, taps **Create reply**, and ClaimVoice drafts the reply with recipient, subject, supporting findings and any extra days or revised estimate.
-9. **Step 3, Discharge**: dictate the hospital course, tap **Create discharge summary** and get a structured summary (diagnosis, treatment, condition, discharge medicines, follow-up) for the final claim.
-
-![Patient page: Wispr Flow dictate box with the Say these checklist ticking off](docs/guide.png)
-
-![Claim draft with Needs your attention: Use Metformin, ICU vs general ward, missing ketones](docs/preauth.png)
-
-![All fixed by voice, approved and sent to the insurer](docs/approved.png)
-
-| Step 2 · Insurer questions | Step 3 · Discharge | Mobile |
-|---|---|---|
-| ![Reply to the insurer's question drafted from the doctor's voice answer](docs/query.png) | ![Discharge summary](docs/discharge.png) | ![Patient page on a phone](docs/mobile.png) |
-
-## Try it in 60 seconds
+## Run it (one command)
 
 ```bash
-git clone https://github.com/prasshaa/claimvoice && cd claimvoice
-docker compose up --build
-# open http://localhost:3000   (use Chrome or Edge for the live mic)
+docker compose up --build        # → http://localhost:3000
 ```
 
-No `.env` and no keys are needed. The app runs fully offline with the rule-based parser and shows a small *"Offline mode · AI key not set"* chip in the top bar (hover it for details).
+- Works fully **offline**: the built-in parser structures every dictation; no API key needed.
+- Optional AI path: `OPENAI_API_KEY=sk-... docker compose up --build`. If the AI call fails or times out, ClaimVoice falls back to the offline parser and says so on screen.
+- Data (SQLite + uploaded documents) lives in the `claimvoice-data` volume and survives restarts. **Admit / import → Reset demo** puts the 8 demo patients back.
 
-### Demo steps
-
-1. Open **Lakshmi Devi (PM-JAY)**. Note the three-step progress bar (**Pre-auth → Insurer questions → Discharge**) and the **Say these** list for suspected DKA.
-2. Click the Wispr Flow box, hold Fn and say the sample below in Hinglish, or tap **Try a sample**. Watch the list tick off; *ketones* stays unticked.
-3. Tap **Create claim**. Under **Needs your attention** you'll see *Did you mean Metformin?*, the **ICU vs general ward** contradiction, and *Missing: Urine/serum ketones result*.
-4. Tap **Use Metformin**. Tap **Say it** next to the ketones item, say *"urine ketones positive"* and tap **Create claim**. Tap **Say it again** on the ICU item, say *"admit in ICU"* and tap **Create claim**.
-5. *Nothing missing* appears and the button unlocks. Tap **Approve & send to insurer**.
-6. Open step **2 · Insurer questions**, tap **Try a sample** and **Create reply**.
-7. Open step **3 · Discharge**, tap **Try a sample** and **Create discharge summary**.
-
-### Sample dictation (Hinglish)
-
-> 54 year old female, known diabetic on metaformin for 10 years. Sugar bahut high, GRBS 486, vomiting since 2 days. BP 100/70, pulse 112, SpO2 97 percent, temperature 98.6. Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids, needs ICU monitoring for 3 days. Admit in general ward. Estimated cost 65 thousand.
-
-More to try with Wispr Flow: *"bukhar since 4 days, NS1 positive, platelets 42000…"* (dengue) or *"daggu, jwaram, SpO2 88 percent…"* (pneumonia, Telugu terms). With the browser mic in **Hindi + English** mode, Chrome returns Devanagari, e.g. *"मरीज़ को ४ दिन से बुखार है, प्लेटलेट्स 42000, बीपी 110/70"*, and the parser maps common Hindi and Telugu-script medical words and numerals.
-
-## Run without Docker
+Without Docker:
 
 ```bash
-python -m venv .venv && . .venv/bin/activate
-pip install -r requirements-dev.txt
-uvicorn app.main:app --port 3000
-pytest -q          # end-to-end API tests of the core flow
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
+uvicorn app.main:app --port 3000      # tests: pip install pytest && pytest -q
 ```
 
-## Environment variables (all optional)
+## The demo ward (one coherent story)
 
-| Variable | Default | Purpose |
+Eight invented patients at Sri Sai Multispeciality Hospital (demo), each at a different point of the PM-JAY journey so every stage and every deadline is on screen:
+
+| Patient | Where they are | What it shows |
 |---|---|---|
-| `OPENAI_API_KEY` | *(empty)* | When set, structuring uses an LLM with a strict JSON schema at temperature 0. When empty, the offline parser is used. |
-| `OPENAI_BASE_URL` | `https://api.openai.com/v1` | Any OpenAI-compatible endpoint (e.g. Azure OpenAI or a self-hosted model in an Indian region). |
-| `OPENAI_MODEL` | `gpt-4o-mini` | Model name. |
+| Lakshmi Devi (card says *Laxmi*) | Admitted last night, verified, no admission note yet | Rounds dictation → pre-auth; name-mismatch fix; top-3 package + bed rules |
+| Venkat Rao | Severe pneumonia in HDU, day 4 of 4 approved | Enhancement from a rounds sentence ("2 more days in HDU"), photo reminder |
+| Ramesh Kumar | Star Health cashless, dengue, recovering | Private insurer on the same flow (1 h / 3 h timers); discharge planned on rounds |
+| Suresh Babu | Registered 41 h ago, not verified | 48 h pre-auth clock turning amber |
+| Syed Imran | PTCA (MC011A2), payer query 70 min ago | 2-hour query reply, mapped to the standard query list |
+| Kavitha Reddy | Lap appendicectomy yesterday | Discharge summary in NHA format + discharge pack (photo, feedback form, consent) |
+| Padma Kumari | Discharged 12 days ago, no bill | Claim by day 15 (hard stop day 45) |
+| Mohammed Rafi | ₹3,600 deducted (36%) | Review request drafted and routed to the CRC |
 
-Copy `.env.example` to `.env` to set them. Never commit `.env`.
+## What it does, step by step
+
+**Doctor (mobile-first, `Doctor` role)**
+1. **My patients**: each card says the one thing needed from the doctor ("Dictate the admission note", "Answer payer query · 2 h limit", "Day 4 of 4 approved · extend stay or discharge").
+2. **Rounds mode**: dictate every patient in one go ("Bed 12, Lakshmi Devi … Next, bed 9 …"). ClaimVoice splits by bed number, name or "next", matches each part to a patient with a confidence and reason, and guesses what to do (admission note, daily note, enhancement, discharge plan, query reply). The doctor fixes the patient or the action, then **Save all**.
+3. **Admission note** with a live **"what the payer needs said"** checklist that ticks off while speaking; any gap can be filled by voice on its own.
+4. **Extend stay**: extra days, HDU/ICU move or an added procedure; ClaimVoice computes the amount, writes the justification, reminds about the mandatory patient photo, allows one open enhancement at a time and **blocks it after discharge**.
+5. **Answer query**: the reply is drafted from the doctor's words, mapped to the standard query list, attachments listed, uncovered points flagged.
+6. **Discharge**: NHA-format summary (condition, medicines with the 15-day PM-JAY supply, follow-up), missing items flagged; the desk is told to add the discharge photo, feedback form and consent.
+
+**Insurance desk (desktop, `Desk` role)**
+1. **Queue** grouped by stage with live countdowns: start pre-auth 48 h, query reply 2 h (max 2 queries), claim by day 15 with a hard stop at day 45, review within 15 days, payer decision windows; private insurer 1 h / 3 h.
+2. **Beneficiary check** against a demo card registry (Aadhaar method recorded; inactive card blocked).
+3. **Mismatch checks**: name vs card (one-click fix), age/gender vs card and vs dictation, inactive card, wallet balance, package gender, duplicate card, diagnosis vs package, date order, stay beyond approved days.
+4. **Package**: top-3 suggestions with reasons and confidence, bed category with the per-day rate, days, amount; bed rules (ICU/HDU without a severity finding, ventilator not dictated, fixed-rate surgical packages).
+5. **Documents**: per-package checklist (HBP 2022 + scheme photos and forms) with status *Uploaded / Filled from dictation / Said, not uploaded / Missing*, 2 MB per file.
+6. **Pre-auth form** in TMS 2.0 section order, field edits logged, "Mark ready" blocked until everything is in.
+7. **Send to TMS (simulated)** with the outcome picked by the desk or by built-in payer rules: approve, query, partial deduction, reject.
+8. **Claim**: bill details, late-claim justification after day 15, claim blockers, outcome; **Review** request drafted and routed to CPD or CRC.
+9. **Hand-offs**: pre-auth / discharge / claim **PDF packets** and **NHCX FHIR bundles** (workflow 12/13/15) per case; simulated TMS log.
+10. **Audit trail** of every dictation, edit, upload and submission with role and person.
+
+### Screenshots (taken from the running app with `scripts/e2e_screenshots.py`)
+
+| | |
+|---|---|
+| Doctor home ![](docs/screenshots/m01_doctor_home.png) | Rounds dictation ![](docs/screenshots/m02_rounds_dictation.png) |
+| Rounds saved ![](docs/screenshots/m04_rounds_saved.png) | Admission note checklist ![](docs/screenshots/m05_admission_saved.png) |
+| Enhancement ![](docs/screenshots/m06_enhancement.png) | Query reply ![](docs/screenshots/m07_query_reply.png) |
+| Discharge summary ![](docs/screenshots/m08_discharge.png) | |
+
+| Desk | |
+|---|---|
+| Mismatch check ![](docs/screenshots/d02_mismatch.png) | Documents ![](docs/screenshots/d03_documents_before.png) |
+| Pre-auth + package ![](docs/screenshots/d04_preauth.png) | Query ![](docs/screenshots/d05_query.png) |
+| Enhancement ![](docs/screenshots/d06_enhancement.png) | Claim ![](docs/screenshots/d07_claim.png) |
+| Review request ![](docs/screenshots/d08_review.png) | Hand-offs ![](docs/screenshots/d09_handoffs.png) |
+| Audit trail ![](docs/screenshots/d10_audit.png) | Evals ![](docs/screenshots/d12_evals.png) |
+
+## What's real and what's simulated
+
+| Part | Status |
+|---|---|
+| HBP 2022 packages, rates, document lists | **Real** codes and rates for 13 packages (MG059A, SG017B, MC011A2 fully modelled; 10 alternatives). See `docs/SCOPE.md`. A real deployment loads the state's full master. |
+| Deadlines and limits | **Real** NHA / IRDAI rules (sources in `docs/SCOPE.md`). The enhancement day limit (3) is a **demo setting**. |
+| Beneficiary check (BIS / Aadhaar) | **Simulated**: demo card registry; no Aadhaar or BIS call. |
+| Send to TMS, payer decisions, payments | **Simulated**: desk picks the outcome or built-in payer rules decide; references start with `SIM-`. |
+| NHCX FHIR bundles | **Simulated**: NHCX profile names, workflow codes and size checks; not validated against the implementation guide, not signed, not sent. |
+| PDF packets | Laid out like TMS 2.0 for copy-entry; **not** official NHA forms; every page carries a "SIMULATED HAND-OFF" banner. |
+| HIS feed | **Simulated** by a CSV paste on *Admit / import*. |
+| Patients, doctors, HPR/registration numbers, documents | **Invented** demo data. |
+| Speech to text | Done by **Wispr Flow** (or any dictation tool) typing into the boxes. Every dictation box is a plain `<textarea>`. |
+| AI structuring | Optional (OpenAI-compatible API). Off by default; offline parser always available as fallback. |
+
+## Evals (synthetic, honest)
+
+`python -m app.evals.generate && python -m app.evals.run` → `app/evals/results.json`, shown on the in-app **Evals** page.
+
+- **162 generated dictations** (seed 13): clean English, Hinglish, noisy (fillers, stutters, ASR mis-hearings like "key tones", no punctuation), incomplete (1–2 required items dropped on purpose) and 32 multi-patient rounds (2–4 patients, distractor patients in the ward).
+- **16 hand-written held-out notes** in different wording (abbreviations like "58M", Hindi kinship words, CT/typhidot, "CAP"), never used to tune the parser.
+- They test the structuring logic, not speech recognition. **No real patient data.**
+
+| Set | Cases | Package top-1 | Package top-3 | Field extraction | Missing-info recall | Missing-info precision | Patient split (exact) | Patient assignment |
+|---|---|---|---|---|---|---|---|---|
+| english | 26 | 100.0% | 100.0% | 100.0% | — | — | — | — |
+| hinglish | 26 | 100.0% | 100.0% | 100.0% | — | — | — | — |
+| noisy | 26 | 100.0% | 100.0% | 99.3% | — | — | — | — |
+| incomplete | 52 | 98.1% | 100.0% | 100.0% | 98.7% | 97.4% | — | — |
+| multi | 32 | — | — | — | — | — | 96.9% | 100.0% |
+| held-out | 16 | 87.5% | 93.8% | 68.1% | — | — | — | — |
+
+| Failure mode | Seen | What the product does |
+|---|---|---|
+| Held-out: wrong package on top | 2 | Desk confirms the package from the top-3 or the full list before anything is sent; diagnosis-vs-package check warns. |
+| Held-out: diagnosis wording not in the dictionary | 5 | Diagnosis shows as Missing; the doctor says it again in plain words or the desk types it. The AI path (with a key) handles wider wording. |
+| Held-out: age/gender shorthand missed | 7 | Age and gender come from the registration record and the card when the note doesn't parse; the mismatch check still compares card vs record. |
+| False missing | 6 | Doctor sees an item as not covered when it was said; harmless (one extra tap) but noted so wording can be added to the parser. |
+| Package wrong top1 | 1 | Desk always confirms the package: top-3 shown with reasons; a wrong pick is one click to change, and the payer-rule check flags diagnosis/package mismatch before sending. |
+| Missing not flagged | 1 | Payer rules still need the document upload; the desk checklist blocks 'ready to send' until every document is uploaded. |
+| Los missed | 1 | Expected days default to 3 for per-day packages and are editable; flagged on the form. |
+| Split wrong count | 1 | Rounds always shows the split for confirmation; the doctor merges or reassigns before saving. |
+| Ai down | 0 | No key or AI error: the offline parser structures the note and the page says so; nothing the doctor said is lost (all evals here ran this way). |
+| Asr mishearing | 0 | Noisy set covers 'key tones', 'sat', stutters and fillers; anything still unrecognised shows as not covered, and the doctor's own words are always kept beside the draft. |
+
+**Read this honestly:** the synthetic set shares templates with what the parser was tuned on during this build (before the fixes it scored top-1 92.3%, missing-info recall 68.8%, rounds split 84.4%). The **held-out row is the better guide** to real ward speech: compact notation and wider wording are where the offline parser is weakest, which is what the AI path and the desk's confirm step cover.
 
 ## Architecture
 
 ```
-Browser (vanilla JS, no build step)
-  ├─ Text box ← Wispr Flow (primary: mixed Hinglish / Telugu-English) ─┐
-  ├─ Web Speech API fallback (ONE language per session: en-IN / hi-IN / te-IN) ┤
-  ├─ "Say these" guide ◄─ debounced POST /guide on every input          │
-  └──────────────────────────────────────────────────────────────────────┴─► POST /structure · /query · /discharge
-FastAPI (Python 3.12, port 3000)
-  ├─ Structuring engine
-  │    ├─ LLM path: OpenAI-compatible Chat Completions, json_schema strict, temperature 0
-  │    └─ Offline path: app/parser.py, regex + medical dictionary
-  │         (Hinglish: "sugar bahut high", "bukhar", "pet dard"; Telugu: "jwaram", "daggu", "kadupu noppi";
-  │          Devanagari and Telugu script and numerals; lakh/thousand/hazaar/velu amounts)
-  ├─ Doctor guide: app/guide.py (payer + suspected diagnosis + stage → "Say these" items, ticked by the parser)
-  ├─ Checks (run on BOTH paths): app/checks.py
-  │    missing items (payer map + diagnosis evidence) · impossible values · contradictions
-  └─ In-memory case store + audit trail (demo; no database, no real patient data)
+app/
+  main.py        FastAPI API + static web app (port 3000)
+  db.py          SQLite case store, audit log, uploads (DATA_DIR)
+  engine.py      state machine, timers, package suggestions, bed rules, checklists, mismatch checks
+  parser.py      offline structuring (English / Hinglish / Telugu-English words, numbers)
+  llm.py         optional AI structuring (JSON schema), falls back to parser
+  drafts.py      pre-auth, enhancement, query reply, discharge summary, review request
+  rounds.py      multi-patient round splitter
+  simulate.py    simulated TMS submissions and payer decisions
+  exports.py     TMS-style PDF packets, NHCX-style FHIR bundles
+  packages.py    HBP 2022 packages, documents, bed rates     scheme.py  PM-JAY + private rules, standard queries
+  bis.py         demo beneficiary registry                   seed.py    the demo ward
+  evals/         generator, held-out notes, runner, results
+  static/        index.html, app.js, styles.css (no build step)
 ```
 
-| Endpoint | What it does |
-|---|---|
-| `GET /api/config` | Whether AI is on, plus the offline-mode note |
-| `GET /api/patients` · `GET /api/patients/{id}` | Ward list and case |
-| `POST /api/patients/{id}/structure` | `{text, lang, item?}`: full dictation, or one missing item merged into the draft |
-| `POST /api/patients/{id}/apply-suggestion` | Accept a "Did you mean…?" correction |
-| `POST /api/patients/{id}/edit` | Desk corrects a field by hand |
-| `POST /api/patients/{id}/approve` | Desk approval (409 until every *Needs your attention* item is cleared) |
-| `POST /api/patients/{id}/guide` | `{text, stage}`: live "Say these" checklist coverage (preauth / query / discharge) |
-| `POST /api/patients/{id}/query` | Stage 2: query / enhancement reply from dictation |
-| `POST /api/patients/{id}/discharge` | Stage 3: discharge summary from dictation |
+State machine: registered → verified → pre-auth ready → pre-auth sent → (query ↔ reply, max 2) → approved / in treatment (enhancements) → discharged → claim sent → (query) → approved / part-paid / rejected → review → paid.
 
-If the LLM call fails (network, quota), the app falls back to the offline parser and says so on screen, so the demo never breaks.
+## Not done yet
 
-## Where Wispr Flow fits
-
-Wispr Flow is the **mixed-language voice layer**. Indian doctors switch between English and Hindi or Telugu mid-sentence ("sugar bahut high, GRBS 486, needs ICU"). The browser's Web Speech API takes one language per session, so it cannot follow that. Flow can: it is system-wide dictation that types wherever the cursor is, so the doctor clicks ClaimVoice's dictation box, holds Fn and speaks. ClaimVoice then does the claim work: the Say-these guide, structuring and checks. The browser mic stays as a single-language fallback for devices without Flow. Wispr's developer API is invite-only today; with access, Flow could be embedded directly.
-
-## Honest limits
-
-- The payer requirements map is **illustrative**: it encodes typical pre-auth needs, not an official checklist from PM-JAY, Star Health or HDFC ERGO. A pilot would load each payer's actual forms.
-- The offline parser handles the demo vocabulary (about 17 diagnoses, common vitals and labs, about 25 drugs). It is a safety net, not a medical NLP system.
-- The browser mic (Web Speech API) hears one language per session and does not follow code-switching; it streams audio to Google's servers and is not available in Firefox. Mixed-language dictation relies on Wispr Flow. Production would add an India-hosted ASR.
-- Stage 2 uses a sample payer query; real queries arrive on payer portals, and there is no live integration.
-- The output is a draft for the doctor and desk to review. ClaimVoice never invents findings and never sends anything on its own.
-- Demo data only. No real patient information.
-
-## Built by
-
-**Vedula Prathyusha**, product manager. She took a multi-agent AI product to production at Arintra, raising the automation rate from 80% to 91%, and was a PM at MiQ.
-
-MIT licensed.
+- No live integrations (TMS, NHCX gateway, BIS, HIS): all hand-offs are files or simulated calls.
+- Only 13 packages; Telangana-style rules; no package-master import UI.
+- No login or per-user permissions beyond the Doctor/Desk role switch (actor names are recorded in the audit trail).
+- Telugu-English is supported at the word level in the parser but not in the eval set.
+- Earlier prototype video (old UI): https://youtu.be/FY8UTGbQN-k

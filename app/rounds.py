@@ -24,6 +24,20 @@ def _bed_no(bed: str) -> str | None:
     return m.group(1) if m else None
 
 
+def _strip_lead(chunk: str, match: dict | None) -> str:
+    """Drop the spoken lead-in ("Next, bed 9, Venkat Rao.") so the saved note is clinical text only."""
+    t = re.sub(r"(?i)^\s*(?:next(?: patient)?[,:.]?\s*)?(?:(?:bed|bay)(?: no\.?| number)?\s*\d{1,3}[,.:]?\s*)?", "", chunk)
+    if match:
+        for tok in sorted([match["patient"]["name"]] + match["patient"]["name"].split(), key=len, reverse=True):
+            m = re.match(r"(?i)\s*" + re.escape(tok) + r"\b[,.:]?\s*", t)
+            if m:
+                t = t[m.end():]
+                break
+        t = re.sub(r"(?i)^(?:(?:bed|bay)(?: no\.?| number)?\s*\d{1,3}[,.:]?\s*)", "", t)
+    t = t.strip(" ,.;")
+    return (t[0].upper() + t[1:]) if t else chunk
+
+
 def split(text: str, cases: list[dict]) -> list[dict]:
     norm = parser.normalise(text)
     low = norm.lower()
@@ -69,6 +83,7 @@ def split(text: str, cases: list[dict]) -> list[dict]:
             match, conf, why = by_bed[0], "medium", f"Bed {bed} matched; name not heard"
         elif by_name:
             match, conf, why = by_name[0], "medium", "Name matched; bed not heard"
+        seg["text"] = _strip_lead(seg["text"], match)
         note = note_from_text(seg["text"])
         intent = "note"
         if match and match["stage"] in PRE:

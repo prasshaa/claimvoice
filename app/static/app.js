@@ -73,6 +73,7 @@ function doctorNeed(c) {
   if (s === "in_treatment") {
     if (e && e.status === "draft") return "Enhancement drafted · desk to send";
     if (e && e.status === "submitted") return "Enhancement sent · waiting for payer";
+    if (/^(Discharge pack|Update discharge)/.test(c.next || "")) return "Discharge summary done · desk adding photo & feedback form";
     if (c.stay && c.stay.state !== "ok") return `Day ${c.stay.day} of ${c.stay.approved} approved · extend stay or discharge`;
     return "Daily note · extend stay · discharge";
   }
