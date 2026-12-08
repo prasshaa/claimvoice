@@ -1,23 +1,30 @@
 <!doctype html>
 <html lang="en">
 <head>
-  <meta charset="utf-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>ClaimVoice · Voice-to-claim co-pilot</title>
-  <meta name="description" content="Doctors speak once at the bedside; ClaimVoice drafts the cashless pre-auth and flags what the insurer will query." />
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%230d9488'/><rect x='40' y='22' width='20' height='36' rx='10' fill='white'/><path d='M30 50a20 20 0 0 0 40 0' stroke='white' stroke-width='6' fill='none'/><rect x='47' y='70' width='6' height='10' fill='white'/></svg>" />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>ClaimVoice · PM-JAY claims from the doctor's voice</title>
+  <meta name="theme-color" content="#0f766e">
+  <link rel="stylesheet" href="/static/styles.css?v=2">
 </head>
 <body>
-  <header class="topbar">
-    <a href="#/" class="brand" aria-label="ClaimVoice home">
-      <span class="logo" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg></span>
-      <strong>ClaimVoice</strong>
-    </a>
-    <div class="tright"><span id="modechip" class="modechip hidden"></span><span class="hosp">Sri Sai Multispeciality</span></div>
+  <header class="top">
+    <a class="brand" href="#/"><span class="logo">CV</span><span><b>ClaimVoice</b><small id="hosp">PM-JAY desk</small></span></a>
+    <nav id="nav" class="nav"></nav>
+    <div class="top-right">
+      <span id="ai" class="chip"></span>
+      <select id="doctorPick" class="doctor-pick" aria-label="Signed-in doctor" hidden></select>
+      <div class="role" role="tablist" aria-label="Switch role">
+        <button data-role="doctor" role="tab">Doctor</button>
+        <button data-role="desk" role="tab">Desk</button>
+      </div>
+    </div>
   </header>
+  <div id="banner" class="banner" hidden></div>
   <main id="app" aria-live="polite"></main>
-  <footer class="foot">Demo data only. The doctor reviews and the desk approves before anything is sent.</footer>
-  <script src="/static/app.js"></script>
+  <nav id="bottom" class="bottom" hidden></nav>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <dialog id="dlg"><form method="dialog" id="dlgBody"></form></dialog>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>

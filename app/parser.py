@@ -67,18 +67,22 @@ DIAGNOSES = [
     (["diabetic ketoacidosis", "dka", "ketoacidosis"], "Diabetic ketoacidosis (type 2 diabetes)", "E11.10"),
     (["dengue haemorrhagic", "dengue hemorrhagic"], "Dengue haemorrhagic fever", "A91"),
     (["dengue"], "Dengue fever", "A90"),
+    (["anterior wall mi", "anterior wall stemi", "awmi"], "Acute anterior wall myocardial infarction (STEMI)", "I21.0"),
     (["myocardial infarction", "heart attack", "stemi", "nstemi", " mi "], "Acute myocardial infarction", "I21.9"),
     (["appendicitis"], "Acute appendicitis", "K35.80"),
     (["pneumonia"], "Pneumonia, unspecified organism", "J18.9"),
     (["typhoid", "enteric fever"], "Typhoid fever", "A01.00"),
     (["malaria"], "Malaria, unspecified", "B54"),
+    (["severe pneumonia"], "Severe pneumonia", "J18.9"),
     (["gastroenteritis", "loose motions", "dast"], "Gastroenteritis / infectious diarrhoea", "A09"),
     (["urinary tract infection", "uti"], "Urinary tract infection", "N39.0"),
     (["copd"], "COPD with acute exacerbation", "J44.1"),
     (["sepsis"], "Sepsis, unspecified organism", "A41.9"),
     (["stroke", "cva", "paralysis"], "Cerebral infarction (stroke)", "I63.9"),
     (["heart failure", "ccf"], "Heart failure", "I50.9"),
+    (["acute cholecystitis", "cholecystitis"], "Acute cholecystitis", "K81.0"),
     (["gall stone", "gallstone", "cholelithiasis"], "Cholelithiasis", "K80.20"),
+    (["fibroid", "leiomyoma", "menorrhagia"], "Leiomyoma of uterus", "D25.9"),
     (["cataract"], "Senile cataract", "H25.9"),
     (["fracture neck of femur", "neck of femur fracture", "hip fracture"], "Fracture of neck of femur", "S72.00"),
 ]
@@ -102,7 +106,10 @@ SYMPTOMS = [
 PROCEDURES = [
     (["laparoscopic appendectomy", "lap appendectomy"], "Laparoscopic appendectomy"),
     (["open appendectomy", "appendectomy", "appendicectomy"], "Appendectomy"),
+    (["drug eluting stent", "des "], "PTCA with drug-eluting stent"),
     (["ptca", "angioplasty", "stenting", "stent"], "Coronary angiography + PTCA with stenting"),
+    (["thrombolysis", "tenecteplase", "streptokinase"], "Systemic thrombolysis"),
+    (["hysterectomy"], "Abdominal hysterectomy"),
     (["coronary angiography", "angiography", "cag"], "Coronary angiography"),
     (["lap chole", "laparoscopic cholecystectomy", "cholecystectomy"], "Laparoscopic cholecystectomy"),
     (["phaco", "cataract surgery", "iol"], "Phacoemulsification with IOL"),
@@ -249,6 +256,14 @@ def parse_labs(low: str) -> tuple[dict, list[str]]:
     grab("xray", r"\b(?:chest x ?ray|cxr|x ?ray)[a-z ]{0,8}?(?:shows|showing|reveals)\s+([a-z ]{3,50}?)(?:[.,]|$)")
     grab("widal", r"\bwidal\D{0,8}(positive|negative|[\d:/]+)")
     grab("malaria", r"\b(?:malaria test|mp|rdt)\D{0,8}(positive|negative)")
+    grab("abg", r"\b(?:abg|arterial blood gas)\D{0,10}((?:ph\s*)?\d\.\d{1,2}(?:[a-z ,]{0,20}?(?:bicarb(?:onate)?|hco3)\D{0,6}\d{1,2})?)", lambda m: ("pH " + m.group(1)) if m.group(1)[0].isdigit() else m.group(1))
+    if "abg" not in labs:
+        grab("abg", r"\bph\s*(?:is|of|was)?\s*(\d\.\d{1,2})", lambda m: f"pH {m.group(1)}")
+    grab("echo", r"\b(?:2d echo|echo)\D{0,12}((?:ef|ejection fraction)\D{0,4}\d{2}\s*(?:percent)?|[a-z ]{3,40}?(?:hypokinesia|akinesia|normal|dysfunction))")
+    grab("cag", r"\b(?:cag|coronary angiography|angiography|angiogram)[a-z ]{0,15}?(?:shows|showing|reveals|done)\s+([a-z0-9 %]{3,50}?)(?:[.,]|$)")
+    grab("lft", r"\b(?:lft|bilirubin)\D{0,10}((?:normal|deranged|raised|[\d.]+))")
+    grab("electrolytes", r"\b(?:electrolytes?|sodium|na)\D{0,8}((?:normal|low|high|deranged|\d{3}))")
+    grab("hpe", r"\b(?:hpe|histopathology)\D{0,12}((?:awaited|pending|sent|confirms? [a-z ]{3,30}|shows [a-z ]{3,30}))")
     return labs, src
 
 
@@ -416,6 +431,14 @@ def parse(text: str) -> dict:
     if symptoms:
         hist = (f"Presenting: {', '.join(symptoms)}" + (f"; {hist}" if hist else ""))
     fields["history"] = _field(hist, "high" if hsrc else ("medium" if hist else "low"), hsrc)
+
+    m_age = re.search(r"\b(\d{1,3})\s*(?:year|yr|yrs|years|saal|sal|ella)s?(?:[- ]old)?\b", low)
+    fields["age"] = _field(int(m_age.group(1)) if m_age else None, "high" if m_age else "low", _snip(low, m_age, 5) if m_age else "")
+    m_sex = re.search(r"\b(female|woman|lady|mahila|male|man|gentleman|boy|girl)\b", low)
+    sex = None
+    if m_sex:
+        sex = "F" if m_sex.group(1) in ("female", "woman", "lady", "mahila", "girl") else "M"
+    fields["sex"] = _field(sex, "high" if sex else "low", m_sex.group(0) if m_sex else "")
 
     meds, med_flags = detect_drug_suggestions(low)
     fields["medications"] = _field(meds or None, "medium" if med_flags else ("high" if meds else "low"))

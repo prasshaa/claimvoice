@@ -1,0 +1,44 @@
+"""DEMO beneficiary registry (simulates the PM-JAY Beneficiary Identification System).
+
+All people, IDs and wallet balances here are invented demo data. In production this
+lookup is the BIS / TMS beneficiary search (by PM-JAY ID, mobile or ABHA) with
+Aadhaar biometric or OTP verification, which ClaimVoice does not have access to.
+"""
+from __future__ import annotations
+
+import difflib
+
+CARDS = [
+    {"card_id": "PMJAY-TS-7781-0042", "name": "Laxmi Devi", "age": 54, "sex": "F", "family_id": "TS-FAM-220931", "abha": "91-4421-7781-0042",
+     "mobile": "98xxxxxx12", "state": "Telangana", "district": "Hyderabad", "active": True, "wallet": 500000},
+    {"card_id": "PMJAY-TS-3321-7710", "name": "Syed Imran", "age": 61, "sex": "M", "family_id": "TS-FAM-118204", "abha": "91-2290-3321-7710",
+     "mobile": "99xxxxxx40", "state": "Telangana", "district": "Hyderabad", "active": True, "wallet": 412000},
+    {"card_id": "PMJAY-TS-1180-2290", "name": "Kavitha Reddy", "age": 29, "sex": "F", "family_id": "TS-FAM-330911", "abha": "91-1180-2290-5512",
+     "mobile": "97xxxxxx88", "state": "Telangana", "district": "Rangareddy", "active": True, "wallet": 500000},
+    {"card_id": "PMJAY-TS-5521-8812", "name": "Venkat Rao", "age": 70, "sex": "M", "family_id": "TS-FAM-071122", "abha": "91-5521-8812-0901",
+     "mobile": "96xxxxxx03", "state": "Telangana", "district": "Medchal", "active": True, "wallet": 465000},
+    {"card_id": "PMJAY-TS-6610-4432", "name": "Padma Kumari", "age": 46, "sex": "F", "family_id": "TS-FAM-554210", "abha": "91-6610-4432-2280",
+     "mobile": "95xxxxxx61", "state": "Telangana", "district": "Hyderabad", "active": True, "wallet": 468900},
+    {"card_id": "PMJAY-TS-9902-1175", "name": "Mohammed Rafi", "age": 58, "sex": "M", "family_id": "TS-FAM-610073", "abha": "91-9902-1175-6634",
+     "mobile": "94xxxxxx27", "state": "Telangana", "district": "Hyderabad", "active": True, "wallet": 487000},
+    {"card_id": "PMJAY-TS-4407-3390", "name": "Suresh Babu", "age": 33, "sex": "M", "family_id": "TS-FAM-882145", "abha": "91-4407-3390-1102",
+     "mobile": "93xxxxxx55", "state": "Telangana", "district": "Sangareddy", "active": True, "wallet": 500000},
+    {"card_id": "PMJAY-TS-0001-0000", "name": "Ravi Teja", "age": 41, "sex": "M", "family_id": "TS-FAM-000001", "abha": "",
+     "mobile": "90xxxxxx00", "state": "Telangana", "district": "Warangal", "active": False, "wallet": 0},
+]
+
+
+def find(card_id: str) -> dict | None:
+    c = (card_id or "").strip().upper()
+    return next((x for x in CARDS if x["card_id"] == c or x["abha"] == card_id.strip()), None)
+
+
+def search(q: str) -> list[dict]:
+    q = (q or "").strip().lower()
+    if not q:
+        return CARDS
+    out = [x for x in CARDS if q in x["card_id"].lower() or q in x["name"].lower() or q in x["abha"] or q in x["mobile"]]
+    if not out:
+        names = {x["name"].lower(): x for x in CARDS}
+        out = [names[n] for n in difflib.get_close_matches(q, names, n=3, cutoff=0.6)]
+    return out

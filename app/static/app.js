@@ -1,418 +1,769 @@
-/* ClaimVoice front end: vanilla JS, no build step. */
+/* ClaimVoice web app: doctor (mobile) and insurance desk (desktop) on one state machine.
+   Every dictation box is a plain <textarea> so Wispr Flow (or any dictation tool) can type into it. */
+"use strict";
 const $ = (s, el = document) => el.querySelector(s);
+const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
-const app = $("#app");
-let CONFIG = null;
+const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
+const S = { cfg: null, role: localStorage.getItem("cv.role") || "desk", doctor: localStorage.getItem("cv.doctor") || "rao", queueGroup: "all", drafts: {} };
 
-const LANGS = [
-  { code: "en-IN", label: "English (India)" },
-  { code: "hi-IN", label: "Hindi + English" },
-  { code: "te-IN", label: "Telugu + English" },
-];
-const ORDER = ["diagnosis", "icd10", "history", "vitals", "labs", "procedure", "room_type", "los_days", "estimated_cost", "justification", "medications"];
-const VLABEL = { bp: "BP", pulse: "Pulse", spo2: "SpO2", temp: "Temp", rr: "RR" };
-const LLABEL = { blood_sugar: "Blood sugar", ketones: "Ketones", platelets: "Platelets", hb: "Hb", wbc: "WBC", creatinine: "Creatinine", crp: "CRP", hba1c: "HbA1c", ns1: "NS1/IgM", troponin: "Troponin", ecg: "ECG", usg: "USG", xray: "Chest X-ray", widal: "Widal", malaria: "Malaria test" };
-
+/* ---------- API ---------- */
 async function api(path, opts = {}) {
-  const r = await fetch(path, { headers: { "Content-Type": "application/json" }, ...opts, body: opts.body ? JSON.stringify(opts.body) : undefined });
-  const data = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(data.detail || `Request failed (${r.status})`);
+  const user = S.role === "doctor" ? (S.cfg?.doctors[S.doctor]?.doctor || "Doctor").split(" (")[0] : "Swathi (Arogya Mitra)";
+  const res = await fetch(path, {
+    method: opts.method || (opts.body ? "POST" : "GET"),
+    headers: { "Content-Type": "application/json", "X-CV-Role": S.role, "X-CV-User": user },
+    body: opts.body ? JSON.stringify(opts.body) : undefined,
+  }).catch(() => { throw new Error("Can't reach the ClaimVoice server. Check the connection and try again."); });
+  let data = null;
+  try { data = await res.json(); } catch { /* non-JSON */ }
+  if (!res.ok) {
+    const d = data?.detail;
+    throw new Error(Array.isArray(d) ? d.map((x) => x.msg).join("; ") : d || `Something went wrong (${res.status}).`);
+  }
   return data;
 }
-function toast(msg) {
-  document.querySelectorAll(".toast").forEach((x) => x.remove());
-  const t = document.createElement("div"); t.className = "toast"; t.textContent = msg;
-  document.body.appendChild(t); setTimeout(() => t.remove(), 2600);
+function toast(msg, bad = false) {
+  const t = $("#toast"); t.textContent = msg; t.className = "toast" + (bad ? " bad" : ""); t.hidden = false;
+  clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), bad ? 6000 : 3200);
 }
-const I = {
-  mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4"/></svg>',
-  check: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>',
-  chev: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m9 18 6-6-6-6"/></svg>',
-  back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>',
-  alert: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/></svg>',
-  spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M5.6 18.4l2.1-2.1M16.3 7.7l2.1-2.1"/></svg>',
-  shield: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>',
-  doc: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M8 13h8M8 17h5"/></svg>',
-  print: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 9V2h12v7M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect x="6" y="14" width="12" height="8"/></svg>',
+async function act(btn, fn, okMsg) {
+  if (btn) btn.classList.add("busy");
+  try { const r = await fn(); if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg); return r; }
+  catch (e) { toast(e.message, true); return null; }
+  finally { if (btn) btn.classList.remove("busy"); }
+}
+
+/* ---------- small renderers ---------- */
+function fmtLeft(sec) {
+  const neg = sec < 0; let s = Math.abs(sec);
+  const d = Math.floor(s / 86400); s %= 86400; const h = Math.floor(s / 3600); const m = Math.floor((s % 3600) / 60);
+  const txt = d ? `${d}d ${h}h` : h ? `${h}h ${m}m` : `${m}m ${Math.floor(s % 60)}s`;
+  return neg ? `overdue ${txt}` : `${txt} left`;
+}
+function timerChip(t, withLabel = true) {
+  if (!t) return `<span class="muted">—</span>`;
+  const due = Date.parse(t.due);
+  return `<span class="chip ${t.state} timer" data-due="${due}" data-state="${t.state}" title="Due ${esc(t.due_ist)}">${withLabel ? esc(t.label) + " · " : ""}<span class="tl">${fmtLeft(t.seconds_left)}</span></span>`;
+}
+setInterval(() => {
+  $$(".timer[data-due]").forEach((el) => {
+    const left = Math.round((+el.dataset.due - Date.now()) / 1000);
+    const tl = $(".tl", el); if (tl) tl.textContent = fmtLeft(left);
+    if (left < 0 && !el.classList.contains("overdue")) { el.classList.remove("ok", "warn"); el.classList.add("overdue"); }
+  });
+}, 1000);
+const GROUPS = ["Pre-auth", "Query to answer", "In treatment", "Discharge & claim", "Review", "Waiting on payer", "Payment", "Done"];
+const stageTone = (g) => ({ "Pre-auth": "info", "Query to answer": "warn", "In treatment": "pri", "Discharge & claim": "info", Review: "bad", "Waiting on payer": "", Payment: "ok", Done: "ok" }[g] || "");
+const stageChip = (c) => `<span class="chip ${stageTone(c.group)}">${esc(c.stage_label)}</span>`;
+const docStatus = { done: ["ok", "Filled from dictation"], uploaded: ["ok", "Uploaded"], said: ["warn", "Said, not uploaded"], missing: ["bad", "Missing"] };
+const loading = () => `<div class="card"><div class="skel" style="width:40%"></div><div class="skel"></div><div class="skel" style="width:75%"></div><div class="skel" style="width:60%"></div></div>`;
+const errorCard = (msg) => `<div class="card empty"><b>Couldn't load this page</b>${esc(msg)}<div style="margin-top:12px"><button class="btn" onclick="render()">Try again</button></div></div>`;
+const empty = (title, msg = "") => `<div class="empty"><b>${esc(title)}</b>${esc(msg)}</div>`;
+const outcomeSelect = (id, opts = ["auto", "approve", "query", "deduct", "reject"]) => {
+  const L = { auto: "Payer rules decide (auto)", approve: "Approve", query: "Raise a query", deduct: "Part-approve (deduction)", reject: "Reject" };
+  return `<select id="${id}" title="Simulated payer outcome" style="width:auto">${opts.map((o) => `<option value="${o}">${L[o]}</option>`).join("")}</select>`;
 };
-const payerBadge = (p) => `<span class="pill ${p === "PM-JAY" ? "p-pmjay" : p === "Star Health" ? "p-star" : "p-hdfc"}">${esc(p)}</span>`;
-const STATUS_WORDS = { "Not started": "New", "Needs info": "Needs attention", "Ready for desk": "Ready to approve", "Pre-auth sent": "Sent to insurer", "Query reply ready": "Reply ready", "Discharge summary ready": "Discharge ready" };
-const statusChip = (s) => {
-  const cls = /sent|Discharge|Reply/.test(s) ? "s-done" : /Ready/.test(s) ? "s-ready" : /Needs/.test(s) ? "s-warn" : "s-new";
-  return `<span class="status ${cls}"><i></i>${esc(STATUS_WORDS[s] || s)}</span>`;
-};
-const initials = (n) => n.split(" ").map((x) => x[0]).slice(0, 2).join("");
-const MIC_SVG = I.mic;
-
-/* ---------------- Speech (Web Speech API) ---------------- */
-const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-const speech = { rec: null, on: false, lang: localStorage.getItem("cv-mic-lang") || "hi-IN", target: null, onInterim: null, onState: null };
-function startMic() {
-  if (!SR) { toast("Browser mic needs Chrome or Edge. Dictate into the box with Wispr Flow instead."); return; }
-  speech.rec = new SR();
-  speech.rec.lang = speech.lang; speech.rec.continuous = true; speech.rec.interimResults = true;
-  speech.rec.onresult = (e) => {
-    let interim = "";
-    for (let i = e.resultIndex; i < e.results.length; i++) {
-      const res = e.results[i];
-      if (res.isFinal) {
-        const ta = speech.target; if (!ta) continue;
-        const t = res[0].transcript.trim();
-        ta.value = (ta.value && !/\s$/.test(ta.value) ? ta.value + " " : ta.value) + t;
-        ta.dispatchEvent(new Event("input"));
-      } else interim += res[0].transcript;
-    }
-    speech.onInterim && speech.onInterim(interim);
-  };
-  speech.rec.onerror = (e) => {
-    if (e.error === "not-allowed") { toast("Microphone permission was blocked."); stopMic(); }
-    else if (e.error !== "no-speech" && e.error !== "aborted") toast(`Speech error: ${e.error}`);
-  };
-  speech.rec.onend = () => { if (speech.on) { try { speech.rec.start(); } catch (_) {} } else speech.onState && speech.onState(false); };
-  speech.on = true; speech.rec.start(); speech.onState && speech.onState(true);
-}
-function stopMic() { speech.on = false; try { speech.rec && speech.rec.stop(); } catch (_) {} speech.onInterim && speech.onInterim(""); speech.onState && speech.onState(false); }
-
-/* ---------------- Router ---------------- */
-window.addEventListener("hashchange", route);
-async function route() {
-  stopMic();
-  const m = location.hash.match(/^#\/patient\/(\w+)/);
-  try { if (m) await renderPatient(m[1]); else await renderWard(); }
-  catch (e) { app.innerHTML = `<div class="card empty">Something went wrong: ${esc(e.message)}</div>`; }
-  window.scrollTo(0, 0);
-}
-
-/* ---------------- Ward list ---------------- */
-async function renderWard() {
-  const pts = await api("/api/patients");
-  const need = pts.filter((p) => !/sent|Discharge|Reply/.test(p.status)).length;
-  app.innerHTML = `
-    <div class="pagehead">
-      <div><h1>Today's patients</h1><p class="sub">Speak once. ClaimVoice writes the insurance claim.</p></div>
-      <span class="pill soft">${need} need a claim</span>
-    </div>
-    <div class="plist card">${pts.map((p) => `
-      <a class="prow" href="#/patient/${p.id}" aria-label="Open ${esc(p.name)}">
-        <span class="avatar">${esc(initials(p.name))}</span>
-        <span class="pmain"><strong>${esc(p.name)}</strong><small>${p.age} ${p.sex === "F" ? "F" : "M"} · ${esc(p.bed)}</small></span>
-        <span class="pcomp">${esc(p.complaint)}</span>
-        <span class="pins">${payerBadge(p.payer)}</span>
-        <span class="pstat">${statusChip(p.status)}</span>
-        <span class="chev">${I.chev}</span>
-      </a>`).join("")}
-    </div>
-    <div class="journey-mini">
-      <span><b>1</b> Pre-auth</span><span class="ln"></span><span><b>2</b> Insurer questions</span><span class="ln"></span><span><b>3</b> Discharge</span>
-    </div>`;
-}
-
-/* ---------------- Patient screen ---------------- */
-const STAGES = {
-  preauth: { n: 1, tab: "Pre-auth", title: "Describe the patient", go: "Create claim",
-    explain: (p) => `Approval request at admission, sent to ${p.payer === "PM-JAY" ? "PM-JAY" : esc(p.payer)}.`,
-    placeholder: "Click here, hold Fn and speak…  e.g. \"54 saal ki female, sugar bahut high, GRBS 486…\"" },
-  query: { n: 2, tab: "Insurer questions", title: "Answer the insurer", go: "Create reply",
-    explain: (p) => `When ${p.payer === "PM-JAY" ? "PM-JAY" : "the insurer"} asks for more, or you need extra days or ICU.`,
-    placeholder: "Click here, hold Fn and answer…  e.g. \"ICU needed because patient drowsy, ketones positive…\"" },
-  discharge: { n: 3, tab: "Discharge", title: "Summarise the stay", go: "Create discharge summary",
-    explain: () => `Goes with the final bill to settle the claim.`,
-    placeholder: "Click here, hold Fn and speak the course, medicines and follow-up…" },
-};
-const view = { mode: "preauth", item: null };
-let guideTimer = null;
-let currentPatient = null;
-
-async function renderPatient(pid) {
-  const p = await api(`/api/patients/${pid}`);
-  currentPatient = p;
-  view.mode = "preauth"; view.item = null;
-  app.innerHTML = `
-    <a class="back noprint" href="#/">${I.back} Patients</a>
-    <section class="card phead">
-      <span class="avatar lg">${esc(initials(p.name))}</span>
-      <div class="phinfo">
-        <h1>${esc(p.name)}</h1>
-        <div class="chips">
-          <span class="pill soft">${p.age} yrs · ${p.sex === "F" ? "Female" : "Male"}</span>
-          ${payerBadge(p.payer)}
-          ${p.suspected_label ? `<span class="pill soft">${esc(p.suspected_label.replace("Suspected ", ""))}?</span>` : ""}
-          <span class="pill soft">${esc(p.bed)}</span>
-        </div>
-      </div>
-      <div class="phright"><div id="status">${statusChip(p.case.status)}</div><small class="muted">${esc(p.doctor)}</small></div>
-    </section>
-
-    <nav class="stepper noprint" aria-label="Claim journey">
-      ${Object.entries(STAGES).map(([k, s], i) => `${i ? '<span class="sline"></span>' : ""}<button class="step ${k === "preauth" ? "on" : ""}" data-mode="${k}"><i>${s.n}</i><span>${s.tab}</span></button>`).join("")}
-    </nav>
-
-    <section class="work">
-      <div class="card dictate">
-        <div class="dhead">
-          <span class="dicon">${I.mic}</span>
-          <div><h2 id="dtitle">${STAGES.preauth.title}</h2><p class="muted" id="explain">${STAGES.preauth.explain(p)}</p></div>
-        </div>
-        <div id="itembar"></div>
-        <div class="wispr"><span class="kbd">Fn</span> Hold Fn to dictate with <b>Wispr Flow</b> · Hinglish &amp; Telugu-English welcome</div>
-        <textarea id="dict" aria-label="Dictation" placeholder="${esc(STAGES.preauth.placeholder)}"></textarea>
-        <div class="interim" id="interim"></div>
-        <div class="dactions">
-          <button class="btn primary big" id="go">${I.spark}<span>${STAGES.preauth.go}</span></button>
-          <button class="btn ghost" id="sample">Try a sample</button>
-          <button class="btn ghost" id="clear">Clear</button>
-        </div>
-        <details class="more fallback">
-          <summary>No Wispr Flow? Use the browser mic</summary>
-          <div class="fbrow">
-            <button class="mic small" id="mic" aria-label="Start browser mic">${I.mic}</button>
-            <div class="seg" role="group" aria-label="Mic language">
-              ${LANGS.map((l) => `<button class="lang ${l.code === speech.lang ? "on" : ""}" data-lang="${l.code}">${l.label}</button>`).join("")}
-            </div>
-          </div>
-          <p class="muted tiny" id="micstate">${SR ? "Hears one language at a time. For mixed speech, use Wispr Flow." : "Needs Chrome or Edge. Use Wispr Flow instead."}</p>
-        </details>
-      </div>
-      <aside class="card guide" id="guide" aria-live="polite"></aside>
-    </section>
-    <section id="out"></section>`;
-
-  const ta = $("#dict"), mic = $("#mic");
-  speech.target = ta;
-  speech.onInterim = (t) => { const el = $("#interim"); if (el) el.textContent = t; };
-  const idleNote = $("#micstate").textContent;
-  speech.onState = (on) => {
-    mic.classList.toggle("live", on);
-    $("#micstate").textContent = on ? `Listening (${LANGS.find((l) => l.code === speech.lang).label})… tap to stop` : idleNote;
-  };
-  mic.onclick = () => (speech.on ? stopMic() : startMic());
-  app.querySelectorAll(".lang").forEach((b) => (b.onclick = () => {
-    speech.lang = b.dataset.lang; localStorage.setItem("cv-mic-lang", speech.lang);
-    app.querySelectorAll(".lang").forEach((x) => x.classList.toggle("on", x === b));
-    if (speech.on) { stopMic(); startMic(); }
-  }));
-  app.querySelectorAll(".step").forEach((b) => (b.onclick = () => setMode(p, b.dataset.mode)));
-  ta.addEventListener("input", () => { clearTimeout(guideTimer); guideTimer = setTimeout(() => refreshGuide(p), 350); });
-  $("#sample").onclick = () => {
-    ta.value = view.mode === "preauth" ? p.sample : view.mode === "query" ? (p.query_reply_sample || "Admission needed because symptoms are not settling with oral treatment. Reports attached. Requesting 1 more day.")
-      : (p.discharge_sample || "Patient improved and stable. Treated with IV fluids. Discharge on paracetamol 650 as needed. Follow up after 5 days in OPD.");
-    ta.dispatchEvent(new Event("input"));
-  };
-  $("#clear").onclick = () => { ta.value = ""; ta.dispatchEvent(new Event("input")); };
-  $("#go").onclick = async () => {
-    const text = ta.value.trim();
-    if (!text) { toast("Speak into the box first."); ta.focus(); return; }
-    stopMic();
-    const btn = $("#go"); btn.disabled = true; const old = btn.innerHTML; btn.innerHTML = '<span class="spinner"></span><span>Working…</span>';
-    try {
-      if (view.mode === "discharge") p.case = await api(`/api/patients/${p.id}/discharge`, { method: "POST", body: { text } });
-      else if (view.mode === "query") p.case = await api(`/api/patients/${p.id}/query`, { method: "POST", body: { text, query: $("#qtext")?.value || p.sample_query } });
-      else {
-        p.case = await api(`/api/patients/${p.id}/structure`, { method: "POST", body: { text, lang: speech.lang, item: view.item?.key || null } });
-        if (view.item) toast(`Added: ${view.item.label}`);
-        view.item = null; renderItemBar();
-      }
-      ta.value = ""; refreshGuide(p);
-      renderOut(p);
-      $("#out").scrollIntoView({ behavior: "smooth", block: "start" });
-    } catch (e) { toast(e.message); }
-    finally { btn.disabled = false; btn.innerHTML = old; }
-  };
-  refreshGuide(p);
-  renderOut(p);
-}
-
-function setMode(p, mode) {
-  view.mode = mode; view.item = null; stopMic();
-  app.querySelectorAll(".step").forEach((x) => x.classList.toggle("on", x.dataset.mode === mode));
-  $("#dtitle").textContent = STAGES[mode].title;
-  $("#explain").innerHTML = STAGES[mode].explain(p);
-  $("#go").innerHTML = `${I.spark}<span>${STAGES[mode].go}</span>`;
-  $("#dict").placeholder = STAGES[mode].placeholder;
-  $("#dict").value = ""; renderItemBar(); refreshGuide(p); renderOut(p);
-}
-
-async function refreshGuide(p) {
-  const el = $("#guide"); if (!el) return;
-  if (view.item) { el.innerHTML = `<div class="ghead"><h3>Say just this</h3></div><p class="say1">${esc(view.item.label)}</p><p class="muted">e.g. “${esc(exampleFor(view.item.key))}”</p>`; return; }
-  const typed = $("#dict")?.value || "";
-  const c = p.case || {};
-  const base = view.mode === "preauth" ? c.draft?.text : view.mode === "query" ? c.query?.text : c.discharge?.text;
-  const text = [base, typed].filter(Boolean).join(" ");
-  let g;
-  try { g = await api(`/api/patients/${p.id}/guide`, { method: "POST", body: { text, stage: view.mode } }); } catch (_) { return; }
-  const pct = g.total ? Math.round((g.covered / g.total) * 100) : 0;
-  const full = g.covered === g.total;
-  el.innerHTML = `
-    <div class="ghead"><h3>Say these</h3><span class="count ${full ? "full" : ""}">${g.covered}/${g.total}</span></div>
-    <div class="gbar"><span style="width:${pct}%"></span></div>
-    <ul class="gl">${g.items.map((i) => `
-      <li class="${i.done ? "done" : ""}" title="${i.example ? `e.g. ${esc(i.example)}` : ""}">
-        <span class="tick">${i.done ? I.check : ""}</span>
-        <span class="glabel">${esc(i.label.replace(" (GRBS/RBS)", "").replace("Urine/serum ketones result", "Ketones result"))}${i.required ? "" : ' <em>optional</em>'}</span>
-      </li>`).join("")}</ul>
-    <p class="muted tiny">${full ? "All covered." : "Ticks itself as you speak."}</p>`;
-}
-
-function renderItemBar() {
-  const el = $("#itembar"); if (!el) return;
-  if (!view.item) { el.innerHTML = ""; return; }
-  el.innerHTML = `<div class="itembar"><span>${I.mic} Just say: <b>${esc(view.item.label)}</b></span><button class="btn ghost sm" id="cancelItem">Cancel</button></div>`;
-  $("#cancelItem").onclick = () => { view.item = null; renderItemBar(); if (currentPatient) refreshGuide(currentPatient); };
-}
-
-function exampleFor(k) {
-  return ({ "labs.ketones": "urine ketones positive", "vitals.bp": "BP 110 by 70", "estimated_cost": "estimate 60 thousand", "los_days": "4 days",
-    room_type: "admit in ICU", justification: "needs ICU because pH is low and patient is drowsy", procedure: "plan insulin infusion", icd10: "diagnosis diabetic ketoacidosis",
-    diagnosis: "diagnosis dengue fever", history: "since 3 days, known diabetic for 10 years", vitals: "BP 120/80 pulse 90 SpO2 98", "labs.platelets": "platelets 45000",
-    "labs.ns1": "NS1 positive", "labs.ecg": "ECG shows ST elevation", "labs.troponin": "troponin positive", "labs.usg": "USG abdomen shows inflamed appendix",
-    "labs.wbc": "WBC 14000", "vitals.pulse": "pulse 96", "vitals.temp": "temperature 101", "vitals.rr": "respiratory rate 24", "labs.hb": "Hb 11.5",
-    "labs.xray": "chest x ray shows consolidation", "vitals.spo2": "SpO2 92", "labs.blood_sugar": "GRBS 420" })[k] || "…";
-}
-
-const PLAIN = { diagnosis: "Diagnosis", icd10: "Diagnosis code", history: "History", vitals: "Vitals", labs: "Test results", procedure: "Treatment plan",
-  room_type: "Room", los_days: "Days in hospital", estimated_cost: "Estimated cost", justification: "Why admission is needed", medications: "Medicines" };
-
-function fmtValue(key, v, badPaths) {
-  if (v === null || v === undefined || v === "" || (Array.isArray(v) && !v.length)) return '<span class="none">Not mentioned</span>';
-  if (key === "vitals" || key === "labs") {
-    const L = key === "vitals" ? VLABEL : LLABEL;
-    return `<div class="kv">${Object.entries(v).map(([k, x]) => `<span class="${badPaths.has(`${key}.${k}`) ? "badv" : ""}">${esc(L[k] || k)} <b>${esc(k === "spo2" ? x + "%" : x)}</b></span>`).join("")}</div>`;
+function doctorNeed(c) {
+  const s = c.stage, q = c.open_query, e = c.open_enhancement;
+  if (["registered", "eligible", "preauth_ready"].includes(s)) return c.package ? (s === "preauth_ready" ? "Pre-auth ready · desk will send" : "Admission note done · desk checking") : "Dictate the admission note";
+  if (q && !q.reply) return `Answer payer query (${q.n} of ${q.max}) · 2 h limit`;
+  if (q) return "Reply drafted · desk to send";
+  if (s === "preauth_submitted") return "Waiting for payer approval";
+  if (s === "in_treatment") {
+    if (e && e.status === "draft") return "Enhancement drafted · desk to send";
+    if (e && e.status === "submitted") return "Enhancement sent · waiting for payer";
+    if (c.stay && c.stay.state !== "ok") return `Day ${c.stay.day} of ${c.stay.approved} approved · extend stay or discharge`;
+    return "Daily note · extend stay · discharge";
   }
-  if (key === "estimated_cost") return `₹${Number(v).toLocaleString("en-IN")}`;
-  if (key === "los_days") return `${v} day${v == 1 ? "" : "s"}`;
-  if (Array.isArray(v)) return esc(v.join(", "));
-  return esc(v);
+  if (["deducted", "claim_rejected", "preauth_rejected"].includes(s)) return "Give grounds for the review request";
+  return c.stage_label;
 }
 
-function renderOut(p) {
-  const out = $("#out"); const c = p.case;
-  $("#status").innerHTML = statusChip(c.status);
-  if (view.mode === "discharge") return renderDischarge(p);
-  if (view.mode === "query") return renderQuery(p);
-  const d = c.draft;
-  if (!d) { out.innerHTML = ""; return; }
-  const badPaths = new Set(d.flags.filter((f) => f.type === "impossible").map((f) => f.field));
-  const badTop = new Set([...badPaths].map((x) => x.split(".")[0]));
-  const sent = /sent|Discharge|Reply/.test(c.status);
-  const attention = d.flags.length + d.missing.length;
-  out.innerHTML = `
-    <div class="card claim">
-      <div class="chead">
-        <div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Claim draft</h2><p class="muted">${esc(CONFIG.payers[p.payer]?.label || p.payer)} · pre-auth</p></div></div>
-        ${sent ? statusChip(c.status) : d.ready ? '<span class="status s-ready"><i></i>Ready to approve</span>' : `<span class="status s-warn"><i></i>${attention} to fix</span>`}
-      </div>
-      ${d.warning ? `<p class="muted tiny">${esc(d.warning)}</p>` : ""}
-      ${attention ? `<div class="attn">
-        <h3>${I.alert} Needs your attention</h3>
-        ${d.flags.map((f, i) => `<div class="aitem ${f.type === "suggestion" ? "soft" : ""}">
-            <span>${f.type === "suggestion" ? `Did you mean <b>${esc(f.suggestion)}</b>?` : esc(f.message.replace(/ Insurers query this mismatch\.| Re-dictate\./g, ""))}</span>
-            ${f.type === "suggestion" ? `<button class="btn sm" data-sug="${i}">Use ${esc(f.suggestion)}</button>` : `<button class="btn sm" data-fix="${i}">${I.mic} Say it again</button>`}
-          </div>`).join("")}
-        ${d.missing.map((m, i) => `<div class="aitem"><span>Missing: <b>${esc(m.label)}</b></span><button class="btn sm" data-miss="${i}">${I.mic} Say it</button></div>`).join("")}
-      </div>` : `<div class="allgood">${I.shield} Nothing missing. Ready for the insurance desk.</div>`}
-      <div class="fgrid">
-        ${ORDER.filter((k) => d.fields[k] && k !== "icd10").map((k) => {
-          const f = d.fields[k];
-          const code = k === "diagnosis" && d.fields.icd10?.value ? ` <span class="code">${esc(d.fields.icd10.value)}</span>` : "";
-          return `<div class="fcell ${badTop.has(k) ? "bad" : ""} ${["justification", "history", "labs", "vitals", "diagnosis", "medications"].includes(k) ? "wide" : ""}">
-            <div class="flabel"><span class="dot c-${f.confidence}" title="${f.confidence === "high" ? "Heard clearly" : f.confidence === "medium" ? "Inferred, please check" : "Missing or needs a fix"}"></span>${esc(PLAIN[k] || k)}
-              ${["vitals", "labs", "medications"].includes(k) ? "" : `<button class="edit noprint" data-edit="${k}" title="Edit">Edit</button>`}</div>
-            <div class="fval" data-val="${k}">${fmtValue(k, f.value, badPaths)}${code}</div>
-          </div>`;
-        }).join("")}
-      </div>
-      <div class="cfoot noprint">
-        ${sent ? `<div class="sentbox">${I.check} Approved ${esc(c.approved_at)} · sent to ${esc(p.payer)}</div><button class="btn" onclick="window.print()">${I.print} Print</button>`
-          : `<button class="btn primary big" id="approve" ${d.ready ? "" : "disabled"}>${I.shield}<span>Approve &amp; send to insurer</span></button>
-             <span class="muted tiny">${d.ready ? "Insurance desk step." : "Fix the items above first."}</span>`}
-      </div>
-      <details class="more">
-        <summary>Details</summary>
-        <div class="dgrid">
-          <div><h4>What the dots mean</h4><p class="tiny"><span class="dot c-high"></span> heard clearly &nbsp; <span class="dot c-medium"></span> inferred, please check &nbsp; <span class="dot c-low"></span> missing or needs a fix</p>
-            <h4>Where each answer came from</h4><ul class="src">${ORDER.filter((k) => d.fields[k]?.source).map((k) => `<li><b>${esc(PLAIN[k] || k)}:</b> “${esc(d.fields[k].source)}”</li>`).join("")}</ul></div>
-          <div><h4>What the doctor said</h4><div class="orig">${esc(d.text)}</div>
-            <h4>History</h4><ol class="audit">${c.audit.map((a) => `<li>${esc(a.at)}: ${esc(a.event)}</li>`).join("")}</ol>
-            <p class="tiny muted">Made with the ${d.engine === "llm" ? "AI" : "offline"} parser.</p></div>
-        </div>
-      </details>
-    </div>`;
-
-  const startItem = (item) => {
-    view.item = item; renderItemBar(); refreshGuide(p);
-    $("#dict").value = ""; $(".dictate").scrollIntoView({ behavior: "smooth", block: "center" }); setTimeout(() => $("#dict").focus(), 300);
-  };
-  out.querySelectorAll("[data-miss]").forEach((b) => (b.onclick = () => startItem(d.missing[+b.dataset.miss])));
-  out.querySelectorAll("[data-fix]").forEach((b) => (b.onclick = () => {
-    const f = d.flags[+b.dataset.fix];
-    startItem({ key: f.field, label: (PLAIN[f.field] || ({ "vitals.spo2": "SpO2", "vitals.bp": "Blood pressure", "vitals.pulse": "Pulse", "vitals.temp": "Temperature", "vitals.rr": "Breathing rate", "labs.platelets": "Platelet count", "labs.blood_sugar": "Blood sugar", "labs.hb": "Hb" })[f.field] || f.field) });
-  }));
-  out.querySelectorAll("[data-sug]").forEach((b) => (b.onclick = async () => {
-    const f = d.flags[+b.dataset.sug];
-    p.case = await api(`/api/patients/${p.id}/apply-suggestion`, { method: "POST", body: { original: f.original, suggestion: f.suggestion } });
-    toast(`Changed to ${f.suggestion}`); renderOut(p);
-  }));
-  out.querySelectorAll("[data-edit]").forEach((b) => (b.onclick = () => {
-    const k = b.dataset.edit; const cell = out.querySelector(`[data-val="${k}"]`);
-    const cur = d.fields[k].value ?? "";
-    cell.innerHTML = `<input class="edit-in" value="${esc(cur)}" /><div class="row" style="margin-top:6px"><button class="btn primary sm">Save</button><button class="btn ghost sm">Cancel</button></div>`;
-    const inp = cell.querySelector("input"); inp.focus();
-    const [save, cancel] = cell.querySelectorAll("button");
-    cancel.onclick = () => renderOut(p);
-    const doSave = async () => { p.case = await api(`/api/patients/${p.id}/edit`, { method: "POST", body: { field: k, value: inp.value } }); renderOut(p); };
-    save.onclick = doSave; inp.onkeydown = (e) => e.key === "Enter" && doSave();
-  }));
-  const ap = $("#approve");
-  if (ap) ap.onclick = async () => {
-    try { p.case = await api(`/api/patients/${p.id}/approve`, { method: "POST" }); toast("Approved and sent"); renderOut(p); }
-    catch (e) { toast(e.message); }
-  };
+/* ---------- shell: role, nav, banner ---------- */
+function setRole(r) {
+  S.role = r; localStorage.setItem("cv.role", r);
+  location.hash = r === "doctor" ? "#/patients" : "#/queue";
+  shell(); render();
 }
-
-const simpleRow = (l, v) => `<div class="fcell wide"><div class="flabel"><span class="dot c-${v ? "high" : "low"}"></span>${l}</div><div class="fval">${v ? esc(v) : '<span class="none">Not mentioned</span>'}</div></div>`;
-
-function renderDischarge(p) {
-  const out = $("#out"); const ds = p.case.discharge;
-  if (!ds) { out.innerHTML = ""; return; }
-  out.innerHTML = `<div class="card claim">
-    <div class="chead"><div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Discharge summary</h2><p class="muted">Send with the final bill</p></div></div><button class="btn noprint" onclick="window.print()">${I.print} Print</button></div>
-    ${ds.flags.length ? `<div class="attn">${ds.flags.map((f) => `<div class="aitem soft"><span>Did you mean <b>${esc(f.suggestion)}</b>?</span></div>`).join("")}</div>` : ""}
-    <div class="fgrid">
-      ${simpleRow("Diagnosis", ds.diagnosis + (ds.icd10 ? ` (${ds.icd10})` : ""))}${simpleRow("Treatment given", ds.treatment)}
-      ${simpleRow("Condition at discharge", ds.condition)}${simpleRow("Medicines", ds.discharge_meds)}
-      ${simpleRow("Results at discharge", ds.labs_at_discharge ? Object.entries(ds.labs_at_discharge).map(([k, v]) => `${LLABEL[k] || k}: ${v}`).join(", ") : null)}
-      ${simpleRow("Follow-up", ds.follow_up)}
-    </div>
-    <details class="more"><summary>Details</summary><h4>What the doctor said</h4><div class="orig">${esc(ds.text)}</div></details>
-  </div>`;
+function shell() {
+  document.body.classList.toggle("doctor", S.role === "doctor");
+  $$(".role button").forEach((b) => b.classList.toggle("on", b.dataset.role === S.role));
+  const dp = $("#doctorPick"); dp.hidden = S.role !== "doctor";
+  dp.innerHTML = Object.entries(S.cfg.doctors).map(([k, d]) => `<option value="${k}" ${k === S.doctor ? "selected" : ""}>${esc(d.doctor.split(" (")[0])}</option>`).join("");
+  const h = location.hash;
+  const links = S.role === "doctor"
+    ? [["#/patients", "My patients"], ["#/rounds", "Rounds"]]
+    : [["#/queue", "Desk queue"], ["#/admin", "Admit / import"], ["#/evals", "Evals"], ["#/about", "What's simulated"]];
+  $("#nav").innerHTML = links.map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
+  const bottom = $("#bottom"); bottom.hidden = S.role !== "doctor";
+  bottom.innerHTML = [["#/patients", "Patients"], ["#/rounds", "● Rounds"], ["#/evals", "Evals"]].map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
+  const ai = $("#ai");
+  ai.className = "chip " + (S.cfg.ai ? "ok" : "");
+  ai.innerHTML = `<span class="dot"></span>${S.cfg.ai ? "AI structuring on" : "Offline parser"}`;
+  ai.title = S.cfg.ai ? `Using ${S.cfg.model}; falls back to the offline parser if the AI is down.` : "No OPENAI_API_KEY set: the built-in offline parser structures every dictation.";
+  $("#hosp").textContent = S.cfg.hospital.name;
 }
+$$(".role button").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
+$("#doctorPick").onchange = (e) => { S.doctor = e.target.value; localStorage.setItem("cv.doctor", S.doctor); render(); };
 
-function renderQuery(p) {
-  const out = $("#out"); const q = p.case.query;
-  out.innerHTML = `<div class="card claim">
-    <div class="chead"><div class="row"><span class="dicon soft">${I.doc}</span><div><h2>Insurer's question</h2><p class="muted">From ${p.payer === "PM-JAY" ? "the PM-JAY reviewer" : `${esc(p.payer)} / TPA`}</p></div></div>${q ? '<span class="status s-done"><i></i>Reply ready</span>' : ""}</div>
-    <textarea id="qtext" class="qbox" aria-label="Insurer question">${esc(q ? q.query : p.sample_query)}</textarea>
-    ${q ? `<div class="fgrid">
-        ${simpleRow("Your reply", q.reply)}
-        ${simpleRow("Supporting results", q.evidence.length ? q.evidence.join(", ") : null)}
-        ${q.enhancement ? simpleRow("Extra requested", [q.enhancement.additional_days ? `${q.enhancement.additional_days} more day(s)` : "", q.enhancement.revised_estimate ? `new estimate ₹${Number(q.enhancement.revised_estimate).toLocaleString("en-IN")}` : ""].filter(Boolean).join(" · ")) : ""}
-      </div>
-      <details class="more"><summary>Details</summary><p class="tiny"><b>To:</b> ${esc(q.to)}<br><b>Subject:</b> ${esc(q.subject)}<br><b>Diagnosis:</b> ${esc(q.diagnosis || "")}<br><b>Signed:</b> ${esc(q.doctor)} · ${esc(q.at)}</p></details>
-      <div class="cfoot noprint"><button class="btn" onclick="window.print()">${I.print} Print</button></div>` : `<p class="muted tiny">Answer it by speaking in the box above.</p>`}
-  </div>`;
-}
-
-/* ---------------- Boot ---------------- */
-(async function boot() {
+/* ---------- router ---------- */
+async function render() {
+  const h = location.hash || (S.role === "doctor" ? "#/patients" : "#/queue");
+  const [_, page, id, tab] = h.split("/");
+  shell();
+  const app = $("#app");
+  app.innerHTML = loading();
   try {
-    CONFIG = await api("/api/config");
-    const b = $("#modechip");
-    if (b) {
-      b.textContent = CONFIG.llm ? "AI on" : "Offline mode · AI key not set";
-      b.title = CONFIG.llm ? `AI structuring on (${CONFIG.model})` : `${CONFIG.banner}. Set OPENAI_API_KEY in .env to enable AI structuring.`;
-      b.classList.remove("hidden");
-    }
-  } catch (e) { CONFIG = { field_labels: {}, payers: {} }; }
-  route();
+    if (page === "patients") return await doctorHome(app);
+    if (page === "rounds") return await roundsPage(app);
+    if (page === "p") return await doctorCase(app, id, tab);
+    if (page === "case") return S.role === "doctor" ? await doctorCase(app, id) : await deskCase(app, id, tab || "overview");
+    if (page === "evals") return await evalsPage(app);
+    if (page === "admin") return await adminPage(app);
+    if (page === "about") return aboutPage(app);
+    return S.role === "doctor" ? await doctorHome(app) : await deskQueue(app);
+  } catch (e) { app.innerHTML = errorCard(e.message); }
+}
+window.addEventListener("hashchange", render);
+
+/* ======================================================================
+   DESK · queue
+   ====================================================================== */
+async function deskQueue(app) {
+  const cases = await api("/api/cases");
+  const g = S.queueGroup;
+  const counts = Object.fromEntries(GROUPS.map((x) => [x, cases.filter((c) => c.group === x).length]));
+  const active = cases.filter((c) => c.group !== "Done");
+  const overdue = active.filter((c) => c.urgent && c.urgent.state === "overdue").length;
+  const soon = active.filter((c) => c.urgent && c.urgent.state === "warn").length;
+  const atRisk = active.filter((c) => c.payer === "PM-JAY").reduce((a, c) => a + (c.money || 0), 0);
+  const shown = (g === "all" ? cases : cases.filter((c) => c.group === g)).sort((a, b) => (a.urgent?.seconds_left ?? 9e9) - (b.urgent?.seconds_left ?? 9e9));
+  app.innerHTML = `
+  <div class="row between" style="margin-bottom:12px"><div><h1>Insurance desk</h1><small>Every admitted scheme patient, ordered by the nearest deadline. Times in IST.</small></div>
+    <div class="row"><a class="btn" href="#/admin">+ Admit patient</a><a class="btn pri" href="#/admin">Import from HIS</a></div></div>
+  <div class="stats">
+    <div class="stat"><b>${active.length}</b><small>Active cases</small></div>
+    <div class="stat"><b style="color:var(--bad)">${overdue}</b><small>Deadline missed</small></div>
+    <div class="stat"><b style="color:var(--warn)">${soon}</b><small>Deadline close (act today)</small></div>
+    <div class="stat"><b>${inr(atRisk)}</b><small>PM-JAY value in flight</small></div>
+  </div>
+  <div class="pills">${["all", ...GROUPS].filter((x) => x === "all" || counts[x]).map((x) => `<button data-g="${x}" class="${x === g ? "on" : ""}">${x === "all" ? "All" : x} <b>${x === "all" ? cases.length : counts[x]}</b></button>`).join("")}</div>
+  <div class="card" style="padding:0">
+  ${shown.length ? `<table class="resp"><thead><tr><th>Patient</th><th>Stage</th><th>Package</th><th>Docs</th><th>Checks</th><th>Deadline</th><th>Next step</th></tr></thead><tbody>
+  ${shown.map((c) => `<tr class="click" data-id="${c.id}">
+    <td><b>${esc(c.patient.name)}</b><br><small>${esc(c.patient.bed)} · ${esc(c.payer)} · ${esc(c.patient.doctor.split(" (")[0])}</small></td>
+    <td>${stageChip(c)}</td>
+    <td>${c.package ? `<span class="mono">${esc(c.package.code)}</span><br><small>${inr(c.package.amount)}</small>` : `<small class="muted">Not chosen</small>`}</td>
+    <td>${c.docs.total ? `<span class="chip ${c.docs.done === c.docs.total ? "ok" : "warn"}">${c.docs.done}/${c.docs.total}</span>` : "—"}</td>
+    <td>${c.issues ? `<span class="chip bad">${c.issues} to fix</span>` : `<span class="chip ok">OK</span>`}</td>
+    <td>${timerChip(c.urgent)}</td>
+    <td><b style="font-weight:600">${esc(c.next)}</b></td></tr>`).join("")}
+  </tbody></table>` : empty("Nothing in this stage", "Pick another filter or admit a patient.")}
+  </div>`;
+  $$(".pills button", app).forEach((b) => (b.onclick = () => { S.queueGroup = b.dataset.g; deskQueue(app); }));
+  $$("tr.click", app).forEach((r) => (r.onclick = () => (location.hash = `#/case/${r.dataset.id}`)));
+}
+
+/* ======================================================================
+   DESK · case workspace
+   ====================================================================== */
+const MAIN_STEPS = [["registered", "Registered"], ["eligible", "Verified"], ["preauth_submitted", "Pre-auth"], ["in_treatment", "Treatment"], ["discharged", "Discharged"], ["claim_submitted", "Claim"], ["paid", "Paid"]];
+const STEP_OF = { registered: 0, eligible: 1, preauth_ready: 1, preauth_submitted: 2, preauth_query: 2, preauth_rejected: 2, in_treatment: 3, discharged: 4, claim_submitted: 5, claim_query: 5, claim_approved: 5, deducted: 5, claim_rejected: 5, review_submitted: 5, paid: 6, cancelled: 0 };
+
+async function deskCase(app, id, tab) {
+  const v = await api(`/api/cases/${id}`);
+  S.v = v;
+  const c = v.case, cur = STEP_OF[v.stage];
+  const card = c.eligibility?.card;
+  const openQ = v.open_query, enh = v.open_enhancement;
+  const tabs = [["overview", "Overview", v.mismatches.filter((m) => m.level === "block").length], ["preauth", "Pre-auth", 0], ["documents", "Documents", 0],
+    ["queries", "Queries", openQ ? 1 : 0], ["treatment", "Treatment & enhancement", enh && enh.status === "draft" ? 1 : 0], ["discharge", "Discharge & claim", 0],
+    ["review", "Review", ["deducted", "claim_rejected", "preauth_rejected"].includes(v.stage) ? 1 : 0], ["handoffs", "Hand-offs", 0], ["audit", "Audit trail", 0]];
+  app.innerHTML = `
+  <a href="#/queue" class="btn ghost sm" style="padding-left:0">← Desk queue</a>
+  <div class="card">
+    <div class="row between">
+      <div><h1>${esc(c.patient.name)} <small style="font-size:.95rem">${esc(c.patient.age)} / ${esc(c.patient.sex)}</small></h1>
+        <div class="row" style="gap:6px">${stageChip(v)}<span class="chip">${esc(c.payer)}</span>${card ? `<span class="chip mono">${esc(card.card_id)}</span>` : `<span class="chip warn">Card not verified</span>`}
+        <small>${esc(c.patient.bed)} · ${esc(c.patient.doctor)}</small></div></div>
+      <div class="row">${v.timers.map((t) => timerChip(t)).join("")}</div>
+    </div>
+    <div class="steps">${MAIN_STEPS.map(([k, l], i) => `<span class="${i < cur ? "done" : i === cur ? "cur" : ""}">${l}</span>`).join("")}</div>
+    <div class="note ${v.urgent?.state === "overdue" ? "bad" : "info"}" style="margin-top:10px"><b>Next step:</b> ${esc(v.next)}${v.money ? ` · <span class="muted">value ${inr(v.money)}</span>` : ""}</div>
+  </div>
+  <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#/case/${id}/${k}" class="${k === tab ? "on" : ""}">${l}${n ? `<span class="chip ${k === "overview" ? "bad" : "warn"}">${n}</span>` : ""}</a>`).join("")}</nav>
+  <section id="tab"></section>`;
+  const T = { overview: tabOverview, preauth: tabPreauth, documents: tabDocuments, queries: tabQueries, treatment: tabTreatment, discharge: tabDischarge, review: tabReview, handoffs: tabHandoffs, audit: tabAudit }[tab] || tabOverview;
+  T($("#tab"), v);
+}
+async function refreshCase(v2) {
+  if (v2) S.v = v2;
+  render();
+}
+async function send(btn, action, outcomeId) {
+  const outcome = outcomeId ? $("#" + outcomeId).value : "auto";
+  const r = await act(btn, () => api(`/api/cases/${S.v.id}/send`, { body: { action, outcome } }), (r) => `Simulated TMS: ${r.result.action} → ${r.result.outcome} (${r.result.ref})`);
+  if (r) refreshCase(r);
+}
+
+/* --- Overview: eligibility, mismatch checks, bed rules --- */
+function tabOverview(el, v) {
+  const c = v.case, el0 = c.eligibility;
+  el.innerHTML = `<div class="grid g2">
+  <div class="card"><h2>Beneficiary check</h2>
+    ${el0?.status === "verified" ? `<div class="note ok"><b>Verified</b> · ${esc(el0.method_label)} · ${esc(v.times_ist.eligible || "")}</div>
+      <div class="kv" style="margin-top:10px">${[["Name on card", el0.card.name], ["Card ID", el0.card.card_id], ["Age / gender", `${el0.card.age} / ${el0.card.sex}`], ["ABHA", el0.card.abha || "—"], ["Family wallet left", c.payer === "PM-JAY" ? inr(el0.card.wallet) : "n/a (private policy)"]].map(([k, x]) => `<div>${k}</div><div>${esc(x)}</div>`).join("")}</div>`
+    : `<p class="muted">Search the ${c.payer === "PM-JAY" ? "beneficiary registry (demo BIS data)" : "policy"} and verify before the doctor's notes go out. Hint from registration: <span class="mono">${esc(c.card_hint || "none")}</span></p>
+      <div class="field"><label for="cardq">PM-JAY ID, ABHA or name</label><input id="cardq" value="${esc(c.card_hint || c.patient.name)}" autocomplete="off"></div>
+      <div id="cardres" class="stack"></div>
+      <div class="field"><label for="meth">How the patient was verified</label><select id="meth"><option value="aadhaar_bio">Aadhaar biometric (fingerprint)</option><option value="otp">Aadhaar OTP</option><option value="face">Face authentication</option><option value="declaration">MS declaration (Aadhaar failed)</option></select></div>
+      <small class="sim">SIMULATED · demo card data, no real BIS/Aadhaar call</small>`}
+  </div>
+  <div class="card"><h2>Mismatch checks</h2>
+    ${v.mismatches.length ? `<ul class="list">${v.mismatches.map((m) => `<li><span class="chip ${m.level === "block" ? "bad" : "warn"}">${m.level === "block" ? "Must fix" : "Check"}</span> ${esc(m.msg)}
+      ${m.fix ? `<div style="margin-top:6px"><button class="btn sm" data-fix="${m.fix.action}">${esc(m.fix.label)}</button></div>` : ""}</li>`).join("")}</ul>`
+    : `<div class="note ok">No mismatches between the hospital record, the card and the doctor's notes.</div>`}
+    <h3 style="margin-top:14px">Bed-category rules</h3>
+    ${v.bed_checks.length ? `<ul class="list">${v.bed_checks.map((b) => `<li><span class="chip ${b.level === "info" ? "info" : "warn"}">${b.level === "info" ? "Note" : "Check"}</span> ${esc(b.msg)}${b.fix ? ` <button class="btn sm" data-bed="${b.fix.bed}">${esc(b.fix.label)}</button>` : ""}</li>`).join("")}</ul>` : `<small class="muted">No bed issues${v.package ? "" : " (package not chosen yet)"}.</small>`}
+  </div></div>
+  <div class="card"><h2>What still blocks the next submission</h2>
+    ${(() => { const b = ["discharged"].includes(v.stage) ? v.claim_blockers : ["registered", "eligible", "preauth_ready"].includes(v.stage) ? v.preauth_blockers : [];
+      return b.length ? `<ul class="list">${b.map((x) => `<li>• ${esc(x)}</li>`).join("")}</ul>` : `<small class="muted">Nothing blocking at this stage.</small>`; })()}
+  </div>`;
+  const q = $("#cardq", el);
+  if (q) {
+    const look = async () => {
+      const res = await api(`/api/beneficiaries?q=${encodeURIComponent(q.value)}`).catch(() => []);
+      $("#cardres", el).innerHTML = res.length ? res.map((b) => `<div class="row between note"><div><b>${esc(b.name)}</b> · ${esc(b.age)}/${esc(b.sex)} · <span class="mono">${esc(b.card_id)}</span> ${b.active ? `<span class="chip ok">Active</span>` : `<span class="chip bad">Inactive</span>`}<br><small>${esc(b.district || "")} · wallet ${inr(b.wallet)}</small></div>
+        <button class="btn pri sm" data-card="${esc(b.card_id)}">Verify</button></div>`).join("") : `<small class="muted">No match in the demo registry. Try the card ID.</small>`;
+      $$("[data-card]", el).forEach((btn) => (btn.onclick = async () => {
+        const r = await act(btn, () => api(`/api/cases/${v.id}/eligibility`, { body: { card_id: btn.dataset.card, method: $("#meth").value } }), "Beneficiary verified");
+        if (r) refreshCase(r);
+      }));
+    };
+    q.oninput = () => { clearTimeout(q._t); q._t = setTimeout(look, 300); };
+    look();
+  }
+  $$("[data-fix]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => api(`/api/cases/${v.id}/fix`, { body: { action: b.dataset.fix } }), "Fixed"); if (r) refreshCase(r); }));
+  $$("[data-bed]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => api(`/api/cases/${v.id}/fix`, { body: { action: "set_bed", bed: b.dataset.bed } }), "Bed category changed"); if (r) refreshCase(r); }));
+}
+
+/* --- shared: dictation box (plain textarea for Wispr Flow) --- */
+function dictBox(id, { label, placeholder, sample, rows = 7, value = "" }) {
+  const saved = S.drafts[id] ?? value;
+  return `<div class="field"><div class="row between"><label for="${id}">${esc(label)}</label>
+    ${sample ? `<button type="button" class="btn ghost sm" data-sample="${id}">Use sample</button>` : ""}</div>
+    <textarea id="${id}" class="dict" rows="${rows}" placeholder="${esc(placeholder)}" spellcheck="true">${esc(saved)}</textarea>
+    <small class="muted">Tap the box and speak with Wispr Flow (or type). Hinglish is fine.</small></div>`;
+}
+function wireDict(root, samples = {}) {
+  $$("textarea.dict", root).forEach((t) => t.addEventListener("input", () => (S.drafts[t.id] = t.value)));
+  $$("[data-sample]", root).forEach((b) => (b.onclick = () => { const t = $("#" + b.dataset.sample, root); t.value = samples[b.dataset.sample] || ""; S.drafts[t.id] = t.value; t.dispatchEvent(new Event("input")); t.focus(); }));
+}
+function clearDraft(id) { delete S.drafts[id]; }
+function aiNote(pr) { return pr?.warning ? `<div class="note warn" style="margin-bottom:10px"><b>AI unavailable.</b> ${esc(pr.warning)}. Nothing was lost; check the fields below.</div>` : ""; }
+function sayChips(items) { return `<div class="say">${items.map((i) => `<span class="${i.done ? "done" : ""}" data-item="${esc(i.key)}" title="Say e.g. “${esc(i.example)}”">${esc(i.label)}</span>`).join("")}</div>`; }
+function liveGuide(root, cid, taId, outId) {
+  const t = $("#" + taId, root), out = $("#" + outId, root);
+  const run = async () => {
+    if (!t.value.trim()) { out.innerHTML = `<small class="muted">The checklist ticks off as you speak.</small>`; return; }
+    try {
+      const g = await api(`/api/cases/${cid}/guide`, { body: { text: t.value } });
+      out.innerHTML = `<div class="row between" style="margin-bottom:6px"><b>${g.covered} of ${g.total} covered</b>${g.package ? `<small>for ${esc(g.package)} · ${esc(g.package_name)}</small>` : ""}</div>${sayChips(g.items)}`;
+    } catch { out.innerHTML = `<small class="muted">Checklist unavailable right now; you can still save.</small>`; }
+  };
+  t.addEventListener("input", () => { clearTimeout(t._g); t._g = setTimeout(run, 450); });
+  run();
+}
+
+/* --- Pre-auth tab --- */
+const OPTIONAL = ["ABHA", "Hospital estimate (dictated)", "Personal / family history", "Implant", "Investigations"];
+function tabPreauth(el, v) {
+  const c = v.case, pr = c.preauth, locked = !["registered", "eligible", "preauth_ready", "preauth_query"].includes(v.stage);
+  if (!pr) {
+    el.innerHTML = `<div class="card"><h2>Admission note</h2>
+      <div class="note info" style="margin-bottom:12px">Waiting for ${esc(c.patient.doctor.split(" (")[0])} to dictate the admission note (usually on rounds). You can also dictate or paste it here.</div>
+      ${dictBox("pa_desk", { label: "Admission note", placeholder: "Age, complaints since when, vitals, key reports, diagnosis, plan, bed type and days…", sample: true })}
+      <div id="pa_guide" class="note" style="margin-bottom:12px"></div>
+      <button class="btn pri" id="pa_go">Create pre-auth draft</button></div>`;
+    wireDict(el, { pa_desk: S.cfg.samples.rounds.split("Next,")[0].replace(/^Bed \d+,\s*[^.]+\.\s*/, "") });
+    liveGuide(el, v.id, "pa_desk", "pa_guide");
+    $("#pa_go", el).onclick = async (e) => {
+      const r = await act(e.target, () => api(`/api/cases/${v.id}/preauth`, { body: { text: $("#pa_desk").value } }), "Pre-auth draft created");
+      if (r) { clearDraft("pa_desk"); refreshCase(r); }
+    };
+    return;
+  }
+  const pk = v.package || {}, sugg = pr.suggestions || [];
+  const editable = [["diagnosis", "Diagnosis"], ["history", "Complaints & history"], ["procedure", "Treatment plan"], ["justification", "Why admission is needed"], ["los_days", "Expected stay (days)"]];
+  const fval = (k) => { const x = pr.fields[k]?.value; return x == null ? "" : typeof x === "object" ? JSON.stringify(x) : x; };
+  const flags = pr.flags || [];
+  el.innerHTML = `${aiNote(pr)}<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
+  <div>
+    <div class="card"><div class="row between"><h2>Pre-auth form <small>(TMS 2.0 layout)</small></h2><a class="btn sm" href="/api/cases/${v.id}/packet/preauth.pdf">Download PDF</a></div>
+      ${v.tms_form.map((s) => `<h3 style="margin-top:12px">${esc(s.title)}</h3><div class="kv">${s.rows.map(([k, x]) => `<div>${esc(k)}</div><div>${x ? esc(x) : OPTIONAL.includes(k) ? `<span class="muted">—</span>` : `<span class="chip warn">Missing</span>`}</div>`).join("")}</div>`).join("")}
+    </div>
+    <div class="card"><h2>Correct a field</h2><small class="muted">Edits are saved and logged in the audit trail.</small>
+      <div class="kv" style="margin-top:8px">${editable.map(([k, l]) => `<div>${l}</div><div><input data-edit="${k}" value="${esc(fval(k))}" ${locked ? "disabled" : ""}></div>`).join("")}</div></div>
+    <div class="card"><h2>Doctor's words</h2><pre class="draft">${esc(pr.text)}</pre>
+      ${!locked ? `<div style="margin-top:12px">${dictBox("pa_add", { label: "Add something the doctor missed", placeholder: "e.g. ABG pH 7.12, bicarbonate 9", rows: 3 })}
+      <button class="btn sm" id="pa_add_go">Add to the draft</button></div>` : ""}</div>
+  </div>
+  <div>
+    <div class="card"><h2>Package</h2>
+      ${v.payer !== "PM-JAY" ? `<div class="note info" style="margin-bottom:8px">Private insurer (${esc(v.payer)}): HBP package shown for reference. Insurer approved ${inr(c.approved_amount)} (letter of authorisation).</div>` : ""}
+      ${pk.code ? `<div class="note ${pk.confirmed ? "ok" : "warn"}"><b>${esc(pk.code)}</b> · ${esc(S.cfg.packages.find((p) => p.code === pk.code)?.name || "")}<br>${inr(pk.amount)} · <small>${esc(pk.basis)}</small>${pk.confirmed ? "" : "<br><small>Suggested from the dictation: confirm it.</small>"}</div>` : ""}
+      <h3 style="margin-top:12px">Top matches from the dictation</h3>
+      <div class="stack">${sugg.map((s) => `<div class="sugg ${s.code === pk.code ? "on" : ""}" data-code="${s.code}"><div class="row between"><b>${esc(s.code)} · ${esc(s.name)}</b><span class="chip">${Math.round(s.confidence * 100)}%</span></div>
+        <small>${esc(s.why.join(" · "))}</small><br><small>${s.per_day ? "Per-day rate by bed type" : inr(s.amount) + " fixed"}</small></div>`).join("") || `<small class="muted">No confident match. Pick from the list below.</small>`}</div>
+      <div class="grid g3" style="margin-top:12px;grid-template-columns:1.4fr 1fr .7fr">
+        <div><label for="pk_code">Package</label><select id="pk_code" ${locked ? "disabled" : ""}>${S.cfg.packages.map((p) => `<option value="${p.code}" ${p.code === pk.code ? "selected" : ""}>${p.code} · ${esc(p.name)}</option>`).join("")}</select></div>
+        <div><label for="pk_bed">Bed</label><select id="pk_bed" ${locked ? "disabled" : ""}>${Object.entries(S.cfg.bed_labels).map(([k, l]) => `<option value="${k}" ${k === pk.bed ? "selected" : ""}>${esc(l)} (${inr(S.cfg.bed_rates[k])}/day)</option>`).join("")}</select></div>
+        <div><label for="pk_days">Days</label><input id="pk_days" type="number" min="1" max="30" value="${esc(pk.days || "")}" ${locked ? "disabled" : ""}></div>
+      </div>
+      ${!locked ? `<button class="btn pri" id="pk_go" style="margin-top:10px">Confirm package</button>` : `<small class="muted">Locked after approval. Use an enhancement to change it.</small>`}
+    </div>
+    <div class="card"><h2>Checks on the notes</h2>
+      ${flags.length ? `<ul class="list">${flags.map((f) => `<li><span class="chip ${f.type === "suggestion" ? "info" : "bad"}">${f.type === "suggestion" ? "Spelling" : "Fix"}</span> ${esc(f.message)}
+        ${f.type === "suggestion" && !locked ? ` <button class="btn sm" data-apply="${esc(f.original)}" data-sugg="${esc(f.suggestion)}">Use ${esc(f.suggestion)}</button>` : ""}</li>`).join("")}</ul>` : `<small class="muted">No impossible values or contradictions found.</small>`}
+      <h3 style="margin-top:12px">What the payer needs said</h3>${sayChips(pr.say || [])}
+    </div>
+    <div class="card"><h2>Send</h2>
+      ${["registered", "eligible"].includes(v.stage) ? (v.preauth_blockers.length ? `<ul class="list">${v.preauth_blockers.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>` : `<div class="note ok">Everything needed is in place.</div>`)
+        + `<button class="btn pri" id="ready" style="margin-top:10px" ${v.preauth_blockers.length ? "disabled" : ""}>Mark ready to send</button>` : ""}
+      ${v.stage === "preauth_ready" ? `<div class="row">${outcomeSelect("pa_out", ["auto", "approve", "query", "reject"])}<button class="btn pri" id="pa_send">Send to TMS</button></div><small class="sim">SIMULATED · no real TMS call; pick the payer outcome to rehearse it</small>` : ""}
+      ${locked || v.stage === "preauth_query" ? `<small class="muted">${esc(v.stage_label)}. ${(c.tms || []).filter((t) => t.workflow === "12").map((t) => `${t.outcome} (${t.ref})`).join(" → ")}</small>` : ""}
+    </div>
+  </div></div>`;
+  wireDict(el);
+  $$("[data-edit]", el).forEach((i) => (i.onchange = async () => { const r = await act(null, () => api(`/api/cases/${v.id}/preauth/edit`, { body: { field: i.dataset.edit, value: i.value } }), "Saved"); if (r) S.v = r; }));
+  $$(".sugg", el).forEach((s) => (s.onclick = () => { if (locked) return; $("#pk_code").value = s.dataset.code; $$(".sugg", el).forEach((x) => x.classList.toggle("on", x === s)); }));
+  $("#pk_go", el) && ($("#pk_go", el).onclick = async (e) => {
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/package`, { body: { code: $("#pk_code").value, bed: $("#pk_bed").value, days: +$("#pk_days").value || null } }), "Package confirmed");
+    if (r) refreshCase(r);
+  });
+  $$("[data-apply]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => api(`/api/cases/${v.id}/preauth/apply`, { body: { original: b.dataset.apply, suggestion: b.dataset.sugg } }), "Updated"); if (r) refreshCase(r); }));
+  $("#pa_add_go", el) && ($("#pa_add_go", el).onclick = async (e) => {
+    const txt = $("#pa_add").value; if (!txt.trim()) return toast("Type or dictate what to add first.", true);
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/preauth`, { body: { text: txt, item: "addendum" } }), "Added to the draft");
+    if (r) { clearDraft("pa_add"); refreshCase(r); }
+  });
+  $("#ready", el) && ($("#ready", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/ready`, { body: {} }), "Marked ready"); if (r) refreshCase(r); });
+  $("#pa_send", el) && ($("#pa_send", el).onclick = (e) => send(e.target, "preauth", "pa_out"));
+}
+
+/* --- Documents tab --- */
+function docRows(v, stage) {
+  const ck = v.checklists[stage];
+  return ck.items.map((d) => {
+    const [tone, txt] = docStatus[d.status];
+    const up = v.case.documents[d.id];
+    return `<div class="doc"><span class="chip ${tone}">${txt}</span><div class="grow"><b style="font-weight:600">${esc(d.label)}</b><small>${esc(d.how)}${d.source ? ` · <span class="muted">${esc(d.source)}</span>` : ""}</small></div>
+      ${d.kind === "auto" ? "" : `${up ? `<a class="btn sm" target="_blank" href="/api/cases/${v.id}/documents/${d.id}/file">View</a><button class="btn sm danger" data-del="${d.id}">Remove</button>` : ""}
+      <label class="btn sm ${up ? "" : "pri"}" style="margin:0">${up ? "Replace" : d.kind === "photo" ? "Add photo" : "Upload"}<input type="file" data-up="${d.id}" accept="image/*,application/pdf" ${d.kind === "photo" ? 'capture="environment"' : ""} hidden></label>`}</div>`;
+  }).join("") || empty("No documents for this step", "Choose a package first.");
+}
+function wireDocs(el, v, after = refreshCase) {
+  $$("[data-up]", el).forEach((inp) => (inp.onchange = async () => {
+    const f = inp.files[0]; if (!f) return;
+    if (f.size > 2 * 1024 * 1024) return toast(`${f.name} is ${(f.size / 1048576).toFixed(1)} MB. Each document must be 2 MB or less (NHCX limit).`, true);
+    const data = await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result); r.readAsDataURL(f); });
+    const lab = inp.closest("label");
+    const r = await act(lab, () => api(`/api/cases/${v.id}/documents/${inp.dataset.up}`, { body: { name: f.name, data, type: f.type || "application/octet-stream" } }), "Uploaded");
+    if (r) after(r);
+  }));
+  $$("[data-del]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => api(`/api/cases/${v.id}/documents/${b.dataset.del}`, { method: "DELETE" }), "Removed"); if (r) after(r); }));
+}
+function tabDocuments(el, v) {
+  const sec = (stage, title, sub) => { const ck = v.checklists[stage]; return `<div class="card"><div class="row between"><h2>${title}</h2><span class="chip ${ck.done === ck.total ? "ok" : "warn"}">${ck.done}/${ck.total}</span></div><small class="muted">${sub}</small>${docRows(v, stage)}</div>`; };
+  el.innerHTML = `<div class="note info" style="margin-bottom:12px">Lists come from the package's HBP 2022 document rules plus the scheme rules (bed photo, ICU photo, enhancement photo, discharge photo, feedback form). Max 2 MB per file. “Said, not uploaded” means the doctor mentioned the report but the file is not here yet.</div>
+    ${sec("preauth", "For pre-auth", v.package ? `${v.package.code} · ${S.cfg.bed_labels[v.package.bed] || "fixed rate"}` : "Choose a package to see its list")}
+    ${sec("enhancement", "For an enhancement", "A fresh patient photo is needed for each enhancement")}
+    ${sec("claim", "For discharge and claim", "Discharge photo, feedback form (Mangalkamna patra), consent and the package's claim documents")}`;
+  wireDocs(el, v);
+}
+
+/* --- Queries tab --- */
+function queryCard(v, q, mode) {
+  const open = q.status === "open";
+  return `<div class="card"><div class="row between"><h2>${esc(q.id)} · ${q.stage === "preauth" ? "Pre-auth" : "Claim"} query ${q.n} of ${q.max}</h2>
+      <span class="chip ${open ? "warn" : "ok"}">${open ? "Open" : "Answered"}</span></div>
+    <div class="note">${esc(q.text)}</div>
+    <div style="margin-top:8px"><small class="muted">Matched to the standard query list:</small> ${q.matched.map((m) => `<span class="chip info" title="${esc(m.resolve)}">${esc(m.id)} · ${esc(m.label)}</span>`).join(" ") || `<span class="chip">No standard match</span>`}</div>
+    ${q.matched.length ? `<ul class="list" style="margin-top:6px">${q.matched.map((m) => `<li><small><b>${esc(m.id)}</b> usual fix: ${esc(m.resolve)}</small></li>`).join("")}</ul>` : ""}
+    ${q.n >= q.max && open ? `<div class="note bad" style="margin-top:8px"><b>Last query allowed.</b> If this reply is not enough the case is rejected; answer every point.</div>` : ""}
+    ${open ? `<div style="margin-top:12px">${dictBox(`qr_${q.id}`, { label: "Doctor's answer", placeholder: "Answer each point, name the reports you are attaching…", sample: q.id === "PQ1" && v.id === "c5", rows: 5 })}
+      <button class="btn ${q.reply ? "" : "pri"}" data-qdraft="${q.id}">${q.reply ? "Redraft reply" : "Draft reply"}</button></div>` : ""}
+    ${q.reply ? `<h3 style="margin-top:14px">Reply draft</h3><pre class="draft">${esc(q.reply)}</pre>
+      ${q.unanswered?.length ? `<div class="note warn" style="margin-top:8px"><b>Not yet covered:</b><br>${q.unanswered.map(esc).join("<br>")}</div>` : `<div class="note ok" style="margin-top:8px">Every point in the query is covered.</div>`}
+      ${open && mode === "desk" ? `<div class="row" style="margin-top:10px">${outcomeSelect("q_out", ["auto", "approve", "query", "reject"].concat(q.stage === "claim" ? ["deduct"] : []))}<button class="btn pri" id="q_send">Send reply to TMS</button></div><small class="sim">SIMULATED payer response</small>` : ""}` : ""}
+  </div>`;
+}
+function wireQueries(el, v, mode) {
+  wireDict(el, { qr_PQ1: S.cfg.samples.query });
+  $$("[data-qdraft]", el).forEach((b) => (b.onclick = async () => {
+    const txt = $(`#qr_${b.dataset.qdraft}`).value;
+    const r = await act(b, () => api(`/api/cases/${v.id}/query/reply`, { body: { text: txt } }), "Reply drafted");
+    if (r) { clearDraft(`qr_${b.dataset.qdraft}`); refreshCase(r); }
+  }));
+  $("#q_send", el) && ($("#q_send", el).onclick = (e) => send(e.target, "query_reply", "q_out"));
+}
+function tabQueries(el, v) {
+  const qs = v.case.queries || [];
+  el.innerHTML = (qs.length ? [...qs].reverse().map((q) => queryCard(v, q, "desk")).join("") : `<div class="card">${empty("No queries on this case", "When the payer raises one, it appears here with the 2-hour reply timer.")}</div>`)
+    + `<div class="card"><h2>Standard query list</h2><small class="muted">Payer queries are matched to these so the reply covers the usual fix.</small><ul class="list">${S.cfg.standard_queries.map((q) => `<li><b>${q.id}</b> ${esc(q.label)}<br><small class="muted">${esc(q.resolve)}</small></li>`).join("")}</ul></div>`;
+  wireQueries(el, v, "desk");
+}
+
+/* --- Treatment & enhancement tab --- */
+function enhCard(v, e, mode) {
+  return `<div class="note ${e.status === "approved" ? "ok" : e.status === "rejected" ? "bad" : "info"}" style="margin-top:10px"><div class="row between"><b>${esc(e.id)} · ${esc(e.status)}</b><b>${e.amount_delta ? "+" + inr(e.amount_delta) : ""}</b></div>
+    <small>${esc(e.basis || "No change detected")} · ${esc(e.reason_label)}</small>
+    <pre class="draft" style="margin-top:8px">${esc(e.justification)}</pre>
+    ${e.problems?.length ? `<div style="margin-top:6px">${e.problems.map((p) => `<div>⚠ ${esc(p)}</div>`).join("")}</div>` : ""}</div>`;
+}
+function enhForm(v, mode) {
+  const e = v.open_enhancement, can = v.stage === "in_treatment";
+  if (!can) return `<div class="note ${["discharged", "claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "paid"].includes(v.stage) ? "bad" : ""}">${["discharged", "claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "paid"].includes(v.stage) ? "Discharge is already updated: TMS does not allow an enhancement after discharge." : "Enhancement opens once pre-auth is approved."}</div>`;
+  if (e && e.status === "submitted") return enhCard(v, e) + `<small class="muted">Waiting for the payer. One enhancement at a time.</small>`;
+  const photo = v.checklists.enhancement.items[0];
+  return `${dictBox("enh", { label: "Why does the patient need more?", placeholder: "Today's findings, how many more days, bed change (HDU/ICU) or added procedure…", sample: v.id === "c2", rows: 4 })}
+    ${mode === "desk" ? `<details style="margin-bottom:10px"><summary class="muted">Set the change by hand</summary><div class="grid g3" style="margin-top:8px">
+      <div><label for="enh_days">Extra days</label><input id="enh_days" type="number" min="0" max="10"></div>
+      <div><label for="enh_bed">Move to bed</label><select id="enh_bed"><option value="">No change</option>${Object.entries(S.cfg.bed_labels).map(([k, l]) => `<option value="${k}">${esc(l)}</option>`).join("")}</select></div>
+      <div><label for="enh_add">Add procedure</label><select id="enh_add"><option value="">None</option>${S.cfg.packages.map((p) => `<option value="${p.code}">${p.code} · ${esc(p.name)}</option>`).join("")}</select></div></div></details>` : ""}
+    <button class="btn ${e ? "" : "pri"}" id="enh_go">${e ? "Redraft enhancement" : "Draft enhancement"}</button>
+    ${e ? enhCard(v, e) : ""}
+    ${e && e.status === "draft" ? `<div class="doc" style="margin-top:8px"><span class="chip ${photo.status === "uploaded" ? "ok" : "bad"}">${photo.status === "uploaded" ? "Photo added" : "Photo needed"}</span><div class="grow"><b style="font-weight:600">Current patient photo</b><small>Mandatory for every enhancement</small></div>
+      <label class="btn sm ${photo.status === "uploaded" ? "" : "pri"}" style="margin:0">${photo.status === "uploaded" ? "Replace" : "Add photo"}<input type="file" data-up="enh_photo" accept="image/*" capture="environment" hidden></label></div>
+      ${mode === "desk" ? `<div class="row" style="margin-top:10px">${outcomeSelect("enh_out", ["auto", "approve", "reject"])}<button class="btn pri" id="enh_send">Send enhancement to TMS</button></div><small class="sim">SIMULATED payer response</small>` : `<small class="muted">The desk sends it once the photo is in.</small>`}` : ""}`;
+}
+function wireEnh(el, v, mode) {
+  wireDict(el, { enh: S.cfg.samples.enhancement });
+  wireDocs(el, v);
+  $("#enh_go", el) && ($("#enh_go", el).onclick = async (ev) => {
+    const body = { text: $("#enh").value };
+    if (mode === "desk") { if ($("#enh_days").value) body.extra_days = +$("#enh_days").value; if ($("#enh_bed").value) body.bed_to = $("#enh_bed").value; if ($("#enh_add").value) body.add_code = $("#enh_add").value; }
+    const r = await act(ev.target, () => api(`/api/cases/${v.id}/enhancement`, { body }), "Enhancement drafted");
+    if (r) { clearDraft("enh"); refreshCase(r); }
+  });
+  $("#enh_send", el) && ($("#enh_send", el).onclick = (e) => send(e.target, "enhancement", "enh_out"));
+}
+function notesList(c) {
+  const n = c.notes || [];
+  return n.length ? `<ul class="list">${[...n].reverse().map((x) => `<li><small class="muted">${esc(fmtIst(x.at))}</small>${x.intents?.length ? ` ${x.intents.map((i) => `<span class="chip info">${esc(i)}</span>`).join(" ")}` : ""}<br>${esc(x.text)}</li>`).join("")}</ul>` : `<small class="muted">No daily notes yet.</small>`;
+}
+function fmtIst(iso) { try { return new Date(iso).toLocaleString("en-IN", { timeZone: "Asia/Kolkata", day: "2-digit", month: "short", hour: "2-digit", minute: "2-digit", hour12: false }) + " IST"; } catch { return iso; } }
+function tabTreatment(el, v) {
+  const c = v.case, pk = v.package || {};
+  const approvedDays = pk.days;
+  el.innerHTML = `<div class="grid g2"><div class="card"><h2>Enhancement</h2>
+    <small class="muted">Approved: ${pk.code ? `${esc(pk.code)} · ${esc(S.cfg.bed_labels[pk.bed] || "fixed rate")} · ${approvedDays || "-"} days · ${inr(pk.amount)}` : "—"}. Max ${S.cfg.scheme.enhancement_max_days} extra days per request (demo setting).</small>
+    <div style="margin-top:10px">${enhForm(v, "desk")}</div>
+    ${(c.enhancements || []).filter((e) => e !== v.open_enhancement).map((e) => enhCard(v, e)).join("")}</div>
+    <div class="card"><h2>Daily notes</h2>${notesList(c)}</div></div>`;
+  wireEnh(el, v, "desk");
+}
+
+/* --- Discharge & claim tab --- */
+function dischargeView(v) {
+  const d = v.case.discharge;
+  if (!d) return "";
+  return `<div class="row between"><h3>Discharge summary <small>(NHA format)</small></h3><a class="btn sm" href="/api/cases/${v.id}/packet/discharge.pdf">PDF</a></div>
+    <div class="kv">${Object.entries(d.summary).map(([k, x]) => `<div>${esc(k)}</div><div>${x ? esc(x) : `<span class="chip warn">Missing</span>`}</div>`).join("")}</div>
+    ${d.missing.length ? `<div class="note warn" style="margin-top:8px"><b>Still to say:</b> ${d.missing.map(esc).join(", ")}</div>` : ""}
+    ${d.drg?.length ? `<small class="muted">Drugs / implants for the DRG form: ${d.drg.map(esc).join(", ")}</small>` : ""}`;
+}
+function dischargeForm(v, mode) {
+  return `${dictBox("dis", { label: "Hospital course and discharge plan", placeholder: "What was done, condition at discharge, discharge medicines, follow-up…", sample: v.id === "c6", rows: 5 })}
+    <div class="grid g3"><div class="field"><label for="dis_type">Discharge type</label><select id="dis_type">${S.cfg.discharge_types.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join("")}</select></div>
+    <div class="field"><label for="dis_surg">Surgery date (surgical packages)</label><input id="dis_surg" type="date"></div></div>
+    <button class="btn ${v.case.discharge ? "" : "pri"}" id="dis_go">${v.case.discharge ? "Redraft summary" : "Draft discharge summary"}</button>`;
+}
+function wireDischarge(el, v) {
+  wireDict(el, { dis: S.cfg.samples.discharge });
+  $("#dis_go", el) && ($("#dis_go", el).onclick = async (e) => {
+    const s = $("#dis_surg").value;
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/discharge`, { body: { text: $("#dis").value, type: $("#dis_type").value, surgery_date: s ? new Date(s + "T10:00:00+05:30").toISOString() : null } }), "Discharge summary drafted");
+    if (r) { clearDraft("dis"); refreshCase(r); }
+  });
+}
+function tabDischarge(el, v) {
+  const c = v.case, cl = c.claim || {}, st = v.stage;
+  const disItems = v.checklists.claim.items.filter((d) => ["discharge_photo", "mangalkamna", "discharge_consent"].includes(d.id));
+  const tl = v.timers.find((t) => t.key.startsWith("claim"));
+  el.innerHTML = `<div class="grid g2">
+  <div class="card"><h2>1 · Discharge</h2>
+    ${st === "in_treatment" ? dischargeForm(v, "desk") : ""}
+    <div style="margin-top:12px">${dischargeView(v) || (st === "in_treatment" ? "" : `<small class="muted">${esc(v.stage_label)}</small>`)}</div>
+    ${st === "in_treatment" ? `<h3 style="margin-top:14px">Discharge pack</h3><small class="muted">Photo at discharge, feedback form (Mangalkamna patra) signed by the patient, and consent.</small>
+      ${disItems.map((d) => { const [tone, t] = docStatus[d.status]; return `<div class="doc"><span class="chip ${tone}">${t}</span><div class="grow"><b style="font-weight:600">${esc(d.label)}</b></div><label class="btn sm ${d.status === "uploaded" ? "" : "pri"}" style="margin:0">${d.status === "uploaded" ? "Replace" : "Upload"}<input type="file" data-up="${d.id}" accept="image/*,application/pdf" hidden></label></div>`; }).join("")}
+      <button class="btn pri" id="dis_send" style="margin-top:10px" ${c.discharge ? "" : "disabled"}>Update discharge in TMS</button> <small class="sim">SIMULATED</small>` : ""}
+  </div>
+  <div class="card"><h2>2 · Claim</h2>
+    ${["discharged", "claim_query"].includes(st) || cl.bill_no ? `
+      ${tl ? `<div style="margin-bottom:8px">${timerChip(tl)}</div>` : ""}
+      <div class="grid g3"><div class="field"><label for="b_no">Final bill number</label><input id="b_no" value="${esc(cl.bill_no || "")}"></div>
+      <div class="field"><label for="b_date">Bill date</label><input id="b_date" type="date" value="${esc(cl.bill_date || "")}"></div>
+      <div class="field"><label for="b_amt">Bill amount (₹)</label><input id="b_amt" type="number" value="${esc(cl.bill_amount || "")}"></div></div>
+      ${v.timers.some((t) => t.key === "claim_hard") ? `<div class="field"><label for="b_late">Why the claim is late (needed after day 15)</label><textarea id="b_late" class="dict" rows="2">${esc(cl.late_justification || "")}</textarea></div>` : ""}
+      ${st === "discharged" ? `<button class="btn" id="cl_save">Save bill details</button>` : ""}
+      ${st === "discharged" ? `<h3 style="margin-top:14px">Before you submit</h3>${v.claim_blockers.length ? `<ul class="list">${v.claim_blockers.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>` : `<div class="note ok">Claim is complete.</div>`}
+        <div class="row" style="margin-top:10px">${outcomeSelect("cl_out")}<button class="btn pri" id="cl_send" ${v.claim_blockers.length ? "disabled" : ""}>Submit claim to TMS</button></div><small class="sim">SIMULATED payer response</small>` : ""}`
+      : `<small class="muted">Opens after discharge is updated.</small>`}
+    ${cl.approved != null ? `<div class="note ${cl.approved < (cl.claimed || 0) ? "warn" : "ok"}" style="margin-top:12px">Claimed ${inr(cl.claimed)} · approved ${inr(cl.approved)}${cl.reason ? `<br><small>${esc(cl.reason)}</small>` : ""}</div>` : ""}
+    ${st === "claim_approved" || st === "deducted" ? `<button class="btn" id="pay" style="margin-top:10px">Mark payment received</button> <small class="sim">SIMULATED</small>` : ""}
+    <h3 style="margin-top:14px">Claim documents</h3>${docRows(v, "claim")}
+  </div></div>`;
+  wireDischarge(el, v); wireDocs(el, v);
+  $("#dis_send", el) && ($("#dis_send", el).onclick = (e) => send(e.target, "discharge"));
+  const saveBill = () => api(`/api/cases/${v.id}/claim`, { body: { bill_no: $("#b_no").value, bill_date: $("#b_date").value, bill_amount: +$("#b_amt").value || null, late_justification: $("#b_late")?.value || "" } });
+  $("#cl_save", el) && ($("#cl_save", el).onclick = async (e) => { const r = await act(e.target, saveBill, "Bill details saved"); if (r) refreshCase(r); });
+  $("#cl_send", el) && ($("#cl_send", el).onclick = async (e) => { e.target.classList.add("busy"); try { await saveBill(); } catch {} e.target.classList.remove("busy"); send(e.target, "claim", "cl_out"); });
+  $("#pay", el) && ($("#pay", el).onclick = (e) => send(e.target, "payment"));
+}
+
+/* --- Review tab --- */
+function tabReview(el, v) {
+  const c = v.case, cl = c.claim || {}, rv = c.review;
+  const open = ["deducted", "claim_rejected", "preauth_rejected"].includes(v.stage);
+  el.innerHTML = `<div class="card"><h2>Review request (appeal)</h2>
+    ${open ? `<div class="note warn"><b>${v.stage === "deducted" ? `Deducted ${inr((cl.claimed || 0) - (cl.approved || 0))} of ${inr(cl.claimed)}` : "Rejected"}</b> · ${esc(cl.reason || "")}<br><small>Raise within 15 days. Above 20% deduction or a rejection goes to the CRC; otherwise to the CPD.</small> ${timerChip(v.timers.find((t) => t.key === "review"))}</div>
+      <div style="margin-top:12px">${dictBox("rev", { label: "Grounds for review (doctor or desk)", placeholder: "Why the decision is wrong, what evidence is now attached…", sample: v.id === "c8", rows: 4 })}</div>
+      <button class="btn ${rv ? "" : "pri"}" id="rev_go">${rv ? "Redraft request" : "Draft review request"}</button>` : `<small class="muted">${v.stage === "review_submitted" ? "Review sent, waiting for the committee." : "Only after a deduction or rejection."}</small>`}
+    ${rv ? `<h3 style="margin-top:14px">Draft · routed to ${esc(rv.route)}</h3><pre class="draft">${esc(rv.text)}</pre>
+      ${open ? `<div class="row" style="margin-top:10px">${outcomeSelect("rev_out", ["auto", "approve", "reject"])}<button class="btn pri" id="rev_send">Send review request</button></div><small class="sim">SIMULATED committee decision</small>` : ""}` : ""}
+  </div>`;
+  wireDict(el, { rev: S.cfg.samples.review });
+  $("#rev_go", el) && ($("#rev_go", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/review`, { body: { text: $("#rev").value } }), "Review request drafted"); if (r) { clearDraft("rev"); refreshCase(r); } });
+  $("#rev_send", el) && ($("#rev_send", el).onclick = (e) => send(e.target, "review", "rev_out"));
+}
+
+/* --- Hand-offs tab --- */
+function tabHandoffs(el, v) {
+  const c = v.case;
+  const link = (href, label, sub, ok = true) => `<div class="doc"><div class="grow"><b style="font-weight:600">${label}</b><small>${sub}</small></div>${ok ? `<a class="btn sm" href="${href}">Download</a>` : `<span class="chip">Not ready</span>`}</div>`;
+  el.innerHTML = `<div class="note warn" style="margin-bottom:12px"><b>Simulated hand-offs.</b> ClaimVoice has no live TMS or NHCX access. These files are laid out for the desk to copy into TMS 2.0, and the FHIR bundle follows the NHCX profile names but is not validated or signed.</div>
+  <div class="grid g2"><div class="card"><h2>Packets for TMS (PDF)</h2>
+    ${link(`/api/cases/${v.id}/packet/preauth.pdf`, "Pre-auth packet", "Form sections in TMS order + document checklist", !!c.preauth)}
+    ${link(`/api/cases/${v.id}/packet/discharge.pdf`, "Discharge packet", "NHA-format summary + discharge pack status", !!c.discharge)}
+    ${link(`/api/cases/${v.id}/packet/claim.pdf`, "Claim packet", "Bill, documents and claim checks", !!c.discharge)}</div>
+  <div class="card"><h2>NHCX FHIR bundles (JSON)</h2>
+    ${link(`/api/cases/${v.id}/fhir/preauth.json`, "Pre-auth bundle · workflow 12", "Claim(use=preauthorization), Patient, Coverage, Condition, DocumentReferences", !!c.preauth)}
+    ${link(`/api/cases/${v.id}/fhir/enhancement.json`, "Enhancement bundle · workflow 13", "Same bundle with the enhancement items", (c.enhancements || []).length > 0)}
+    ${link(`/api/cases/${v.id}/fhir/claim.json`, "Claim bundle · workflow 15", "Claim(use=claim) with bill and discharge", !!c.discharge)}</div></div>
+  <div class="card"><h2>Simulated TMS log</h2>${(c.tms || []).length ? `<table><thead><tr><th>When</th><th>Step</th><th>Outcome</th><th>Ref</th></tr></thead><tbody>${[...c.tms].reverse().map((t) => `<tr><td>${esc(fmtIst(t.at))}</td><td>${esc(t.action)}<br><small class="muted">${esc(t.detail)}</small></td><td>${esc(t.outcome)}</td><td class="mono">${esc(t.ref)}</td></tr>`).join("")}</tbody></table>` : empty("Nothing sent yet")}</div>`;
+}
+
+/* --- Audit tab --- */
+function tabAudit(el, v) {
+  el.innerHTML = `<div class="card"><h2>Audit trail</h2><small class="muted">Every dictation, edit, upload and submission, with who did it.</small>
+  ${v.audit.length ? `<table class="resp"><thead><tr><th>When (IST)</th><th>Who</th><th>What</th><th>Detail</th></tr></thead><tbody>${v.audit.map((a) => `<tr><td>${esc(a.at_ist)}</td><td>${esc(a.actor)}<br><small class="muted">${esc(a.role)}</small></td><td>${esc(a.action)}</td><td><small>${esc(a.detail)}</small></td></tr>`).join("")}</tbody></table>` : empty("No activity yet")}</div>`;
+}
+
+/* ======================================================================
+   DOCTOR · my patients (mobile first)
+   ====================================================================== */
+async function doctorHome(app) {
+  const cases = await api(`/api/cases?doctor=${S.doctor}`);
+  const inHosp = cases.filter((c) => !["Done", "Payment"].includes(c.group) && !["discharged", "claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "review_submitted"].includes(c.stage));
+  const after = cases.filter((c) => !inHosp.includes(c));
+  const card = (c) => `<a class="pcard" href="#/p/${c.id}"><div class="row between"><b>${esc(c.patient.name)}</b><small>${esc(c.patient.bed)}</small></div>
+    <div class="row" style="gap:6px;margin-top:4px">${stageChip(c)}${c.urgent && c.urgent.who === "hospital" && c.urgent.state !== "ok" ? timerChip(c.urgent, false) : ""}</div>
+    <div class="need">${esc(doctorNeed(c))} →</div></a>`;
+  app.innerHTML = `<div style="margin-bottom:12px"><h1>Good morning, ${esc(S.cfg.doctors[S.doctor].doctor.split(" (")[0])}</h1><small>${inHosp.length} patients in the ward · tap one, or dictate the whole round at once.</small></div>
+    <a class="btn pri big" href="#/rounds" style="margin-bottom:14px">● Start rounds · dictate all patients</a>
+    <h2>In the ward</h2>${inHosp.length ? inHosp.map(card).join("") : `<div class="card">${empty("No patients admitted under you", "New admissions appear here as soon as the desk registers them.")}</div>`}
+    ${after.length ? `<h2 style="margin-top:18px">Discharged · claims</h2>${after.map(card).join("")}` : ""}`;
+}
+
+/* --- Rounds mode: one dictation, many patients --- */
+async function roundsPage(app) {
+  const cases = await api(`/api/cases?doctor=${S.doctor}`);
+  const open = cases.filter((c) => ["Pre-auth", "Query to answer", "In treatment", "Waiting on payer"].includes(c.group));
+  app.innerHTML = `<h1>Rounds</h1><small>Dictate every patient in one go: say the bed or name, then the findings. Say “next” between patients. ClaimVoice splits it, you confirm.</small>
+    <div class="card" style="margin-top:12px">
+      <div class="note" style="margin-bottom:10px"><b>Your ward:</b> ${open.map((c) => `${esc(c.patient.bed.split("/").pop().trim())} ${esc(c.patient.name)}`).join(" · ") || "no open patients"}</div>
+      ${dictBox("rounds", { label: "Round dictation", placeholder: "Bed 12, Lakshmi Devi… Next, bed 9, Venkat Rao…", sample: S.doctor === "rao", rows: 9 })}
+      <button class="btn pri big" id="split">Split by patient</button></div>
+    <div id="segs"></div>`;
+  wireDict(app, { rounds: S.cfg.samples.rounds });
+  $("#split").onclick = async (e) => {
+    const txt = $("#rounds").value;
+    const r = await act(e.target, () => api("/api/rounds/split", { body: { text: txt, doctor: S.doctor } }));
+    if (r) showSegments(r);
+  };
+}
+const INTENTS = { admission: "Admission note → pre-auth draft", note: "Daily note", enhancement: "Daily note + enhancement draft", discharge: "Daily note + plan discharge", query_reply: "Answer open query" };
+function showSegments(r) {
+  const box = $("#segs");
+  if (!r.segments.length) { box.innerHTML = `<div class="card">${empty("Couldn't find any patients", "Start each patient with the bed number or name.")}</div>`; return; }
+  box.innerHTML = `<h2 style="margin-top:16px">Check the split · ${r.segments.length} patients</h2><small class="muted">Fix the patient or what to do, edit the words if needed, then save all.</small>
+    <div style="margin-top:10px">${r.segments.map((s, i) => `<div class="seg ${s.confidence !== "high" || !s.case_id ? "low" : ""}" data-i="${i}">
+      <div class="grid g2"><div><label>Patient</label><select class="sp"><option value="">— Not matched: pick —</option>${r.patients.map((p) => `<option value="${p.id}" ${p.id === s.case_id ? "selected" : ""}>${esc(p.name)} · ${esc(p.bed)}</option>`).join("")}</select></div>
+      <div><label>What to do</label><select class="si">${Object.entries(INTENTS).map(([k, l]) => `<option value="${k}" ${k === s.intent ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
+      <small class="muted"><span class="chip ${s.confidence === "high" ? "ok" : "warn"}">${esc(s.confidence)} confidence</span> ${esc(s.why)}${s.summary?.vitals || s.summary?.labs ? `<br>Heard: ${esc([s.summary.vitals, s.summary.labs].filter(Boolean).join(" · "))}` : ""}</small>
+      <textarea class="st dict" rows="3" style="margin-top:8px;min-height:80px">${esc(s.text)}</textarea></div>`).join("")}</div>
+    <button class="btn pri big" id="saveall" style="margin-top:12px">Save all ${r.segments.length}</button><div id="saved"></div>`;
+  $("#saveall").onclick = async (e) => {
+    const segs = $$(".seg", box).map((el) => ({ case_id: $(".sp", el).value, intent: $(".si", el).value, text: $(".st", el).value }));
+    if (segs.some((s) => !s.case_id)) return toast("Pick the patient for every part first.", true);
+    const out = await act(e.target, () => api("/api/rounds/save", { body: { segments: segs } }), (x) => `Saved ${x.results.filter((y) => y.ok).length} of ${x.results.length}`);
+    if (!out) return;
+    clearDraft("rounds");
+    $("#saved").innerHTML = `<div class="card" style="margin-top:12px"><h2>Done</h2><ul class="list">${out.results.map((x) => `<li><span class="chip ${x.ok ? "ok" : "bad"}">${x.ok ? "Saved" : "Blocked"}</span> <a href="#/p/${x.case_id}"><b>${esc(x.patient)}</b></a> · ${esc(x.done)}</li>`).join("")}</ul><small class="muted">The desk sees every update in its queue right away.</small></div>`;
+    e.target.disabled = true;
+  };
+}
+
+/* --- Doctor: one patient --- */
+async function doctorCase(app, id, modeArg) {
+  const v = await api(`/api/cases/${id}`);
+  S.v = v;
+  const c = v.case, st = v.stage, q = v.open_query;
+  const modes = [];
+  if (["registered", "eligible", "preauth_ready"].includes(st)) modes.push(["admission", "Admission note"]);
+  if (q) modes.push(["query", "Answer query"]);
+  if (st === "in_treatment") modes.push(["note", "Daily note"], ["enhancement", "Extend stay"], ["discharge", "Discharge"]);
+  if (["deducted", "claim_rejected", "preauth_rejected"].includes(st)) modes.push(["review", "Review grounds"]);
+  const mode = modes.find((m) => m[0] === modeArg) ? modeArg : modes[0]?.[0];
+  app.innerHTML = `<a href="#/patients" class="btn ghost sm" style="padding-left:0">← My patients</a>
+    <div class="card"><div class="row between"><h1 style="margin:0">${esc(c.patient.name)}</h1><small>${esc(c.patient.bed)}</small></div>
+      <div class="row" style="gap:6px;margin-top:6px"><small>${esc(c.patient.age)} / ${esc(c.patient.sex)} · ${esc(c.payer)}</small>${stageChip(v)}</div>
+      ${v.package ? `<small class="muted">${esc(v.package.code)} · ${esc(S.cfg.packages.find((p) => p.code === v.package.code)?.name || "")} · ${esc(S.cfg.bed_labels[v.package.bed] || "fixed rate")}${v.package.days ? ` · ${v.package.days} days` : ""}</small>` : ""}
+      <div class="note info" style="margin-top:10px"><b>${esc(doctorNeed(v))}</b></div></div>
+    ${modes.length > 1 ? `<div class="pills" style="margin-top:12px">${modes.map(([k, l]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
+    <div id="mode" style="margin-top:12px"></div>
+    <div class="card"><h2>Daily notes</h2>${notesList(c)}</div>`;
+  $$("[data-m]", app).forEach((b) => (b.onclick = () => (location.hash = `#/p/${id}/${b.dataset.m}`)));
+  const el = $("#mode");
+  if (!mode) { el.innerHTML = `<div class="card">${empty(v.stage_label, "Nothing for you to do here. The desk handles the claim.")}</div>`; return; }
+  if (mode === "admission") return docAdmission(el, v);
+  if (mode === "query") { el.innerHTML = queryCard(v, q, "doctor"); return wireQueries(el, v, "doctor"); }
+  if (mode === "note") return docNote(el, v);
+  if (mode === "enhancement") { el.innerHTML = `<div class="card"><h2>Extend stay / change bed</h2>${enhForm(v, "doctor")}</div>`; return wireEnh(el, v, "doctor"); }
+  if (mode === "discharge") {
+    el.innerHTML = `<div class="card"><h2>Discharge</h2>${dischargeForm(v, "doctor")}<div style="margin-top:12px">${dischargeView(v)}</div>
+      ${v.case.discharge ? `<div class="note info" style="margin-top:10px">Desk will add the discharge photo, signed feedback form and consent, then update TMS.</div>` : ""}</div>`;
+    return wireDischarge(el, v);
+  }
+  if (mode === "review") return tabReview(el, v);
+}
+function docAdmission(el, v) {
+  const pr = v.case.preauth;
+  if (!pr) {
+    el.innerHTML = `<div class="card"><h2>Admission note</h2>${dictBox("adm", { label: "Speak the admission note", placeholder: "Age, complaints since when, vitals, reports, diagnosis, plan, bed and days…", sample: v.id === "c1", rows: 8 })}
+      <div id="adm_guide" class="note" style="margin-bottom:12px"></div><button class="btn pri big" id="adm_go">Save admission note</button></div>`;
+    wireDict(el, { adm: S.cfg.samples.rounds.split("Next,")[0].replace(/^Bed \d+,\s*[^.]+\.\s*/, "") });
+    liveGuide(el, v.id, "adm", "adm_guide");
+    $("#adm_go", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/preauth`, { body: { text: $("#adm").value } }), "Saved · desk notified"); if (r) { clearDraft("adm"); refreshCase(r); } };
+    return;
+  }
+  const missing = (pr.say || []).filter((i) => !i.done);
+  el.innerHTML = `${aiNote(pr)}<div class="card"><h2>Admission note saved</h2>
+    <div class="note ok">${v.package ? `Suggested package <b>${esc(v.package.code)}</b> · ${esc(S.cfg.bed_labels[v.package.bed] || "fixed rate")}` : "Saved"} · ${(pr.say || []).filter((i) => i.done).length} of ${(pr.say || []).length} items covered</div>
+    ${sayChips(pr.say || [])}
+    ${missing.length ? `<div style="margin-top:12px"><label>Fill a gap by voice</label><select id="fix_item">${missing.map((i) => `<option value="${esc(i.key)}">${esc(i.label)} · e.g. “${esc(i.example)}”</option>`).join("")}</select>
+      <textarea id="fix_txt" class="dict" rows="2" style="margin-top:8px;min-height:70px" placeholder="Say just this item"></textarea><button class="btn pri" id="fix_go" style="margin-top:8px">Add</button></div>` : ""}
+    ${v.mismatches.filter((m) => m.code.endsWith("dictated")).map((m) => `<div class="note bad" style="margin-top:10px">${esc(m.msg)}</div>`).join("")}
+    ${(pr.flags || []).filter((f) => f.type !== "suggestion").map((f) => `<div class="note bad" style="margin-top:10px">${esc(f.message)}</div>`).join("")}
+    <details style="margin-top:12px"><summary class="muted">Your words</summary><pre class="draft" style="margin-top:8px">${esc(pr.text)}</pre></details></div>`;
+  $$("[data-item]", el).forEach((s) => (s.onclick = () => { const sel = $("#fix_item"); if (sel && [...sel.options].some((o) => o.value === s.dataset.item)) { sel.value = s.dataset.item; $("#fix_txt").focus(); } }));
+  $("#fix_go", el) && ($("#fix_go", el).onclick = async (e) => {
+    const txt = $("#fix_txt").value; if (!txt.trim()) return toast("Say the item first.", true);
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/preauth`, { body: { text: txt, item: $("#fix_item").value } }), "Added");
+    if (r) refreshCase(r);
+  });
+}
+function docNote(el, v) {
+  el.innerHTML = `<div class="card"><h2>Daily note</h2>${dictBox("note", { label: "Today's findings and plan", placeholder: "SpO2, fever, key labs, plan…", rows: 4 })}<button class="btn pri big" id="note_go">Save note</button><div id="note_out"></div></div>`;
+  wireDict(el);
+  $("#note_go", el).onclick = async (e) => {
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/notes`, { body: { text: $("#note").value } }), "Note saved");
+    if (!r) return;
+    clearDraft("note");
+    const n = r.case.notes[r.case.notes.length - 1];
+    const hints = [];
+    if (n.intents.includes("enhancement")) hints.push(`<a class="btn" href="#/p/${v.id}/enhancement">You asked for more days or a bed change → draft enhancement</a>`);
+    if (n.intents.includes("discharge")) hints.push(`<a class="btn" href="#/p/${v.id}/discharge">Discharge planned → draft summary</a>`);
+    S.v = r;
+    $("#note_out").innerHTML = `<div class="note ok" style="margin-top:10px">Saved.</div>${hints.join("")}`;
+    if (n.intents.includes("enhancement")) S.drafts.enh = n.text;
+    if (n.intents.includes("discharge")) S.drafts.dis = n.text;
+  };
+}
+
+/* ======================================================================
+   Evals, admin, about
+   ====================================================================== */
+async function evalsPage(app) {
+  let r;
+  try { r = await api("/api/evals"); } catch (e) { app.innerHTML = `<div class="card">${empty("No eval results yet", e.message)}</div>`; return; }
+  const pct = (x) => `${Math.round(x * 1000) / 10}%`;
+  const m = r.metrics;
+  app.innerHTML = `<h1>Evals</h1><small>${esc(r.note)}</small>
+    <div class="note warn" style="margin:12px 0"><b>Synthetic data.</b> ${r.n} dictations written to mimic real ward speech (English, Hinglish, noisy, incomplete, multi-patient). No real patient audio. Run: <span class="mono">python -m app.evals.run</span> · engine: ${esc(r.engine)} · ${esc(r.generated_ist)}</div>
+    <div class="grid g4">${m.map((x) => `<div class="card metric"><small>${esc(x.label)}</small><b>${pct(x.value)}</b><div class="bar"><i style="width:${x.value * 100}%"></i></div><small class="muted">${esc(x.detail)}</small></div>`).join("")}</div>
+    <div class="card" style="margin-top:14px"><h2>By kind of dictation</h2><table class="resp"><thead><tr><th>Set</th><th>Cases</th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+      <tbody>${r.by_set.map((s) => `<tr><td><b>${esc(s.set)}</b><br><small class="muted">${esc(s.desc)}</small></td><td>${s.n}</td>${r.columns.map((c) => `<td>${s[c] == null ? "—" : pct(s[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
+    <div class="card"><h2>Where it fails, and what the product does about it</h2><table class="resp"><thead><tr><th>Failure</th><th>Seen</th><th>Example</th><th>Fallback in the product</th></tr></thead>
+      <tbody>${r.failure_modes.map((f) => `<tr><td><b>${esc(f.mode)}</b></td><td>${f.count}</td><td><small>${esc(f.example || "")}</small></td><td><small>${esc(f.fallback)}</small></td></tr>`).join("")}</tbody></table></div>`;
+}
+
+async function adminPage(app) {
+  const sample = "name,age,sex,bed,doctor,payer,card\nSyed Imran,61,M,CCU / Bed 3,srinivas,PM-JAY,PMJAY-TS-3321-7710\nRavi Teja,41,M,Ward A / Bed 7,rao,PM-JAY,PMJAY-TS-0001-0000";
+  app.innerHTML = `<h1>Admit patients</h1><small>Register one patient, or bring today's admissions in from the hospital system.</small>
+  <div class="grid g2" style="margin-top:12px">
+    <div class="card"><h2>Register a patient</h2>
+      <div class="grid g2"><div class="field"><label for="r_name">Name</label><input id="r_name"></div><div class="field"><label for="r_bed">Bed</label><input id="r_bed" placeholder="Ward A / Bed 7"></div></div>
+      <div class="grid g3"><div class="field"><label for="r_age">Age</label><input id="r_age" type="number"></div><div class="field"><label for="r_sex">Gender</label><select id="r_sex"><option>M</option><option>F</option></select></div>
+      <div class="field"><label for="r_payer">Payer</label><select id="r_payer"><option>PM-JAY</option><option>Star Health</option></select></div></div>
+      <div class="grid g2"><div class="field"><label for="r_doc">Treating doctor</label><select id="r_doc">${Object.entries(S.cfg.doctors).map(([k, d]) => `<option value="${k}">${esc(d.doctor)}</option>`).join("")}</select></div>
+      <div class="field"><label for="r_card">Card / policy number (if known)</label><input id="r_card"></div></div>
+      <button class="btn pri" id="r_go">Register and verify</button></div>
+    <div class="card"><h2>Import from HIS</h2><small class="sim">SIMULATED HIS hand-off · CSV export</small>
+      <div class="field" style="margin-top:8px"><label for="his">Paste the admissions CSV</label><textarea id="his" rows="6" class="mono">${esc(sample)}</textarea></div>
+      <button class="btn" id="his_go">Import</button><div id="his_out"></div></div>
+  </div>
+  <div class="card"><h2>Demo data</h2><p class="muted">Puts the eight demo patients back at their starting points (timers restart from now). Your uploads and edits are cleared.</p><button class="btn danger" id="reset">Reset demo</button></div>`;
+  $("#r_go").onclick = async (e) => {
+    const body = { name: $("#r_name").value, age: +$("#r_age").value || 0, sex: $("#r_sex").value, bed: $("#r_bed").value, payer: $("#r_payer").value, doctor: $("#r_doc").value, card_hint: $("#r_card").value };
+    if (!body.name.trim() || !body.age) return toast("Name and age are needed.", true);
+    const r = await act(e.target, () => api("/api/cases", { body }), "Registered");
+    if (r) location.hash = `#/case/${r.id}`;
+  };
+  $("#his_go").onclick = async (e) => {
+    const r = await act(e.target, () => api("/api/his/import", { body: { csv: $("#his").value } }));
+    if (r) $("#his_out").innerHTML = `<div class="note ${r.errors.length ? "warn" : "ok"}" style="margin-top:10px">Imported ${r.created.length}: ${r.created.map((id) => `<a href="#/case/${id}">${id}</a>`).join(", ")}${r.errors.length ? `<br>${r.errors.map(esc).join("<br>")}` : ""}</div>`;
+  };
+  $("#reset").onclick = async (e) => { if (!confirm("Reset the demo data?")) return; const r = await act(e.target, () => api("/api/demo/reset", { body: {} }), "Demo reset"); if (r) location.hash = "#/queue"; };
+}
+
+function aboutPage(app) {
+  const rows = [
+    ["Beneficiary check (BIS / Aadhaar)", "Demo card registry in the app; verification method is recorded, no real Aadhaar call."],
+    ["Send to TMS / payer decisions", "Simulated. You pick the outcome (or let the built-in payer rules decide). References start with SIM-."],
+    ["NHCX FHIR bundles", "Generated with NHCX profile names and workflow codes (12/13/15/19) and size checks; not validated, signed or sent."],
+    ["PDF packets", "Laid out like the TMS 2.0 forms for copy-entry; not official NHA forms."],
+    ["HIS import", "CSV paste stands in for the hospital system feed."],
+    ["Patients, doctors, IDs", "All invented. HPR and registration numbers are marked demo."],
+    ["Packages and rates", "Real HBP 2022 codes and rates for 13 packages (3 fully modelled). Real deployments load the state's full master."],
+    ["Deadlines", "Real NHA / IRDAI rules (48 h pre-auth, 2 h query reply, max 2 queries, claim day 15/45, review 15 days; private 1 h / 3 h). Enhancement day limit is a demo setting."],
+    ["Speech to text", "Done by Wispr Flow (or any dictation tool) typing into the boxes. ClaimVoice structures the text."],
+    ["AI", S.cfg.ai ? "AI structuring is on, with the offline parser as fallback." : "No API key set, so the offline parser does all structuring. Set OPENAI_API_KEY to switch AI on; it falls back to offline if the AI fails."],
+  ];
+  app.innerHTML = `<h1>What's real and what's simulated</h1><div class="card" style="margin-top:12px"><table class="resp"><tbody>${rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>
+  <div class="card"><h2>Scheme rules in use</h2><ul class="list">${Object.values(S.cfg.scheme.deadlines).map((d) => `<li>${esc(d)}</li>`).join("")}${Object.values(S.cfg.scheme.private).map((d) => `<li>Private: ${esc(d)}</li>`).join("")}</ul></div>`;
+}
+
+/* ---------- boot ---------- */
+(async function boot() {
+  const app = $("#app");
+  app.innerHTML = loading();
+  try { S.cfg = await api("/api/config"); }
+  catch (e) { app.innerHTML = errorCard(e.message); setTimeout(boot, 4000); return; }
+  if (!S.cfg.doctors[S.doctor]) S.doctor = "rao";
+  if (!location.hash) location.hash = S.role === "doctor" ? "#/patients" : "#/queue";
+  render();
 })();

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 
-from .data import DIAGNOSIS_EVIDENCE, FIELD_LABELS, PAYER_RULES
 from .parser import ICU_WORDS, platelet_value
 
 
@@ -16,20 +15,39 @@ def _get(fields: dict, path: str):
     return (fields.get(path) or {}).get("value")
 
 
-def missing_items(fields: dict, payer: str) -> list[dict]:
-    rules = PAYER_RULES.get(payer, PAYER_RULES["PM-JAY"])
+SAY_LABELS = {
+    "diagnosis": ("Diagnosis", "diagnosis diabetic ketoacidosis"), "history": ("History / since when", "vomiting since 2 days, known diabetic"),
+    "vitals": ("Vitals (BP, pulse, SpO2)", "BP 100/70, pulse 112, SpO2 97"), "plan": ("Treatment plan", "plan insulin infusion and IV fluids"),
+    "room_type": ("Bed type and why", "HDU because drowsy, pH 7.1"), "los_days": ("Expected days", "3 days"),
+    "labs.blood_sugar": ("Blood sugar (GRBS/RBS)", "GRBS 486"), "labs.ketones": ("Urine ketones", "ketones positive"),
+    "labs.abg": ("ABG / pH", "ABG pH 7.12, bicarbonate 9"), "labs.usg": ("USG findings", "USG shows inflamed appendix"),
+    "labs.wbc": ("WBC count", "WBC 14500"), "labs.ecg": ("ECG findings", "ECG shows ST elevation"),
+    "labs.troponin": ("Troponin", "troponin positive"), "labs.echo": ("2D ECHO", "echo EF 40 percent"),
+    "labs.cag": ("Angiography findings", "CAG shows 90 percent LAD block"), "labs.ns1": ("NS1", "NS1 positive"),
+    "labs.platelets": ("Platelets", "platelets 42000"), "labs.xray": ("Chest X-ray", "chest x ray shows consolidation"),
+    "labs.widal": ("Widal / culture", "widal positive"), "labs.electrolytes": ("Electrolytes", "sodium 128"),
+}
+GENERIC_SAY = ["diagnosis", "history", "vitals", "plan", "room_type", "los_days"]
+FIELD_LABELS = {k: v[0] for k, v in SAY_LABELS.items()} | {"icd10": "ICD-10", "procedure": "Planned treatment", "estimated_cost": "Estimated cost",
+                                                          "justification": "Why admission is needed", "medications": "Medicines", "age": "Age", "sex": "Gender"}
+
+
+def say_items(fields: dict, package_say: list | None) -> list[dict]:
+    keys = package_say or GENERIC_SAY
     out = []
-    for key in rules["required"]:
-        val = _get(fields, key)
-        if val in (None, "", [], {}):
-            out.append({"key": key, "label": FIELD_LABELS.get(key, key), "why": f"Required by {rules['label']}"})
-    code = _get(fields, "icd10")
-    for path, label in DIAGNOSIS_EVIDENCE.get(code or "", []):
-        if _get(fields, path) in (None, ""):
-            out.append({"key": path, "label": label, "why": f"Supporting evidence for {code}"})
-    if _get(fields, "vitals") and not _get(fields, "vitals.bp"):
-        out.append({"key": "vitals.bp", "label": "Blood pressure", "why": "Vitals incomplete"})
+    for k in keys:
+        if k == "plan":
+            done = bool(_get(fields, "procedure") or _get(fields, "justification"))
+        else:
+            v = _get(fields, k)
+            done = v not in (None, "", [], {})
+        label, ex = SAY_LABELS.get(k, (k, ""))
+        out.append({"key": k, "label": label, "example": ex, "done": done})
     return out
+
+
+def missing_items(fields: dict, package_say: list | None = None) -> list[dict]:
+    return [{"key": i["key"], "label": i["label"], "why": "Needed for this package"} for i in say_items(fields, package_say) if not i["done"]]
 
 
 def _f(s):
@@ -97,7 +115,7 @@ def contradiction_flags(fields: dict, text: str) -> list[dict]:
     return flags
 
 
-def run_checks(fields: dict, payer: str, text: str, extra_flags: list | None = None) -> dict:
+def run_checks(fields: dict, package_say: list | None, text: str, extra_flags: list | None = None) -> dict:
     flags = list(extra_flags or []) + value_flags(fields) + contradiction_flags(fields, text)
     # downgrade confidence of fields with problems
     for f in flags:
@@ -105,7 +123,7 @@ def run_checks(fields: dict, payer: str, text: str, extra_flags: list | None = N
             top = f["field"].split(".")[0]
             if top in fields:
                 fields[top]["confidence"] = "low"
-    miss = missing_items(fields, payer)
+    miss = missing_items(fields, package_say)
     blocking = [f for f in flags if f["type"] in ("impossible", "contradiction")]
     return {"fields": fields, "flags": flags, "missing": miss,
             "ready": not miss and not blocking}

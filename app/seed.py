@@ -1,0 +1,211 @@
+"""DEMO data: one ward at Sri Sai Multispeciality Hospital, Hyderabad (invented).
+
+Eight patients at different points of the PM-JAY journey, so the desk queue shows every
+stage and every deadline. Names, IDs, HPR numbers and documents are all invented.
+Timestamps are set relative to "now" so the countdowns are live whenever the demo starts.
+"""
+from __future__ import annotations
+
+import datetime as dt
+
+from . import bis, db, drafts
+from . import packages as P
+
+DOCTORS = {
+    "rao": {"doctor": "Dr. Ananya Rao (General Medicine)", "doctor_hpr": "71-4471-0090-2231 (demo)", "doctor_reg": "TSMC/2011/04471 (demo)"},
+    "srinivas": {"doctor": "Dr. K. Srinivas (Cardiology)", "doctor_hpr": "71-3310-7782-1045 (demo)", "doctor_reg": "TSMC/2006/02218 (demo)"},
+    "prasad": {"doctor": "Dr. M. Prasad (General Surgery)", "doctor_hpr": "71-5520-1193-6602 (demo)", "doctor_reg": "TSMC/2009/03390 (demo)"},
+}
+
+ROUNDS_SAMPLE = (
+    "Bed 12, Lakshmi Devi. 54 year old female, known diabetic on metformin for 10 years, admitted last night with vomiting since 2 days "
+    "and drowsiness. GRBS 486, urine ketones positive, ABG pH 7.12 bicarbonate 9. BP 100/70, pulse 112, SpO2 97. "
+    "Diagnosis diabetic ketoacidosis. Plan insulin infusion and IV fluids, keep in HDU because drowsy with severe acidosis, 3 days. "
+    "Next, bed 9, Venkat Rao. Still on 2 litres oxygen, SpO2 92, crepts persist, CRP 64 down from 96. Needs 2 more days in HDU, "
+    "continue IV antibiotics. "
+    "Bed 4 Ramesh Kumar. Afebrile since yesterday, platelets 85000 rising, eating well. Plan discharge tomorrow. "
+    "Bed 2 Suresh Babu. 33 year old male, loose motions and vomiting since 1 day, moderate dehydration, sodium 131, CBC WBC 11200. "
+    "Diagnosis acute gastroenteritis with moderate dehydration. IV fluids and ondansetron, general ward 2 days."
+)
+
+DISCHARGE_SAMPLE = (
+    "Underwent laparoscopic appendicectomy yesterday under GA, uneventful. Post op afebrile, tolerating oral diet, wound healthy. "
+    "Condition at discharge stable. Discharge on cefuroxime 500 twice daily and paracetamol as needed. Follow up after 7 days for suture removal, HPE awaited."
+)
+
+QUERY_REPLY_SAMPLE = (
+    "CAG done on admission shows 95 percent proximal LAD block, stills uploaded. 2D echo EF 40 percent with anterior wall hypokinesia, report uploaded. "
+    "PTCA with drug eluting stent to LAD is indicated for acute anterior wall STEMI."
+)
+
+ENHANCEMENT_SAMPLE = "SpO2 92 on 2 litres oxygen, crepts persist, CRP 64. Needs 2 more days in HDU, continue IV antibiotics, not yet fit for ward."
+
+REVIEW_SAMPLE = (
+    "Patient was in HDU for 3 days with BP 86/60 and altered sensorium on admission, needing close monitoring. "
+    "HDU vitals chart and ICU photo are now uploaded. Please reconsider the HDU days."
+)
+
+
+def _ago(**kw) -> str:
+    return db.iso(db.now() - dt.timedelta(**kw))
+
+
+def _doc(name: str, at: str, size: int = 182_000, typ: str = "application/pdf") -> dict:
+    return {"status": "uploaded", "name": name, "size": size, "type": typ, "at": at, "demo": True}
+
+
+def _case(cid, name, age, sex, bed, doc, card_id, payer="PM-JAY", registered=None, policy=None) -> dict:
+    return {"id": cid, "payer": payer, "stage": "registered",
+            "patient": {"name": name, "age": age, "sex": sex, "bed": bed, **DOCTORS[doc], "doctor_key": doc, "policy": policy or card_id},
+            "card_hint": card_id, "times": {"registered": registered or db.iso()}, "admitted_at": registered or db.iso(),
+            "admission_type": "Emergency", "dictations": [], "documents": {}, "queries": [], "notes": [], "enhancements": [], "tms": [], "history": []}
+
+
+def _verify(c: dict, at: str, method: str = "aadhaar_bio") -> None:
+    card = bis.find(c["card_hint"])
+    labels = {"aadhaar_bio": "Aadhaar biometric (fingerprint) · simulated", "otp": "Aadhaar OTP · simulated", "declaration": "MS declaration + consent form"}
+    c["eligibility"] = {"status": "verified", "card": card, "method": method, "method_label": labels[method], "at": at}
+    c["stage"] = "eligible"; c["times"]["eligible"] = at
+    c["documents"]["id_card"] = {"status": "uploaded", "name": "pmjay_card.jpg", "size": 95_000, "type": "image/jpeg", "at": at, "demo": True}
+
+
+def _preauth(c: dict, text: str, at: str, code: str, bed: str | None, days: int | None) -> None:
+    c["dictations"].append({"at": at, "kind": "admission", "text": text, "role": "doctor"})
+    drafts.preauth_dictate(c, text)
+    drafts.set_package(c, code, bed, days)
+    c["preauth"]["updated"] = at
+
+
+def _audit(c: dict, at: str, role: str, actor: str, action: str, detail: str = "") -> None:
+    db.audit(c["id"], role, actor, action, detail, at=at)
+
+
+def build() -> list[dict]:
+    out = []
+    # 1 · Lakshmi Devi: admitted last night, verified (card spells "Laxmi"), waiting for the doctor's admission dictation on rounds.
+    c = _case("c1", "Lakshmi Devi", 54, "F", "Ward B / Bed 12", "rao", "PMJAY-TS-7781-0042", registered=_ago(hours=20))
+    _verify(c, _ago(hours=19, minutes=40))
+    c["documents"]["bed_photo"] = _doc("bed_photo_lakshmi.jpg", _ago(hours=19), 640_000, "image/jpeg")
+    c["documents"]["rbs"] = _doc("grbs_486.pdf", _ago(hours=18))
+    _audit(c, c["times"]["registered"], "desk", "Arogya Mitra (Swathi)", "Registered from HIS", "Ward B / Bed 12, emergency admission")
+    _audit(c, c["times"]["eligible"], "desk", "Arogya Mitra (Swathi)", "Beneficiary verified", "Aadhaar biometric · card PMJAY-TS-7781-0042")
+    out.append(c)
+
+    # 2 · Venkat Rao: severe pneumonia in HDU, approved for 4 days on day 3 → needs an enhancement today.
+    c = _case("c2", "Venkat Rao", 70, "M", "Ward A / Bed 9", "rao", "PMJAY-TS-5521-8812", registered=_ago(days=3, hours=2))
+    _verify(c, _ago(days=3, hours=1, minutes=45))
+    _preauth(c, "70 year old male, daggu and saans phoolna since 5 days, jwaram. SpO2 86 percent on room air, respiratory rate 30, pulse 108, BP 130/80. "
+                "Chest x ray shows right lower lobe consolidation, WBC 16200, CRP 96. Diagnosis severe pneumonia. Plan IV ceftriaxone and azithromycin, "
+                "oxygen support. HDU because SpO2 86 percent, 4 days.", _ago(days=3, hours=1, minutes=30), "MG017A", "hdu", 4)
+    for d, n in (("bed_photo", "bed_photo_venkat.jpg"), ("xray", "cxr_rll.jpg"), ("investigations", "cbc_crp.pdf"), ("icu_photo", "hdu_chart_venkat.jpg")):
+        c["documents"][d] = _doc(n, _ago(days=3, hours=1))
+    c["stage"] = "in_treatment"; c["times"]["preauth_submitted"] = _ago(days=3, hours=1); c["times"]["in_treatment"] = _ago(days=3)
+    c["approved_amount"] = c["package"]["amount"]
+    c["tms"].append({"at": _ago(days=3), "action": "Pre-auth decision", "outcome": "Approved", "detail": f"Approved ₹{c['package']['amount']:,} for MG017A", "ref": "SIM-12-C2-01", "workflow": "12"})
+    c["notes"] = [{"at": _ago(days=2, hours=20), "text": "SpO2 89 on 4 litres, febrile 101, continue antibiotics.", "vitals": "SpO2 89%", "labs": "", "plan": "", "intents": []},
+                  {"at": _ago(days=1, hours=20), "text": "SpO2 91 on 3 litres, afebrile, crepts persist.", "vitals": "SpO2 91%", "labs": "", "plan": "", "intents": []}]
+    _audit(c, c["times"]["in_treatment"], "payer", "Simulated PPD", "Stage → Approved · in treatment", "Approved MG017A HDU × 4 days")
+    out.append(c)
+
+    # 3 · Ramesh Kumar: private insurance (Star Health) cashless, dengue, recovering.
+    c = _case("c3", "Ramesh Kumar", 38, "M", "Ward A / Bed 4", "rao", "STAR-FHO-2291-0045", payer="Star Health", registered=_ago(days=2, hours=5))
+    c["eligibility"] = {"status": "verified", "card": {"card_id": "STAR-FHO-2291-0045", "name": "Ramesh Kumar", "age": 38, "sex": "M", "active": True, "wallet": 300000, "abha": ""},
+                        "method": "policy", "method_label": "Policy card + photo ID checked at TPA desk", "at": _ago(days=2, hours=5)}
+    c["documents"]["id_card"] = _doc("star_health_card.jpg", _ago(days=2, hours=5))
+    _preauth(c, "38 year old male, bukhar since 4 days with body pain. NS1 positive, platelets 42000, Hb 14.2. BP 110/70, pulse 98, temperature 102 F. "
+                "Diagnosis dengue fever with thrombocytopenia. Plan IV fluids and platelet monitoring. Requires admission because platelets are falling. "
+                "General ward, 4 days, estimate 45000 rupees.", _ago(days=2, hours=4, minutes=40), "MG004A", "ward", 4)
+    c["stage"] = "in_treatment"; c["times"]["eligible"] = _ago(days=2, hours=5); c["times"]["preauth_submitted"] = _ago(days=2, hours=4, minutes=30)
+    c["times"]["in_treatment"] = _ago(days=2, hours=3, minutes=50)
+    c["approved_amount"] = 30000
+    c["tms"].append({"at": _ago(days=2, hours=3, minutes=50), "action": "Cashless request (TPA portal)", "outcome": "Initial approval ₹30,000",
+                     "detail": "Balance on final bill and discharge summary", "ref": "SIM-LOA-C3-01", "workflow": "private"})
+    c["notes"] = [{"at": _ago(days=1, hours=20), "text": "Platelets 38000, no bleeding, continue fluids.", "vitals": "", "labs": "Platelets: 38,000 /cumm", "plan": "", "intents": []}]
+    out.append(c)
+
+    # 4 · Suresh Babu: pushed from HIS 41 h ago, never verified → 7 h before auto-cancel.
+    c = _case("c4", "Suresh Babu", 33, "M", "Ward A / Bed 2", "rao", "PMJAY-TS-4407-3390", registered=_ago(hours=41))
+    _audit(c, c["times"]["registered"], "system", "HIS import", "Registered from HIS", "Ward A / Bed 2")
+    out.append(c)
+
+    # 5 · Syed Imran: STEMI, PTCA pre-auth sent; the payer raised a query 70 minutes ago (2 h to reply).
+    c = _case("c5", "Syed Imran", 61, "M", "CCU / Bay 2", "srinivas", "PMJAY-TS-3321-7710", registered=_ago(hours=6))
+    _verify(c, _ago(hours=5, minutes=50))
+    _preauth(c, "61 year old male, seene mein dard since 2 hours with sweating. ECG shows ST elevation in V1 to V4, troponin positive. "
+                "BP 150/90, pulse 104, SpO2 95. Diagnosis acute anterior wall STEMI. Plan coronary angiography and PTCA with drug eluting stent. "
+                "ICU for 2 days, total stay 5 days. Estimated cost 2.5 lakh.", _ago(hours=5, minutes=30), "MC011A2", None, 5)
+    for d, n in (("bed_photo", "bed_photo_imran.jpg"), ("ecg", "ecg_v1v4.pdf"), ("trop", "trop_i.pdf"), ("cag_report", "cag_report.pdf")):
+        c["documents"][d] = _doc(n, _ago(hours=5, minutes=10))
+    c["stage"] = "preauth_query"; c["times"]["preauth_ready"] = _ago(hours=5); c["times"]["preauth_submitted"] = _ago(hours=4, minutes=50)
+    q = {"id": "PQ1", "stage": "preauth", "n": 1, "max": 2, "at": _ago(minutes=70), "status": "open",
+         "text": "Upload coronary angiography stills showing the blockage and the 2D ECHO report with patient name and date."}
+    q["matched"] = drafts.classify_query(q["text"])
+    c["queries"].append(q); c["times"]["preauth_query"] = q["at"]
+    c["tms"].append({"at": q["at"], "action": "Pre-auth decision", "outcome": "Query 1 of 2", "detail": q["text"], "ref": "SIM-12-C5-01", "workflow": "12"})
+    _audit(c, q["at"], "payer", "Simulated PPD", "Stage → Pre-auth query", q["text"])
+    out.append(c)
+
+    # 6 · Kavitha Reddy: lap appendicectomy done yesterday; discharge today (pack incomplete).
+    c = _case("c6", "Kavitha Reddy", 29, "F", "Ward C / Bed 7", "prasad", "PMJAY-TS-1180-2290", registered=_ago(days=2, hours=3))
+    _verify(c, _ago(days=2, hours=2, minutes=50))
+    _preauth(c, "29 year old female with pet dard right side since 1 day, vomiting. USG abdomen shows inflamed appendix. WBC 14500. Temperature 100.4. "
+                "BP 118/76, pulse 96. Diagnosis acute appendicitis. Plan laparoscopic appendectomy. 3 days.", _ago(days=2, hours=2, minutes=30), "SG017B", None, 3)
+    for d, n in (("bed_photo", "bed_photo_kavitha.jpg"), ("usg_abdomen", "usg_abdomen.pdf"), ("op_notes", "op_notes_lap_appx.pdf"), ("intraop_photo", "appendix_stills.jpg")):
+        c["documents"][d] = _doc(n, _ago(days=1, hours=2))
+    c["stage"] = "in_treatment"; c["times"]["preauth_submitted"] = _ago(days=2, hours=2); c["times"]["in_treatment"] = _ago(days=2, hours=1)
+    c["surgery_at"] = _ago(days=1, hours=4)
+    c["notes"] = [{"at": _ago(days=1, hours=1), "text": "POD 0, vitals stable, pain controlled.", "vitals": "", "labs": "", "plan": "", "intents": []}]
+    c["tms"].append({"at": _ago(days=2, hours=1), "action": "Pre-auth decision", "outcome": "Approved", "detail": "Approved ₹20,000 for SG017B", "ref": "SIM-12-C6-01", "workflow": "12"})
+    out.append(c)
+
+    # 7 · Padma Kumari: lap cholecystectomy, discharged 12 days ago, claim not filed → 3 days to day 15.
+    c = _case("c7", "Padma Kumari", 46, "F", "Ward C / Bed 3", "prasad", "PMJAY-TS-6610-4432", registered=_ago(days=16))
+    _verify(c, _ago(days=16))
+    _preauth(c, "46 year old female, pain right upper abdomen since 3 months, USG shows multiple gall stones with thick wall gallbladder, LFT normal. "
+                "BP 124/80, pulse 82. Diagnosis cholelithiasis. Plan laparoscopic cholecystectomy, 3 days.", _ago(days=16), "SG039C", None, 3)
+    for d, n in (("bed_photo", "bed_photo_padma.jpg"), ("usg_abdomen", "usg_gb.pdf"), ("lft", "lft.pdf"), ("op_notes", "op_notes_lap_chole.pdf"),
+                 ("intraop_photo", "gb_intraop.jpg"), ("discharge_photo", "discharge_photo_padma.jpg"), ("mangalkamna", "mangalkamna_signed.jpg"),
+                 ("discharge_consent", "discharge_biometric.pdf")):
+        c["documents"][d] = _doc(n, _ago(days=12, hours=2))
+    c["notes"] = [{"at": _ago(days=14), "text": "POD 1 stable, drain removed.", "vitals": "", "labs": "", "plan": "", "intents": []}]
+    c["surgery_at"] = _ago(days=14, hours=3)
+    c["stage"] = "in_treatment"; c["times"]["in_treatment"] = _ago(days=15, hours=20)
+    drafts.discharge_dictate(c, "Underwent laparoscopic cholecystectomy, uneventful. Condition at discharge stable. Discharge on pantoprazole and paracetamol. Follow up after 1 week.",
+                             "normal", _ago(days=12))
+    c["stage"] = "discharged"; c["times"]["discharged"] = _ago(days=12)
+    c["tms"].append({"at": _ago(days=12), "action": "Discharge update", "outcome": "Recorded", "detail": "Normal discharge", "ref": "SIM-15-C7-01", "workflow": "15"})
+    out.append(c)
+
+    # 8 · Mohammed Rafi: enteric fever, HDU 3 days, claim part-paid 9 days ago (HDU days cut) → 6 days left to ask for review (>20% → CRC).
+    c = _case("c8", "Mohammed Rafi", 58, "M", "Ward B / Bed 5", "rao", "PMJAY-TS-9902-1175", registered=_ago(days=24))
+    _verify(c, _ago(days=24))
+    _preauth(c, "58 year old male, fever since 8 days, widal positive, BP 86/60, altered sensorium, pulse 118. Diagnosis enteric fever. "
+                "Plan IV ceftriaxone and fluids, HDU 3 days because hypotension.", _ago(days=24), "MG006A", "hdu", 3)
+    for d, n in (("bed_photo", "bed_photo_rafi.jpg"), ("cbc", "cbc_widal.pdf"), ("discharge_photo", "discharge_photo_rafi.jpg"),
+                 ("mangalkamna", "mangalkamna_rafi.jpg"), ("discharge_consent", "consent_rafi.pdf"), ("all_investigations", "all_reports_rafi.pdf"),
+                 ("hospital_bill", "bill_rafi.pdf")):
+        c["documents"][d] = _doc(n, _ago(days=20))
+    c["notes"] = [{"at": _ago(days=23), "text": "BP 100/70 after fluids, sensorium better.", "vitals": "", "labs": "", "plan": "", "intents": []}]
+    c["stage"] = "in_treatment"; c["times"]["in_treatment"] = _ago(days=24)
+    drafts.discharge_dictate(c, "Treated with IV ceftriaxone, afebrile for 48 hours. Condition at discharge improved. Discharge on cefixime for 7 days. Follow up after 1 week.",
+                             "normal", _ago(days=21))
+    c["claim"] = {"bill_no": "SSM/IP/24-1187", "bill_date": _ago(days=21)[:10], "bill_amount": 9900, "claimed": 9900, "approved": 6300,
+                  "reason": "ICU / HDU days not supported by ICU chart or severity findings; paid at ward rate"}
+    c["stage"] = "deducted"; c["times"]["discharged"] = _ago(days=21); c["times"]["claim_submitted"] = _ago(days=20); c["times"]["deducted"] = _ago(days=9)
+    c["tms"].append({"at": _ago(days=9), "action": "Claim decision", "outcome": "Part-approved (−₹3,600)", "detail": c["claim"]["reason"], "ref": "SIM-15-C8-02", "workflow": "15"})
+    _audit(c, _ago(days=9), "payer", "Simulated CPD", "Stage → Part-paid · review window", "Deducted ₹3,600 (36.4%)")
+    out.append(c)
+    return out
+
+
+def reset() -> None:
+    db.wipe()
+    for c in build():
+        db.put(c)
+    db.audit(None, "system", "ClaimVoice", "Demo data loaded", "8 demo patients")
+    db.meta("seeded", db.iso())
+
+
+def ensure() -> None:
+    if not db.meta("seeded"):
+        reset()

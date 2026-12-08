@@ -1,52 +1,264 @@
 """ClaimVoice API + static web app (port 3000)."""
 from __future__ import annotations
 
-import copy
-import datetime as dt
+import base64
+import csv
+import io
+import json
 import logging
 import os
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import guide, llm, parser
-from .checks import run_checks
-from .data import (DISCHARGE_SAMPLES, FIELD_LABELS, PATIENTS, PAYER_RULES, QUERY_REPLY_SAMPLES, SAMPLE_DICTATIONS,
-                   SAMPLE_QUERIES, SUSPECTED_LABELS)
+from . import bis, db, drafts, engine, exports, llm, rounds, seed, simulate
+from . import packages as P
+from .checks import say_items
+from .engine import Blocked
+from .scheme import DISCHARGE_TYPES, ENHANCEMENT_REASONS, PMJAY, PRIVATE, STANDARD_QUERIES
 
 log = logging.getLogger("claimvoice")
-app = FastAPI(title="ClaimVoice", version="0.1.0")
+app = FastAPI(title="ClaimVoice", version="2.0.0")
 STATIC = Path(__file__).parent / "static"
-CASES: dict[str, dict] = {}
+EVALS = Path(__file__).parent / "evals" / "results.json"
 
 
-def _patient(pid: str) -> dict:
-    for p in PATIENTS:
-        if p["id"] == pid:
-            return p
-    raise HTTPException(404, "Patient not found")
+@app.on_event("startup")
+def _startup() -> None:
+    seed.ensure()
 
 
-def _case(pid: str) -> dict:
-    return CASES.setdefault(pid, {"status": "Not started", "dictations": [], "draft": None, "audit": []})
+@app.exception_handler(Blocked)
+def _blocked(_: Request, e: Blocked):
+    return JSONResponse({"detail": str(e)}, status_code=409)
 
 
-IST = dt.timezone(dt.timedelta(hours=5, minutes=30), "IST")
+def who(role: str | None, user: str | None) -> tuple[str, str]:
+    role = role if role in ("doctor", "desk") else "desk"
+    return role, (user or ("Doctor" if role == "doctor" else "Insurance desk"))[:60]
 
 
-def _now() -> str:
-    """Timestamps in Indian Standard Time, whatever the server's clock zone."""
-    return dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")
+def load(cid: str) -> dict:
+    c = db.get(cid)
+    if not c:
+        raise HTTPException(404, "Case not found")
+    return c
 
 
-class StructureIn(BaseModel):
+def full(c: dict) -> dict:
+    v = engine.view(c)
+    v["tms_form"] = drafts.tms_preauth(c) if c.get("preauth") else None
+    v["ai"] = llm.enabled()
+    return v
+
+
+def save(c: dict) -> dict:
+    db.put(c)
+    return full(c)
+
+
+# ---------------------------------------------------------------------------
+# Config, queue, cases
+# ---------------------------------------------------------------------------
+
+@app.get("/healthz")
+def healthz():
+    return {"ok": True}
+
+
+@app.get("/api/config")
+def config():
+    return {"ai": llm.enabled(), "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini") if llm.enabled() else None,
+            "scheme": {k: PMJAY[k] for k in ("name", "state", "max_preauth_queries", "max_claim_queries", "enhancement_max_days", "post_discharge_med_days", "review_threshold_pct")}
+            | {"deadlines": {k: v["label"] for k, v in PMJAY["deadlines"].items()}, "private": {k: v["label"] for k, v in PRIVATE["deadlines"].items()}},
+            "packages": P.public_list(), "bed_labels": P.BED_LABELS, "bed_rates": P.BED_RATES, "standard_queries": STANDARD_QUERIES,
+            "enhancement_reasons": ENHANCEMENT_REASONS, "discharge_types": DISCHARGE_TYPES, "stages": [{"key": k, "label": l, "group": g} for k, l, g in engine.STAGES],
+            "doctors": seed.DOCTORS, "samples": {"rounds": seed.ROUNDS_SAMPLE, "discharge": seed.DISCHARGE_SAMPLE, "query": seed.QUERY_REPLY_SAMPLE,
+                                                  "enhancement": seed.ENHANCEMENT_SAMPLE, "review": seed.REVIEW_SAMPLE},
+            "hospital": exports.HOSPITAL}
+
+
+@app.get("/api/cases")
+def cases(doctor: str | None = None):
+    out = []
+    for c in db.all_cases():
+        if doctor and c["patient"].get("doctor_key") != doctor:
+            continue
+        out.append(engine.view(c, full=False))
+    return out
+
+
+@app.get("/api/cases/{cid}")
+def case(cid: str):
+    return full(load(cid))
+
+
+class RegisterIn(BaseModel):
+    name: str
+    age: int
+    sex: str
+    bed: str = ""
+    doctor: str = "rao"
+    payer: str = "PM-JAY"
+    card_hint: str = ""
+    admission_type: str = "Emergency"
+
+
+def _register(body: RegisterIn, role: str, user: str, source: str) -> dict:
+    ids = [int(re.sub(r"\D", "", c["id"]) or 0) for c in db.all_cases()]
+    cid = f"c{max(ids + [0]) + 1}"
+    doc = body.doctor if body.doctor in seed.DOCTORS else "rao"
+    c = seed._case(cid, body.name.strip(), body.age, body.sex.upper()[:1], body.bed, doc, body.card_hint.strip(), payer=body.payer)
+    c["admission_type"] = body.admission_type
+    db.put(c)
+    db.audit(cid, role, user, f"Registered ({source})", f"{body.name}, {body.age}/{body.sex}, {body.bed}")
+    return c
+
+
+@app.post("/api/cases")
+def register(body: RegisterIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.name.strip():
+        raise HTTPException(400, "Name is required")
+    return engine.view(_register(body, role, user, "manual"))
+
+
+class ImportIn(BaseModel):
+    csv: str
+
+
+@app.post("/api/his/import")
+def his_import(body: ImportIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    """SIMULATED HIS hand-off: a CSV export of today's admissions (name, age, sex, bed, doctor, payer, card)."""
+    role, user = who(x_cv_role, x_cv_user)
+    rows = list(csv.DictReader(io.StringIO(body.csv.strip())))
+    if not rows:
+        raise HTTPException(400, "No rows found. Expected a header: name,age,sex,bed,doctor,payer,card")
+    made, errors = [], []
+    for i, r in enumerate(rows, start=2):
+        try:
+            made.append(_register(RegisterIn(name=r["name"], age=int(r["age"]), sex=r["sex"], bed=r.get("bed", ""), doctor=r.get("doctor", "rao"),
+                                             payer=r.get("payer", "PM-JAY") or "PM-JAY", card_hint=r.get("card", "")), role, user, "HIS import")["id"])
+        except (KeyError, ValueError) as e:
+            errors.append(f"Row {i}: {e}")
+    return {"created": made, "errors": errors}
+
+
+@app.post("/api/demo/reset")
+def reset():
+    seed.reset()
+    return {"ok": True}
+
+
+@app.get("/api/audit")
+def audit(case: str | None = None):
+    return db.audit_for(case, 400)
+
+
+# ---------------------------------------------------------------------------
+# Eligibility (simulated BIS)
+# ---------------------------------------------------------------------------
+
+@app.get("/api/beneficiaries")
+def beneficiaries(q: str = ""):
+    return bis.search(q)
+
+
+class EligIn(BaseModel):
+    card_id: str
+    method: str = "aadhaar_bio"
+
+
+@app.post("/api/cases/{cid}/eligibility")
+def eligibility(cid: str, body: EligIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    if c["payer"] != "PM-JAY":
+        card = {"card_id": body.card_id, "name": c["patient"]["name"], "age": c["patient"]["age"], "sex": c["patient"]["sex"], "active": True, "wallet": 0, "abha": ""}
+        c["eligibility"] = {"status": "verified", "card": card, "method": "policy", "method_label": "Policy card + photo ID checked", "at": db.iso()}
+    else:
+        card = bis.find(body.card_id)
+        if not card:
+            raise HTTPException(404, "No beneficiary with that PM-JAY ID or ABHA in the demo registry")
+        labels = {"aadhaar_bio": "Aadhaar biometric (fingerprint) · simulated", "otp": "Aadhaar OTP · simulated", "face": "Face authentication · simulated",
+                  "declaration": "MS declaration + consent form (Aadhaar failed)"}
+        status = "verified" if card["active"] else "failed"
+        c["eligibility"] = {"status": status, "card": card, "method": body.method, "method_label": labels.get(body.method, body.method), "at": db.iso()}
+        if status == "failed":
+            db.put(c); db.audit(cid, role, user, "Eligibility failed", f"{card['card_id']} is not active")
+            raise Blocked(f"{card['card_id']} is not active in the beneficiary registry. Treat as non-scheme patient or check the card.")
+    c["documents"]["id_card"] = {"status": "uploaded", "name": "card_verified.txt", "size": 1200, "type": "text/plain", "at": db.iso(), "demo": True}
+    if c["stage"] == "registered":
+        engine.move(c, "eligible", role, user, c["eligibility"]["method_label"])
+    db.audit(cid, role, user, "Beneficiary verified", f"{card['card_id']} · {c['eligibility']['method_label']}")
+    return save(c)
+
+
+class FixIn(BaseModel):
+    action: str
+    bed: str | None = None
+
+
+@app.post("/api/cases/{cid}/fix")
+def fix(cid: str, body: FixIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    if body.action == "use_card_name":
+        card = (c.get("eligibility") or {}).get("card") or {}
+        old = c["patient"]["name"]; c["patient"]["name"] = card.get("name", old)
+        db.audit(cid, role, user, "Name corrected to match card", f"'{old}' → '{c['patient']['name']}'")
+    elif body.action == "set_bed" and body.bed:
+        pk = c.get("package") or {}
+        drafts.set_package(c, pk["code"], body.bed, pk.get("days"))
+        db.audit(cid, role, user, "Bed category changed", P.BED_LABELS.get(body.bed, body.bed))
+    else:
+        raise HTTPException(400, "Unknown fix")
+    return save(c)
+
+
+# ---------------------------------------------------------------------------
+# Pre-auth: dictation, live guide, package, edits, ready
+# ---------------------------------------------------------------------------
+
+class DictIn(BaseModel):
     text: str
-    lang: str = "en-IN"
-    item: str | None = None  # dictate only this missing item, merge into the existing draft
+    item: str | None = None
+
+
+@app.post("/api/cases/{cid}/guide")
+def guide(cid: str, body: DictIn):
+    c = load(cid)
+    from . import parser
+    f = parser.parse(body.text)["fields"]
+    code = (c.get("package") or {}).get("code")
+    sugg = engine.suggest(f, body.text, c["patient"].get("sex"))
+    if not code and sugg:
+        code = sugg[0]["code"]
+    p = P.get(code)
+    items = say_items(f, p["say"] if p else None)
+    return {"items": items, "covered": sum(i["done"] for i in items), "total": len(items), "package": code,
+            "package_name": p["name"] if p else None, "suggestions": sugg}
+
+
+@app.post("/api/cases/{cid}/preauth")
+def preauth(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "The dictation is empty. Speak or type the admission note first.")
+    c = load(cid)
+    if c["stage"] not in ("registered", "eligible", "preauth_ready", "preauth_query"):
+        raise Blocked("The pre-auth was already sent. Use a daily note, query reply or enhancement instead.")
+    c["dictations"].append({"at": db.iso(), "kind": "admission" if not body.item else f"fix:{body.item}", "text": body.text.strip(), "role": role})
+    pr = drafts.preauth_dictate(c, body.text, body.item)
+    if c["stage"] == "preauth_ready":
+        c["stage"] = "eligible"
+    db.audit(cid, role, user, "Admission note dictated" if not body.item else f"Fixed by voice: {body.item}",
+             f"{pr['engine']} · package {c['package']['code'] if c.get('package') else '-'}")
+    return save(c)
 
 
 class EditIn(BaseModel):
@@ -54,229 +266,363 @@ class EditIn(BaseModel):
     value: str
 
 
+@app.post("/api/cases/{cid}/preauth/edit")
+def preauth_edit(cid: str, body: EditIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    pr = c.get("preauth")
+    if not pr:
+        raise HTTPException(400, "Nothing to edit yet")
+    val: object = body.value.strip()
+    if body.field in ("los_days", "estimated_cost", "age"):
+        d = re.sub(r"[^\d]", "", body.value)
+        val = int(d) if d else None
+    old = (pr["fields"].get(body.field) or {}).get("value")
+    pr["fields"][body.field] = {"value": val, "confidence": "high", "source": f"edited by {user}"}
+    p = P.get((c.get("package") or {}).get("code"))
+    from .checks import run_checks
+    res = run_checks(pr["fields"], p["say"] if p else None, pr["text"], [x for x in pr["flags"] if x["type"] == "suggestion"])
+    pr.update(res); pr["say"] = say_items(res["fields"], p["say"] if p else None)
+    db.audit(cid, role, user, f"Edited {body.field}", f"{old!r} → {val!r}")
+    return save(c)
+
+
 class ApplyIn(BaseModel):
     original: str
     suggestion: str
 
 
-class DischargeIn(BaseModel):
-    text: str
-
-
-class GuideIn(BaseModel):
-    text: str = ""
-    stage: str = "preauth"  # preauth | query | discharge
-
-
-class QueryIn(BaseModel):
-    query: str
-    text: str
-
-
-@app.get("/api/config")
-def config():
-    return {"llm": llm.enabled(), "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini") if llm.enabled() else None,
-            "banner": None if llm.enabled() else "AI key not set, using offline parser",
-            "field_labels": FIELD_LABELS, "payers": PAYER_RULES}
-
-
-@app.get("/api/patients")
-def patients():
-    out = []
-    for p in PATIENTS:
-        c = _case(p["id"])
-        d = c["draft"] or {}
-        out.append({**p, "status": c["status"], "missing": len(d.get("missing", [])) if d else None})
-    return out
-
-
-@app.get("/api/patients/{pid}")
-def patient(pid: str):
-    p = _patient(pid)
-    return {**p, "case": _case(pid), "sample": SAMPLE_DICTATIONS.get(pid, ""),
-            "suspected_label": SUSPECTED_LABELS.get(p.get("suspected", ""), ""),
-            "sample_query": SAMPLE_QUERIES.get(pid, ""), "query_reply_sample": QUERY_REPLY_SAMPLES.get(pid, ""),
-            "discharge_sample": DISCHARGE_SAMPLES.get(pid, "")}
-
-
-@app.post("/api/patients/{pid}/guide")
-def say_these(pid: str, body: GuideIn):
-    """Live 'Say these' checklist: what is covered so far in the dictation text."""
-    p = _patient(pid)
-    if body.stage == "query":
-        return guide.query_guide(body.text)
-    if body.stage == "discharge":
-        return guide.discharge_guide(body.text)
-    return guide.preauth_guide(body.text, p["payer"], p.get("suspected"))
-
-
-@app.post("/api/patients/{pid}/query")
-def query_reply(pid: str, body: QueryIn):
-    """Stage 2: turn the doctor's spoken reply into a query / enhancement response for the insurer or TPA."""
-    p = _patient(pid); c = _case(pid)
-    if not body.text.strip():
-        raise HTTPException(400, "Dictation is empty")
-    r = parser.parse(body.text)
-    f = r["fields"]
-    pre = (c["draft"] or {}).get("fields", {})
-    dx = (pre.get("diagnosis") or {}).get("value") or f["diagnosis"]["value"]
-    evidence = []
-    for k in ("vitals", "labs"):
-        v = f[k]["value"]
-        if v:
-            evidence += [f"{a}: {b}" for a, b in v.items()]
-    enh = {}
-    if f["los_days"]["value"]:
-        enh["additional_days"] = f["los_days"]["value"]
-    if f["estimated_cost"]["value"]:
-        enh["revised_estimate"] = f["estimated_cost"]["value"]
-    c["query"] = {
-        "at": _now(), "query": body.query.strip(), "text": body.text.strip(),
-        "to": "PM-JAY reviewer (via scheme portal)" if p["payer"] == "PM-JAY" else f"{p['payer']} / TPA medical team",
-        "subject": f"Reply to query: {p['name']}, {p['policy']}" + (" (enhancement request)" if enh else ""),
-        "diagnosis": dx, "reply": body.text.strip(), "evidence": evidence, "enhancement": enh or None,
-        "flags": r["flags"], "doctor": p["doctor"],
-    }
-    c["status"] = "Query reply ready"
-    c["audit"].append({"at": _now(), "event": "Query / enhancement reply drafted from dictation"})
-    return c
-
-
-def _structure(text: str) -> tuple[dict, list, str, str | None]:
-    if llm.enabled():
-        try:
-            r = llm.structure(text)
-            return r["fields"], r["flags"], "llm", None
-        except Exception as e:  # network, quota, schema: never break the demo
-            log.warning("LLM failed, falling back: %s", e)
-            r = parser.parse(text)
-            return r["fields"], r["flags"], "offline", f"AI call failed ({type(e).__name__}), used offline parser"
-    r = parser.parse(text)
-    return r["fields"], r["flags"], "offline", None
-
-
-@app.post("/api/patients/{pid}/structure")
-def structure(pid: str, body: StructureIn):
-    p = _patient(pid)
-    if not body.text.strip():
-        raise HTTPException(400, "Dictation is empty")
-    c = _case(pid)
-    fields, flags, engine, warning = _structure(body.text)
-    if body.item and c["draft"]:
-        prev = c["draft"]
-        # keep only the dictated item's field(s) from the fragment
-        top = body.item.split(".")[0]
-        patch = {k: v for k, v in fields.items() if k == top or (top == "labs" and k == "labs") or (top == "vitals" and k == "vitals")}
-        if top in ("justification", "history") and not patch.get(top, {}).get("value"):
-            patch[top] = {"value": body.text.strip(), "confidence": "high", "source": "item dictation"}
-        if top == "procedure" and not patch.get(top, {}).get("value"):
-            patch[top] = {"value": body.text.strip(), "confidence": "medium", "source": "item dictation"}
-        merged = parser.merge(prev["fields"], patch)
-        if top == "diagnosis" and fields.get("icd10", {}).get("value"):
-            merged["icd10"] = fields["icd10"]
-        full_text = prev["text"] + f"\n[{FIELD_LABELS.get(body.item, body.item)}] " + body.text.strip()
-        keep_suggestions = [f for f in prev["flags"] if f["type"] == "suggestion"] + [f for f in flags if f["type"] == "suggestion"]
-        res = run_checks(merged, p["payer"], full_text, keep_suggestions)
-    else:
-        full_text = body.text.strip()
-        res = run_checks(copy.deepcopy(fields), p["payer"], full_text, flags)
-    c["dictations"].append({"at": _now(), "lang": body.lang, "item": body.item, "text": body.text.strip()})
-    c["draft"] = {**res, "text": full_text, "engine": engine, "warning": warning, "updated": _now()}
-    c["status"] = "Ready for desk" if res["ready"] else "Needs info"
-    c["audit"].append({"at": _now(), "event": f"Structured ({engine})" + (f" item: {body.item}" if body.item else "")})
-    return c
-
-
-@app.post("/api/patients/{pid}/edit")
-def edit(pid: str, body: EditIn):
-    p = _patient(pid); c = _case(pid)
-    if not c["draft"]:
-        raise HTTPException(400, "Nothing to edit")
-    f = c["draft"]["fields"]
-    val: object = body.value
-    if body.field in ("los_days", "estimated_cost"):
-        digits = re.sub(r"[^\d]", "", body.value)
-        val = int(digits) if digits else None
-    f[body.field] = {"value": val, "confidence": "high", "source": "edited by desk"}
-    suggestions = [x for x in c["draft"]["flags"] if x["type"] == "suggestion"]
-    res = run_checks(f, p["payer"], c["draft"]["text"], suggestions)
-    c["draft"].update(res)
-    c["status"] = "Ready for desk" if res["ready"] else "Needs info"
-    c["audit"].append({"at": _now(), "event": f"Desk edited {body.field}"})
-    return c
-
-
-@app.post("/api/patients/{pid}/apply-suggestion")
-def apply_suggestion(pid: str, body: ApplyIn):
-    p = _patient(pid); c = _case(pid)
-    if not c["draft"]:
-        raise HTTPException(400, "No draft")
-    d = c["draft"]
-    d["text"] = re.sub(re.escape(body.original), body.suggestion, d["text"], flags=re.I)
-    meds = d["fields"].get("medications", {}).get("value") or []
+@app.post("/api/cases/{cid}/preauth/apply")
+def preauth_apply(cid: str, body: ApplyIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    pr = c["preauth"]
+    pr["text"] = re.sub(re.escape(body.original), body.suggestion, pr["text"], flags=re.I)
+    pr["flags"] = [f for f in pr["flags"] if not (f["type"] == "suggestion" and f["original"] == body.original)]
+    meds = (pr["fields"].get("medications") or {}).get("value") or []
     if body.suggestion not in meds:
         meds.append(body.suggestion)
-    d["fields"]["medications"] = {"value": meds, "confidence": "high", "source": "confirmed by doctor"}
-    for k in ("history", "justification"):
-        v = d["fields"].get(k, {}).get("value")
-        if isinstance(v, str):
-            d["fields"][k]["value"] = re.sub(re.escape(body.original), body.suggestion, v, flags=re.I)
-    rest = [x for x in d["flags"] if x["type"] == "suggestion" and x["original"] != body.original]
-    d.update(run_checks(d["fields"], p["payer"], d["text"], rest))
-    c["audit"].append({"at": _now(), "event": f"Confirmed '{body.original}' -> {body.suggestion}"})
-    return c
+    pr["fields"]["medications"] = {"value": meds, "confidence": "high", "source": "confirmed"}
+    db.audit(cid, role, user, "Accepted spelling fix", f"{body.original} → {body.suggestion}")
+    return save(c)
 
 
-@app.post("/api/patients/{pid}/approve")
-def approve(pid: str):
-    _patient(pid); c = _case(pid)
-    d = c["draft"]
+class PackageIn(BaseModel):
+    code: str
+    bed: str | None = None
+    days: int | None = None
+
+
+@app.post("/api/cases/{cid}/package")
+def package(cid: str, body: PackageIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    if c["stage"] not in ("registered", "eligible", "preauth_ready", "preauth_query"):
+        raise Blocked("The package is locked once pre-auth is approved. Use an enhancement to add a procedure or change the bed.")
+    pk = drafts.set_package(c, body.code, body.bed, body.days)
+    if c["stage"] == "preauth_ready":
+        c["stage"] = "eligible"
+    db.audit(cid, role, user, "Package confirmed", f"{pk['code']} · {pk['basis']}")
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/ready")
+def ready(cid: str, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    b = engine.preauth_blockers(c)
+    if b:
+        raise Blocked("Not ready yet: " + b[0])
+    engine.move(c, "preauth_ready", role, user, "Desk checked: all documents and checks complete")
+    return save(c)
+
+
+# ---------------------------------------------------------------------------
+# Documents (upload stores the file; 2 MB per document, as on NHCX)
+# ---------------------------------------------------------------------------
+
+class DocIn(BaseModel):
+    name: str
+    data: str  # base64 or data URL
+    type: str = "application/octet-stream"
+
+
+@app.post("/api/cases/{cid}/documents/{did}")
+def upload(cid: str, did: str, body: DocIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    raw = body.data.split(",", 1)[1] if body.data.startswith("data:") else body.data
+    try:
+        blob = base64.b64decode(raw, validate=False)
+    except Exception:
+        raise HTTPException(400, "Could not read the file")
+    if len(blob) > exports.MAX_DOC:
+        raise Blocked(f"{body.name} is {len(blob) / 1048576:.1f} MB. Each document must be 2 MB or less (NHCX limit). Compress or re-scan it.")
+    if not blob:
+        raise HTTPException(400, "The file is empty")
+    safe = re.sub(r"[^A-Za-z0-9._-]", "_", f"{cid}_{did}_{body.name}")[:120]
+    (db.UPLOADS / safe).write_bytes(blob)
+    c["documents"][did] = {"status": "uploaded", "name": body.name, "size": len(blob), "type": body.type, "at": db.iso(), "file": safe}
+    db.audit(cid, role, user, "Document uploaded", f"{did}: {body.name} ({len(blob) // 1024} KB)")
+    return save(c)
+
+
+@app.delete("/api/cases/{cid}/documents/{did}")
+def remove_doc(cid: str, did: str, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    d = c["documents"].pop(did, None)
+    if d and d.get("file"):
+        try:
+            (db.UPLOADS / d["file"]).unlink()
+        except OSError:
+            pass
+    db.audit(cid, role, user, "Document removed", did)
+    return save(c)
+
+
+@app.get("/api/cases/{cid}/documents/{did}/file")
+def doc_file(cid: str, did: str):
+    c = load(cid)
+    d = c["documents"].get(did)
     if not d:
-        raise HTTPException(400, "No draft")
-    if not d["ready"]:
-        raise HTTPException(409, "Resolve missing items and red flags before approval")
-    c["status"] = "Pre-auth sent"
-    c["approved_at"] = _now()
-    c["audit"].append({"at": _now(), "event": "Desk approved and marked pre-auth as sent"})
-    return c
+        raise HTTPException(404, "No such document")
+    if d.get("file") and (db.UPLOADS / d["file"]).exists():
+        return FileResponse(db.UPLOADS / d["file"], media_type=d.get("type"), filename=d["name"])
+    from reportlab.pdfgen import canvas
+    buf = io.BytesIO(); cv = canvas.Canvas(buf)
+    cv.setFont("Helvetica-Bold", 16); cv.drawString(60, 780, "DEMO DOCUMENT · placeholder")
+    cv.setFont("Helvetica", 11); cv.drawString(60, 755, f"{d['name']} for case {cid} ({c['patient']['name']})"); cv.drawString(60, 738, "Seeded demo record. No real patient data.")
+    cv.save()
+    return Response(buf.getvalue(), media_type="application/pdf", headers={"Content-Disposition": f"inline; filename={did}_demo.pdf"})
 
 
-@app.post("/api/patients/{pid}/discharge")
-def discharge(pid: str, body: DischargeIn):
-    p = _patient(pid); c = _case(pid)
-    r = parser.parse(body.text)
-    f = r["fields"]
-    low = body.text
-    m = re.search(r"follow[- ]?up[^.]*", low, re.I)
-    cond = re.search(r"(improved|stable|recovered|better|afebrile)[^.]*", low, re.I)
-    meds_sentence = re.search(r"discharge(?:d)? on ([^.]*)", body.text, re.I)
-    pre = (c["draft"] or {}).get("fields", {})
-    c["discharge"] = {
-        "at": _now(),
-        "diagnosis": (pre.get("diagnosis") or {}).get("value") or f["diagnosis"]["value"],
-        "icd10": (pre.get("icd10") or {}).get("value") or f["icd10"]["value"],
-        "treatment": f["procedure"]["value"] or (pre.get("procedure") or {}).get("value"),
-        "condition": cond.group(0).strip().capitalize() if cond else None,
-        "discharge_meds": meds_sentence.group(1).strip() if meds_sentence else (", ".join(f["medications"]["value"]) if f["medications"]["value"] else None),
-        "follow_up": m.group(0).strip().capitalize() if m else None,
-        "labs_at_discharge": f["labs"]["value"],
-        "flags": r["flags"],
-        "text": body.text.strip(),
-    }
-    c["status"] = "Discharge summary ready"
-    c["audit"].append({"at": _now(), "event": "Discharge summary drafted from dictation"})
-    return c
+# ---------------------------------------------------------------------------
+# Treatment: daily notes, enhancement, discharge
+# ---------------------------------------------------------------------------
+
+@app.post("/api/cases/{cid}/notes")
+def note(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "The note is empty")
+    c = load(cid)
+    if c["stage"] not in ("in_treatment", "preauth_submitted", "preauth_query", "eligible", "preauth_ready"):
+        raise Blocked("Daily notes are for patients still in hospital.")
+    n = drafts.note_from_text(body.text)
+    c["notes"].append(n)
+    c["dictations"].append({"at": db.iso(), "kind": "daily_note", "text": body.text.strip(), "role": role})
+    db.audit(cid, role, user, "Daily note dictated", ", ".join(n["intents"]) or "progress note")
+    return save(c)
 
 
-@app.post("/api/reset")
-def reset():
-    CASES.clear()
-    return {"ok": True}
+class EnhIn(BaseModel):
+    text: str
+    extra_days: int | None = None
+    bed_to: str | None = None
+    add_code: str | None = None
 
 
-@app.get("/healthz")
-def healthz():
-    return {"ok": True}
+@app.post("/api/cases/{cid}/enhancement")
+def enhancement(cid: str, body: EnhIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "Say why the patient needs more days, a bed change or another procedure.")
+    c = load(cid)
+    e = drafts.enhancement_dictate(c, body.text, body.extra_days, body.bed_to, body.add_code)
+    c["dictations"].append({"at": db.iso(), "kind": "enhancement", "text": body.text.strip(), "role": role})
+    db.audit(cid, role, user, f"Enhancement {e['id']} drafted", e["basis"] or "no change detected")
+    return save(c)
+
+
+class DischargeIn(BaseModel):
+    text: str
+    type: str = "normal"
+    date: str | None = None
+    surgery_date: str | None = None
+
+
+@app.post("/api/cases/{cid}/discharge")
+def discharge(cid: str, body: DischargeIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "Dictate the hospital course first.")
+    c = load(cid)
+    d = drafts.discharge_dictate(c, body.text, body.type, body.date or None, body.surgery_date or None)
+    c["dictations"].append({"at": db.iso(), "kind": "discharge", "text": body.text.strip(), "role": role})
+    db.audit(cid, role, user, "Discharge summary drafted", f"{d['type']}; missing: {', '.join(d['missing']) or 'none'}")
+    return save(c)
+
+
+# ---------------------------------------------------------------------------
+# Queries, claim, review
+# ---------------------------------------------------------------------------
+
+@app.post("/api/cases/{cid}/query/reply")
+def query_reply(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "Dictate the answer first.")
+    c = load(cid)
+    q = engine.open_query(c)
+    if not q:
+        raise Blocked("There is no open query on this case.")
+    drafts.query_reply(c, q, body.text)
+    c["dictations"].append({"at": db.iso(), "kind": "query_reply", "text": body.text.strip(), "role": role})
+    db.audit(cid, role, user, f"Reply to {q['id']} drafted", ", ".join(m["id"] for m in q["matched"]))
+    return save(c)
+
+
+class ClaimIn(BaseModel):
+    bill_no: str = ""
+    bill_date: str = ""
+    bill_amount: int | None = None
+    late_justification: str = ""
+
+
+@app.post("/api/cases/{cid}/claim")
+def claim(cid: str, body: ClaimIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    cl = c.setdefault("claim", {})
+    for k, v in body.model_dump().items():
+        if v not in (None, ""):
+            cl[k] = v
+    db.audit(cid, role, user, "Claim details saved", f"Bill {cl.get('bill_no', '')} ₹{cl.get('bill_amount') or 0:,}")
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/review")
+def review(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    if not body.text.strip():
+        raise HTTPException(400, "Dictate the grounds for review first.")
+    c = load(cid)
+    rv = drafts.review_dictate(c, body.text)
+    c["dictations"].append({"at": db.iso(), "kind": "review", "text": body.text.strip(), "role": role})
+    db.audit(cid, role, user, "Review request drafted", rv["route"])
+    return save(c)
+
+
+# ---------------------------------------------------------------------------
+# Simulated TMS submissions
+# ---------------------------------------------------------------------------
+
+class SendIn(BaseModel):
+    action: str  # preauth | query_reply | enhancement | discharge | claim | review | payment
+    outcome: str = "auto"  # auto | approve | query | deduct | reject
+
+
+@app.post("/api/cases/{cid}/send")
+def send(cid: str, body: SendIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    c = load(cid)
+    fn = {"preauth": simulate.submit_preauth, "query_reply": simulate.send_query_reply, "enhancement": simulate.submit_enhancement,
+          "claim": simulate.submit_claim, "review": simulate.submit_review}
+    if body.action == "discharge":
+        r = simulate.update_discharge(c, role, user)
+    elif body.action == "payment":
+        r = simulate.mark_paid(c, role, user)
+    elif body.action in fn:
+        r = fn[body.action](c, body.outcome, role, user)
+    else:
+        raise HTTPException(400, "Unknown action")
+    v = save(c)
+    v["result"] = r
+    return v
+
+
+# ---------------------------------------------------------------------------
+# Rounds mode
+# ---------------------------------------------------------------------------
+
+class RoundsIn(BaseModel):
+    text: str
+    doctor: str = "rao"
+
+
+@app.post("/api/rounds/split")
+def rounds_split(body: RoundsIn):
+    if not body.text.strip():
+        raise HTTPException(400, "Dictate your round first.")
+    open_cases = [c for c in db.all_cases() if c["patient"].get("doctor_key") == body.doctor and c["stage"] not in ("discharged", "claim_submitted", "claim_query",
+                                                                                                                   "claim_approved", "deducted", "claim_rejected", "review_submitted", "paid", "cancelled")]
+    return {"segments": rounds.split(body.text, open_cases),
+            "patients": [{"id": c["id"], "name": c["patient"]["name"], "bed": c["patient"].get("bed"), "stage": engine.STAGE_LABEL[c["stage"]]} for c in open_cases]}
+
+
+class Segment(BaseModel):
+    case_id: str
+    text: str
+    intent: str = "note"
+
+
+class RoundsSaveIn(BaseModel):
+    segments: list[Segment]
+
+
+@app.post("/api/rounds/save")
+def rounds_save(body: RoundsSaveIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    results = []
+    for s in body.segments:
+        c = db.get(s.case_id)
+        if not c or not s.text.strip():
+            continue
+        try:
+            c["dictations"].append({"at": db.iso(), "kind": f"rounds:{s.intent}", "text": s.text.strip(), "role": role})
+            if s.intent == "admission":
+                drafts.preauth_dictate(c, s.text)
+                if c["stage"] == "preauth_ready":
+                    c["stage"] = "eligible"
+                done = "Pre-auth draft created"
+            elif s.intent == "query_reply" and engine.open_query(c):
+                drafts.query_reply(c, engine.open_query(c), s.text); done = "Query reply drafted"
+            else:
+                c["notes"].append(drafts.note_from_text(s.text)); done = "Daily note saved"
+                if s.intent == "enhancement":
+                    e = drafts.enhancement_dictate(c, s.text); done += f" · enhancement {e['id']} drafted"
+                elif s.intent == "discharge":
+                    c["discharge_planned"] = db.iso(); done += " · discharge planned (desk notified)"
+            db.audit(c["id"], role, user, "Rounds dictation saved", f"{s.intent}: {done}")
+            db.put(c)
+            results.append({"case_id": c["id"], "patient": c["patient"]["name"], "ok": True, "done": done})
+        except Blocked as e:
+            db.put(c)
+            results.append({"case_id": c["id"], "patient": c["patient"]["name"], "ok": False, "done": str(e)})
+    return {"results": results}
+
+
+# ---------------------------------------------------------------------------
+# Hand-offs
+# ---------------------------------------------------------------------------
+
+@app.get("/api/cases/{cid}/packet/{kind}.pdf")
+def packet(cid: str, kind: str):
+    if kind not in ("preauth", "discharge", "claim"):
+        raise HTTPException(404, "Unknown packet")
+    c = load(cid)
+    pdf = exports.packet_pdf(c, kind)
+    db.audit(cid, "desk", "Insurance desk", f"Downloaded {kind} packet (PDF)")
+    return Response(pdf, media_type="application/pdf", headers={"Content-Disposition": f'attachment; filename="ClaimVoice_{cid}_{kind}_SIMULATED.pdf"'})
+
+
+@app.get("/api/cases/{cid}/fhir/{kind}.json")
+def fhir(cid: str, kind: str):
+    if kind not in ("preauth", "enhancement", "claim"):
+        raise HTTPException(404, "Unknown bundle")
+    c = load(cid)
+    b = exports.fhir_bundle(c, kind)
+    db.audit(cid, "desk", "Insurance desk", f"Exported NHCX FHIR bundle ({kind}, simulated)")
+    return Response(json.dumps(b, indent=2), media_type="application/json",
+                    headers={"Content-Disposition": f'attachment; filename="ClaimVoice_{cid}_{kind}_NHCX_SIMULATED.json"'})
+
+
+@app.get("/api/evals")
+def evals():
+    if not EVALS.exists():
+        raise HTTPException(404, "Eval results not generated yet. Run: python -m app.evals.run")
+    return json.loads(EVALS.read_text())
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")

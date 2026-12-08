@@ -1,66 +1,143 @@
-from fastapi.testclient import TestClient
+"""End-to-end API tests on the seeded demo (offline parser, no API key)."""
+import base64
+import os
+import tempfile
 
-from app.data import SAMPLE_DICTATIONS
-from app.main import app
+os.environ["DATA_DIR"] = tempfile.mkdtemp()
+os.environ.pop("OPENAI_API_KEY", None)
 
-c = TestClient(app)
+import pytest  # noqa: E402
+from fastapi.testclient import TestClient  # noqa: E402
 
+from app import seed  # noqa: E402
+from app.main import app  # noqa: E402
 
-def setup_function():
-    c.post("/api/reset")
-
-
-def test_config_offline_banner(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    r = c.get("/api/config").json()
-    assert r["llm"] is False and r["banner"] == "AI key not set, using offline parser"
-
-
-def test_main_screen_served():
-    assert "ClaimVoice" in c.get("/").text
-    assert len(c.get("/api/patients").json()) == 5
+D = {"X-CV-Role": "desk", "X-CV-User": "Swathi"}
+DR = {"X-CV-Role": "doctor", "X-CV-User": "Dr. Rao"}
+PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG demo bytes").decode()
 
 
-def test_full_preauth_flow_lakshmi(monkeypatch):
-    monkeypatch.delenv("OPENAI_API_KEY", raising=False)
-    d = c.post("/api/patients/p1/structure", json={"text": SAMPLE_DICTATIONS["p1"]}).json()["draft"]
-    assert d["fields"]["icd10"]["value"] == "E11.10"
-    assert any(f["type"] == "suggestion" and f["suggestion"] == "Metformin" for f in d["flags"])
-    assert any(f["type"] == "contradiction" for f in d["flags"])
-    assert any(m["key"] == "labs.ketones" for m in d["missing"])
-    assert not d["ready"]
-    d = c.post("/api/patients/p1/structure", json={"text": "urine ketones positive", "item": "labs.ketones"}).json()["draft"]
-    assert d["fields"]["labs"]["value"]["ketones"] == "positive"
-    d = c.post("/api/patients/p1/structure", json={"text": "admit in ICU", "item": "room_type"}).json()["draft"]
-    assert d["ready"], d
-    assert c.post("/api/patients/p1/approve").json()["status"] == "Pre-auth sent"
+@pytest.fixture()
+def cl():
+    with TestClient(app) as c:
+        seed.reset()
+        yield c
 
 
-def test_impossible_value_blocks_approval():
-    d = c.post("/api/patients/p2/structure", json={"text": "dengue, platelets 42000, NS1 positive, BP 110/70 pulse 98 SpO2 140, IV fluids, general ward, 4 days, estimate 45000, since 4 days"}).json()["draft"]
-    assert any(f["type"] == "impossible" and f["field"] == "vitals.spo2" for f in d["flags"])
-    assert c.post("/api/patients/p2/approve").status_code == 409
+def up(cl, cid, did):
+    r = cl.post(f"/api/cases/{cid}/documents/{did}", json={"name": f"{did}.png", "data": PNG, "type": "image/png"}, headers=D)
+    assert r.status_code == 200, r.text
+    return r.json()
 
 
-def test_hinglish_and_telugu_terms():
-    from app.parser import parse
-    r = parse("jwaram 3 rojulu nundi, sugar bahut high, pet dard")
-    assert {"fever", "hyperglycaemia", "abdominal pain"} <= set(r["symptoms"])
-    r = parse("मरीज़ को बुखार, बीपी 110/70, 45 हज़ार")
-    assert r["fields"]["vitals"]["value"]["bp"] == "110/70" and r["fields"]["estimated_cost"]["value"] == 45000
+def test_queue_and_config(cl):
+    q = cl.get("/api/cases").json()
+    assert len(q) == 8
+    assert {c["id"] for c in q} == {f"c{i}" for i in range(1, 9)}
+    cfg = cl.get("/api/config").json()
+    assert cfg["ai"] is False and any(p["code"] == "MG059A" for p in cfg["packages"])
+    assert cl.get("/healthz").json()["ok"]
 
 
-def test_say_these_guide_ticks_live():
-    g = c.post("/api/patients/p1/guide", json={"text": "", "stage": "preauth"}).json()
-    assert g["covered"] == 0 and any(i["key"] == "labs.ketones" for i in g["items"])
-    g = c.post("/api/patients/p1/guide", json={"text": "Diagnosis diabetic ketoacidosis, GRBS 486, urine ketones positive, BP 100/70 pulse 112", "stage": "preauth"}).json()
-    done = {i["key"] for i in g["items"] if i["done"]}
-    assert {"diagnosis", "vitals", "labs.blood_sugar", "labs.ketones"} <= done
-    g = c.post("/api/patients/p3/guide", json={"text": "", "stage": "preauth"}).json()
-    assert any(i["key"] == "labs.troponin" for i in g["items"])  # MI evidence for HDFC Ergo patient
+def test_rounds_split_four_patients(cl):
+    r = cl.post("/api/rounds/split", json={"text": seed.ROUNDS_SAMPLE, "doctor": "rao"}).json()
+    segs = r["segments"]
+    assert [s["case_id"] for s in segs] == ["c1", "c2", "c3", "c4"], [(s["case_id"], s["why"]) for s in segs]
+    intents = {s["case_id"]: s["intent"] for s in segs}
+    assert intents["c1"] == "admission" and intents["c2"] == "enhancement" and intents["c3"] == "discharge"
+    out = cl.post("/api/rounds/save", json={"segments": [{"case_id": s["case_id"], "text": s["text"], "intent": s["intent"]} for s in segs]}, headers=DR).json()
+    assert all(x["ok"] for x in out["results"] if x["case_id"] != "c4"), out
+    c1 = cl.get("/api/cases/c1").json()
+    assert c1["package"]["code"] == "MG059A"
 
 
-def test_query_enhancement_reply():
-    q = c.post("/api/patients/p1/query", json={"query": "Justify ICU", "text": "ICU needed because drowsy, urine ketones positive. Requesting 2 more days, revised estimate 85 thousand."}).json()["query"]
-    assert q["enhancement"] == {"additional_days": 2, "revised_estimate": 85000}
-    assert "ketones: positive" in q["evidence"]
+def test_full_pmjay_path_c1(cl):
+    cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0]}, headers=DR)
+    c = cl.get("/api/cases/c1").json()
+    assert any(m["code"] == "name" for m in c["mismatches"])
+    r = cl.post("/api/cases/c1/ready", headers=D)
+    assert r.status_code == 409  # name mismatch / documents block
+    cl.post("/api/cases/c1/fix", json={"action": "use_card_name"}, headers=D)
+    c = cl.get("/api/cases/c1").json()
+    for d in c["checklists"]["preauth"]["items"]:
+        if d["status"] not in ("done", "uploaded"):
+            up(cl, "c1", d["id"])
+    r = cl.post("/api/cases/c1/ready", headers=D)
+    assert r.status_code == 200, r.text
+    r = cl.post("/api/cases/c1/send", json={"action": "preauth", "outcome": "approve"}, headers=D).json()
+    assert r["stage"] == "in_treatment"
+    # pdf + fhir
+    assert cl.get("/api/cases/c1/packet/preauth.pdf").content[:4] == b"%PDF"
+    b = cl.get("/api/cases/c1/fhir/preauth.json").json()
+    assert b["protocol_headers"]["x-hcx-workflow_id"].startswith("12") or "12" in str(b["protocol_headers"])
+
+
+def test_query_reply_c5(cl):
+    r = cl.post("/api/cases/c5/query/reply", json={"text": seed.QUERY_REPLY_SAMPLE}, headers=DR).json()
+    q = [q for q in r["case"]["queries"] if q["status"] == "open"][0]
+    assert q.get("reply")
+    up(cl, "c5", "cag_stills"); up(cl, "c5", "echo")
+    r = cl.post("/api/cases/c5/send", json={"action": "query_reply", "outcome": "approve"}, headers=D).json()
+    assert r["stage"] == "in_treatment"
+
+
+def test_enhancement_c2(cl):
+    r = cl.post("/api/cases/c2/enhancement", json={"text": seed.ENHANCEMENT_SAMPLE}, headers=DR).json()
+    e = r["case"]["enhancements"][-1]
+    assert e["extra_days"] == 2
+    bad = cl.post("/api/cases/c2/send", json={"action": "enhancement", "outcome": "approve"}, headers=D)
+    assert bad.status_code == 409  # needs enhancement photo
+    up(cl, "c2", "enh_photo")
+    r = cl.post("/api/cases/c2/send", json={"action": "enhancement", "outcome": "approve"}, headers=D).json()
+    assert r["package"]["days"] == 6
+
+
+def test_enhancement_blocked_after_discharge(cl):
+    r = cl.post("/api/cases/c7/enhancement", json={"text": "2 more days ICU"}, headers=DR)
+    assert r.status_code == 409
+
+
+def test_discharge_and_claim_c6(cl):
+    r = cl.post("/api/cases/c6/discharge", json={"text": seed.DISCHARGE_SAMPLE}, headers=DR).json()
+    assert r["case"]["discharge"]["summary"]
+    for d in ("discharge_photo", "mangalkamna", "discharge_consent"):
+        up(cl, "c6", d)
+    r = cl.post("/api/cases/c6/send", json={"action": "discharge"}, headers=D)
+    assert r.status_code == 200, r.text
+    c = r.json()
+    for d in c["checklists"]["claim"]["items"]:
+        if d["status"] not in ("done", "uploaded"):
+            up(cl, "c6", d["id"])
+    cl.post("/api/cases/c6/claim", json={"bill_no": "B-1", "bill_date": "2026-12-09", "bill_amount": 20000}, headers=D)
+    r = cl.post("/api/cases/c6/send", json={"action": "claim", "outcome": "deduct"}, headers=D)
+    assert r.status_code == 200, r.text
+    assert r.json()["stage"] == "deducted"
+    assert cl.get("/api/cases/c6/packet/claim.pdf").content[:4] == b"%PDF"
+
+
+def test_review_c8(cl):
+    r = cl.post("/api/cases/c8/review", json={"text": seed.REVIEW_SAMPLE}, headers=D).json()
+    assert r["case"]["review"]["route"].startswith("CRC")
+    r = cl.post("/api/cases/c8/send", json={"action": "review", "outcome": "approve"}, headers=D).json()
+    assert r["stage"] in ("claim_approved", "paid")
+
+
+def test_upload_limit(cl):
+    big = base64.b64encode(b"0" * (2 * 1024 * 1024 + 10)).decode()
+    r = cl.post("/api/cases/c1/documents/xray", json={"name": "big.jpg", "data": big}, headers=D)
+    assert r.status_code == 409 and "2 MB" in r.json()["detail"]
+
+
+def test_register_and_eligibility(cl):
+    r = cl.post("/api/cases", json={"name": "Test Patient", "age": 40, "sex": "M", "bed": "Bed 30"}, headers=D).json()
+    cid = r["id"]
+    bad = cl.post(f"/api/cases/{cid}/eligibility", json={"card_id": "NOPE"}, headers=D)
+    assert bad.status_code == 404
+    imp = cl.post("/api/his/import", json={"csv": "name,age,sex,bed,doctor,payer,card\nA B,30,F,Bed 1,rao,PM-JAY,\n"}, headers=D).json()
+    assert len(imp["created"]) == 1
+
+
+def test_audit(cl):
+    cl.post("/api/cases/c2/notes", json={"text": "SpO2 93, afebrile"}, headers=DR)
+    a = cl.get("/api/audit?case=c2").json()
+    assert a[0]["action"] == "Daily note dictated" and a[0]["actor"] == "Dr. Rao"
