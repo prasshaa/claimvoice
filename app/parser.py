@@ -64,6 +64,53 @@ def normalise(text: str) -> str:
     return t.strip()
 
 
+# Ward shorthand and Hindi/Telugu words -> plain words the rules below understand.
+# Applied in parse() only (rounds splitting keeps the doctor's words as spoken).
+SHORTHAND = [
+    (r"\b(\d{1,3})\s*(?:y/?o|yrs?|years?)?\s*/?\s*m\b(?![a-z/])", r"\1 year old male "),
+    (r"\b(\d{1,3})\s*(?:y/?o|yrs?|years?)?\s*/?\s*f\b(?![a-z/])", r"\1 year old female "),
+    (r"\bm\s*/\s*(\d{1,3})\b", r"\1 year old male "), (r"\bf\s*/\s*(\d{1,3})\b", r"\1 year old female "),
+    (r"\b(\d{1,3})\s*y/?o\b", r"\1 year old"),
+    (r"\bk/?c/?o\b", " known case of "), (r"\bh/o\b", " history of "), (r"\bc/o\b", " complaints of "),
+    (r"\bs/o\b", " suggestive of "), (r"\bo/e\b", " on examination "), (r"\bp/a\b", " per abdomen "),
+    (r"\bx\s*(\d+)\s*(?:d|days?)\b", r" since \1 days "), (r"\bx\s*(\d+)\s*(?:hrs?|hours?|h)\b", r" since \1 hours "),
+    (r"\b(\d+)\s*d\b(?!\.?\w)", r"\1 days "), (r"\b(\d+)\s*hrs?\b", r"\1 hours "),
+    (r"\bpod\s*-?\s*(\d+)\b", r" post operative day \1 "),
+    (r"\b(?:rbs|grbs|cbg|fbs|ppbs)\b", " blood sugar "), (r"\bon ra\b", " on room air "),
+    (r"\+\s*ve\b", " positive "), (r"(?<![a-z0-9])-\s*ve\b", " negative "), (r"\b(?:ketones?)\s*(\d)\s*\+", r" ketones positive "),
+    (r"\btrop(?:onin)?\s*-?\s*[it]\b", " troponin "), (r"\bste\b", " st elevation "),
+    (r"\bt2dm\b|\bt2 dm\b|\bdm2\b", " type 2 diabetes "), (r"\bdm\b", " diabetes "), (r"\bhtn\b", " hypertension "),
+    (r"\b(?:imp|dx|prov dx|p/d)\s*[:-]", " impression: "), (r"\badv\s*[:-]?", " advised "),
+    (r"\bvbg\b", " abg "), (r"\bsob\b", " breathlessness "), (r"\bloc\b", " loss of consciousness "),
+    # Hindi / Hinglish
+    (r"\b(\d{1,3})\s*(?:saal|sal|baras|varsh)\s*(?:ki|ka|ke)?\b", r"\1 years "),
+    (r"\b(?:ladki|beti|aurat|mahila|aunty|auntie|amma ji|maaji|didi)\b", " female "),
+    (r"\b(?:ladka|beta|aadmi|purush|uncle|bhaiya|chacha|dada)\b", " male "),
+    (r"\b(\d+)\s*(?:dino|dinon|din)\s*(?:se|say)\b", r"\1 days se "), (r"\b(\d+)\s*(?:ghante|ghanta)\s*(?:se)\b", r"\1 hours se "),
+    (r"\bbukhaa?r\b|\btaap\b", " fever "), (r"\bulti(?:yan|yaan|yaa)?\b", " vomiting "),
+    (r"\bsaans (?:phoolna|phool rahi|phoolti|phool|lene mein taklif)\b", " breathlessness "),
+    (r"\bpet (?:mein |me )?dard\b", " abdominal pain "), (r"\b(?:seene|chhati|chhaati|chaati) (?:mein |me )?dard\b", " chest pain "),
+    (r"\bsir ?dard\b", " headache "), (r"\bkamzori\b", " weakness "), (r"\bbehosh\b", " unconscious "), (r"\bpeeliya\b", " jaundice "),
+    (r"\bkhaa?nsi\b", " cough "), (r"\b(?:dast|patle dast)\b", " loose motions "),
+    # Telugu-English
+    (r"\b(\d{1,3})\s*(?:samvatsaralu|samvathsaralu|endlu|yendlu|ella)\b", r"\1 years "),
+    (r"\b(?:ammayi|ammai|aavida|aamey|amma garu)\b", " female "), (r"\b(?:abbayi|abbai|aayana|peddayana|thatha)\b", " male "),
+    (r"\b(\d+)\s*(?:rojulu|roju|rojula)\s*(?:nundi|nunchi)\b", r" since \1 days "), (r"\b(\d+)\s*(?:rojulu|roju)\b", r" \1 days "),
+    (r"\b(\d+)\s*(?:gantalu|gantala)\s*(?:nundi|nunchi)\b", r" since \1 hours "),
+    (r"\bjwaram(?:u)?\b", " fever "), (r"\bvanthulu\b|\bvaanthulu\b", " vomiting "), (r"\bkadupu ?noppi\b", " abdominal pain "),
+    (r"\baayasam\b|\bayasam\b", " breathlessness "), (r"\b(?:gunde|chaathi|chathi) ?noppi\b|\bchest noppi\b", " chest pain "),
+    (r"\btala ?noppi\b", " headache "), (r"\bdaggu\b", " cough "), (r"\bvirechanalu\b|\bmotions\b", " loose motions "),
+    (r"\bneerasam\b|\bnirasam\b", " weakness "), (r"\bkaamerlu\b|\bkamerlu\b", " jaundice "),
+]
+NEG_AFTER = r"^\s*(?:nahi|nahin|nai|nahi hai|ledu|levu|no|absent|denied|negative)\b"
+
+
+def expand_shorthand(low: str) -> str:
+    for rx, rep in SHORTHAND:
+        low = re.sub(rx, rep, low)
+    return re.sub(r"\s+", " ", low)
+
+
 # --- Dictionaries ------------------------------------------------------------
 
 # (keywords, diagnosis, ICD-10). Order matters: more specific first.
@@ -106,6 +153,7 @@ SYMPTOMS = [
     (["chakkar", "giddiness", "dizziness"], "giddiness"),
     (["body pain", "body ache", "badan dard"], "myalgia"),
     (["drowsy", "neend", "altered sensorium"], "drowsiness"),
+    (["headache"], "headache"), (["weakness"], "weakness"), (["jaundice"], "jaundice"), (["unconscious", "loss of consciousness"], "altered sensorium"),
     (["sweating", "pasina"], "sweating"),
 ]
 
@@ -383,13 +431,13 @@ def detect_drug_suggestions(low: str) -> tuple[list[str], list[dict]]:
 def parse(text: str) -> dict:
     """Parse a full dictation into structured fields (no checks)."""
     norm = normalise(text)
-    low = f" {norm.lower()} "
+    low = f" {expand_shorthand(norm.lower())} "
     low = re.sub(r"\s+", " ", low)
     fields: dict[str, dict] = {}
 
     dx = None
     # 1) what the doctor explicitly calls the diagnosis wins ("diagnosis acute febrile illness")
-    mexp = re.search(r"\b(?:diagnosis|diagnosed|impression|provisional)(?: is| as| of)?[:, ]*([^.]{0,80})", low)
+    mexp = re.search(r"\b(?:diagnosis|diagnosed|impression|provisional|working diagnosis)(?: is| as| of)?[:, ]*([^.]{0,80})", low)
     if mexp:
         for kws, name, code in DIAGNOSES:
             k = _find_phrase(mexp.group(1), kws)
@@ -415,7 +463,13 @@ def parse(text: str) -> dict:
         fields["diagnosis"] = _field(None, "low")
         fields["icd10"] = _field(None, "low")
 
-    symptoms = [term for kws, term in SYMPTOMS if _find_phrase(low, kws)]
+    def _said(kws):  # heard and not negated ("ulti nahi", "vanthulu levu", "no vomiting")
+        for k in kws:
+            for m in re.finditer(re.escape(k.strip()), low):
+                if not re.search(NEG_AFTER, low[m.end():m.end() + 12]) and not re.search(r"\b(?:no|denies|without)\s*$", low[max(0, m.start() - 9):m.start()]):
+                    return True
+        return False
+    symptoms = [term for kws, term in SYMPTOMS if _said(kws)]
 
     vitals, vsrc = parse_vitals(low)
     fields["vitals"] = _field(vitals or None, "high" if len(vitals) >= 3 else ("medium" if vitals else "low"), "; ".join(vsrc))

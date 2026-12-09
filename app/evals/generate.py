@@ -179,6 +179,43 @@ def truth(code: str, s: dict, drop: list[str], lang: int) -> dict:
     return t
 
 
+# Extra styles (added in the hardening pass): ward shorthand, colloquial Hinglish, Telugu-English.
+# Built from the English clauses by word swaps, so the ground truth is unchanged.
+STYLE_SWAPS = {
+    "shorthand": [(r"since (\d+) days", r"x\1d"), (r"since (\d+) hours", r"x\1 hrs"), (r"known diabetic", "k/c/o DM"), (r"\bpositive\b", "+ve"),
+                  (r"\bnegative\b", "-ve"), (r"SpO2 (\d+)", r"SpO2 \1 on RA"), (r"^diagnosis ", "Imp: "), (r"^plan ", "Adv: "), (r"^(\d) days$", r"\1d"),
+                  (r"GRBS", "RBS"), (r"breathlessness", "SOB"), (r"history of", "h/o"), (r"with vomiting", "c/o vomiting")],
+    "hinglish_colloquial": [(r"since (\d+) days", r"\1 din se"), (r"since (\d+) hours", r"\1 ghante se"), (r"\bvomiting\b", "ulti"), (r"\bfever\b", "bukhar"),
+                            (r"pain right lower abdomen", "right side pet dard"), (r"abdominal pain", "pet dard"), (r"breathlessness", "saans phoolna"),
+                            (r"\bcough\b", "khansi"), (r"chest pain", "seene mein dard"), (r"\band\b", "aur")],
+    "telugu": [(r"since (\d+) days", r"\1 rojulu nundi"), (r"since (\d+) hours", r"\1 gantala nundi"), (r"\bvomiting\b", "vanthulu"), (r"\bfever\b", "jwaram"),
+               (r"pain right lower abdomen", "kudi vaipu kadupu noppi"), (r"abdominal pain", "kadupu noppi"), (r"breathlessness", "aayasam"),
+               (r"\bcough\b", "daggu"), (r"chest pain", "chest noppi"), (r"\band\b", "mariyu"), (r"^(\d) days$", r"\1 rojulu")],
+}
+STYLE_INTRO = {
+    "shorthand": lambda s: f"{s['age']}{s['sex']}",
+    "hinglish_colloquial": lambda s: f"{s['age']} saal {'ki ladki' if s['sex'] == 'F' and s['age'] < 35 else 'ki aurat' if s['sex'] == 'F' else 'ka ladka' if s['age'] < 35 else 'ke uncle'}",
+    "telugu": lambda s: f"Ee {'ammayi' if s['sex'] == 'F' else 'abbayi'} ki {s['age']} samvatsaralu",
+}
+
+
+def build_style(code: str, style: str, s: dict) -> str:
+    spec = SPECS[code]
+    order = ["history", "vitals"] + [k for k in spec["clauses"] if k.startswith("labs.")] + ["diagnosis", "plan", "room_type", "los_days"]
+    parts = [STYLE_INTRO[style](s)]
+    for k in order:
+        if k not in spec["clauses"]:
+            continue
+        c = spec["clauses"][k][0].format(**s)
+        if k in ("history", "plan", "los_days", "vitals") or k.startswith("labs.") or (style == "shorthand" and k == "diagnosis"):
+            for rx, rep in STYLE_SWAPS[style]:
+                if k == "diagnosis" and not rx.startswith("^diagnosis"):
+                    continue
+                c = re.sub(rx, rep, c)
+        parts.append(c)
+    return ". ".join(p[0].upper() + p[1:] for p in parts) + "."
+
+
 def generate(seed: int = 13) -> list[dict]:
     rng = random.Random(seed)
     cases = []
@@ -222,6 +259,12 @@ def generate(seed: int = 13) -> list[dict]:
         n += 1
         cases.append({"id": f"m{r:03d}", "set": "multi", "lang": "mixed", "style": style, "text": text,
                       "ward": ward, "truth": {"order": [p["id"] for p in patients], "packages": codes}})
+    # hardening pass: one case per package per new style (separate RNG so the sets above stay identical)
+    rng2 = random.Random(seed + 1000)
+    for style in ("shorthand", "hinglish_colloquial", "telugu"):
+        for code, spec in SPECS.items():
+            sl = slots(rng2, spec)
+            cases.append({"id": f"{style[0]}{len(cases):03d}", "set": style, "lang": style, "text": build_style(code, style, sl), "truth": truth(code, sl, [], 0)})
     return cases
 
 

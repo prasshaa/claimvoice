@@ -4348,5 +4348,743 @@
     "MG009A"
    ]
   }
+ },
+ {
+  "id": "s162",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "70F. K/c/o DM on metformin, vomiting x4d and drowsy. BP 140/71, pulse 114, SpO2 98 on RA. RBS 541. Urine ketones +ve. ABG pH 7.10, bicarbonate 12. Imp: diabetic ketoacidosis. Adv: insulin infusion and IV fluids. Keep in HDU because drowsy with severe acidosis. 3d.",
+  "truth": {
+   "package": "MG059A",
+   "age": 70,
+   "sex": "F",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "140/71",
+   "spo2": 98,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s163",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "38M. Pain right lower abdomen x2d c/o vomiting. BP 136/81, pulse 82, temperature 100 F. USG shows inflamed appendix. WBC 13722. Imp: acute appendicitis. Adv: laparoscopic appendicectomy. 2d.",
+  "truth": {
+   "package": "SG017B",
+   "age": 38,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "136/81",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s164",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "69F. Chest pain x3 hrs, sweating. BP 121/82, pulse 98, SpO2 99 on RA. ECG shows ST elevation in V1 to V4. Troponin +ve. 2D echo EF 40 percent. CAG shows 93 percent LAD block. Imp: acute anterior wall STEMI. Adv: PTCA with drug eluting stent to LAD. 3d.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 69,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "121/82",
+   "spo2": 99,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "s165",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "48M. Chest pain x2 hrs. BP 120/90, pulse 110. ECG shows ST elevation inferior leads. Troponin +ve. Imp: inferior wall STEMI. Adv: PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 48,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "120/90"
+  }
+ },
+ {
+  "id": "s166",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "42F. Chest pain x4 hrs, came late to us. BP 134/72, pulse 79. ECG shows ST elevation. Troponin +ve. Imp: acute STEMI. Adv: thrombolysis with tenecteplase, cath lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 42,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "134/72"
+  }
+ },
+ {
+  "id": "s167",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "74F. Recurrent right upper abdominal pain since 6 months after fatty food. USG shows multiple gall stones with thick wall gallbladder. Imp: chronic calculous cholecystitis. Adv: lap cholecystectomy. 2d.",
+  "truth": {
+   "package": "SG039C",
+   "age": 74,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "s168",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "26F. Heavy menstrual bleeding since 4 months, Hb 8. USG shows bulky uterus with multiple fibroids. Imp: fibroid uterus with menorrhagia. Adv: total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 26,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "s169",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "30F. Fever x5d with body pain. BP 130/64, pulse 122, temperature 102 F. NS1 +ve. Platelets 87000. Imp: dengue fever with thrombocytopenia. Adv: IV fluids and platelet monitoring. General ward. 4d.",
+  "truth": {
+   "package": "MG004A",
+   "age": 30,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "130/64",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s170",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "40M. Cough and SOB x3d with fever. SpO2 81 on RA percent on room air, BP 111/83, pulse 121. Chest x ray shows right lower lobe consolidation. Imp: severe pneumonia. Adv: IV antibiotics and oxygen support. HDU because SpO2 is low. 4d.",
+  "truth": {
+   "package": "MG017A",
+   "age": 40,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "111/83",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "s171",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "65M. Cough with fever x3d. SpO2 95 on RA, BP 110/87, pulse 107. Chest x ray shows left lower zone consolidation. Imp: community acquired pneumonia. Adv: oral and IV antibiotics. General ward. 3d.",
+  "truth": {
+   "package": "MG016A",
+   "age": 65,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "110/87",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s172",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "69M. Fever x2d with abdominal pain. BP 136/77, pulse 115, temperature 103 F. Widal +ve. Imp: enteric fever. Adv: IV ceftriaxone. General ward. 3d.",
+  "truth": {
+   "package": "MG006A",
+   "age": 69,
+   "sex": "M",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "136/77",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s173",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "67M. Loose motions and vomiting x2d. BP 98/74, pulse 121. Sodium 137, potassium 3.2. Imp: acute gastroenteritis with moderate dehydration. Adv: IV fluids and ondansetron. General ward. 2d.",
+  "truth": {
+   "package": "MG009A",
+   "age": 67,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "98/74",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "s174",
+  "set": "shorthand",
+  "lang": "shorthand",
+  "text": "46M. High grade fever x4d with chills, malaria and dengue -ve. BP 140/60, pulse 112, temperature 103 F. Imp: acute febrile illness. Adv: IV fluids and antipyretics. General ward. 2d.",
+  "truth": {
+   "package": "MG001A",
+   "age": 46,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "140/60",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "h175",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "71 saal ke uncle. Known diabetic on metformin, ulti 4 din se aur drowsy. BP 139/78, pulse 99, SpO2 96. GRBS 520. Urine ketones positive. ABG pH 7.13, bicarbonate 6. Diagnosis diabetic ketoacidosis. Plan insulin infusion aur IV fluids. Keep in HDU because drowsy with severe acidosis. 3 days.",
+  "truth": {
+   "package": "MG059A",
+   "age": 71,
+   "sex": "M",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "139/78",
+   "spo2": 96,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "h176",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "69 saal ke uncle. Right side pet dard 4 din se with ulti. BP 106/88, pulse 122, temperature 100 F. USG shows inflamed appendix. WBC 16357. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 days.",
+  "truth": {
+   "package": "SG017B",
+   "age": 69,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "106/88",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "h177",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "52 saal ke uncle. Seene mein dard 4 ghante se, sweating. BP 99/89, pulse 89, SpO2 94. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. CAG shows 97 percent LAD block. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD. 3 days.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 52,
+   "sex": "M",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "99/89",
+   "spo2": 94,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "h178",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "76 saal ki aurat. Seene mein dard 4 ghante se. BP 128/69, pulse 78. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 76,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "128/69"
+  }
+ },
+ {
+  "id": "h179",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "26 saal ki ladki. Seene mein dard 6 ghante se, came late to us. BP 110/85, pulse 96. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 26,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "110/85"
+  }
+ },
+ {
+  "id": "h180",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "61 saal ki aurat. Recurrent right upper pet dard since 2 months after fatty food. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 days.",
+  "truth": {
+   "package": "SG039C",
+   "age": 61,
+   "sex": "F",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "h181",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "24 saal ki ladki. Heavy menstrual bleeding since 6 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 24,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "h182",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "64 saal ki aurat. Bukhar 3 din se with body pain. BP 146/73, pulse 94, temperature 102 F. NS1 positive. Platelets 47000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids aur platelet monitoring. General ward. 4 days.",
+  "truth": {
+   "package": "MG004A",
+   "age": 64,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "146/73",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "h183",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "37 saal ki aurat. Khansi aur saans phoolna 3 din se with bukhar. SpO2 81 percent on room air, BP 150/71, pulse 114. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics aur oxygen support. HDU because SpO2 is low. 4 days.",
+  "truth": {
+   "package": "MG017A",
+   "age": 37,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "150/71",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "h184",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "53 saal ki aurat. Khansi with bukhar 6 din se. SpO2 95, BP 135/74, pulse 118. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral aur IV antibiotics. General ward. 3 days.",
+  "truth": {
+   "package": "MG016A",
+   "age": 53,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "135/74",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "h185",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "28 saal ki ladki. Bukhar 4 din se with pet dard. BP 145/83, pulse 123, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 days.",
+  "truth": {
+   "package": "MG006A",
+   "age": 28,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "145/83",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "h186",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "43 saal ke uncle. Loose motions aur ulti 4 din se. BP 100/70, pulse 107. Sodium 138, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids aur ondansetron. General ward. 2 days.",
+  "truth": {
+   "package": "MG009A",
+   "age": 43,
+   "sex": "M",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "100/70",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "h187",
+  "set": "hinglish_colloquial",
+  "lang": "hinglish_colloquial",
+  "text": "47 saal ke uncle. High grade bukhar 3 din se with chills, malaria aur dengue negative. BP 99/70, pulse 105, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids aur antipyretics. General ward. 2 days.",
+  "truth": {
+   "package": "MG001A",
+   "age": 47,
+   "sex": "M",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "99/70",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "t188",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee abbayi ki 67 samvatsaralu. Known diabetic on metformin, vanthulu 6 rojulu nundi mariyu drowsy. BP 126/61, pulse 94, SpO2 96. GRBS 524. Urine ketones positive. ABG pH 7.13, bicarbonate 9. Diagnosis diabetic ketoacidosis. Plan insulin infusion mariyu IV fluids. Keep in HDU because drowsy with severe acidosis. 3 rojulu.",
+  "truth": {
+   "package": "MG059A",
+   "age": 67,
+   "sex": "M",
+   "dx_kw": [
+    "ketoacidosis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "126/61",
+   "spo2": 96,
+   "los_days": 3,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "t189",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee abbayi ki 49 samvatsaralu. Kudi vaipu kadupu noppi 5 rojulu nundi with vanthulu. BP 136/75, pulse 122, temperature 100 F. USG shows inflamed appendix. WBC 16048. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy. 2 rojulu.",
+  "truth": {
+   "package": "SG017B",
+   "age": 49,
+   "sex": "M",
+   "dx_kw": [
+    "appendicitis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "136/75",
+   "los_days": 2
+  }
+ },
+ {
+  "id": "t190",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 65 samvatsaralu. Chest noppi 5 gantala nundi, sweating. BP 105/70, pulse 98, SpO2 96. ECG shows ST elevation in V1 to V4. Troponin positive. 2D echo EF 40 percent. CAG shows 90 percent LAD block. Diagnosis acute anterior wall STEMI. Plan PTCA with drug eluting stent to LAD. 3 rojulu.",
+  "truth": {
+   "package": "MC011A2",
+   "age": 65,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "105/70",
+   "spo2": 96,
+   "los_days": 3
+  }
+ },
+ {
+  "id": "t191",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 51 samvatsaralu. Chest noppi 4 gantala nundi. BP 145/66, pulse 107. ECG shows ST elevation inferior leads. Troponin positive. Diagnosis inferior wall STEMI. Plan PTCA with bare metal stent.",
+  "truth": {
+   "package": "MC011A1",
+   "age": 51,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "145/66"
+  }
+ },
+ {
+  "id": "t192",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 60 samvatsaralu. Chest noppi 6 gantala nundi, came late to us. BP 101/91, pulse 90. ECG shows ST elevation. Troponin positive. Diagnosis acute STEMI. Plan thrombolysis with tenecteplase, cath lab not available.",
+  "truth": {
+   "package": "MC020A",
+   "age": 60,
+   "sex": "F",
+   "dx_kw": [
+    "myocardial infarction",
+    "stemi"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "101/91"
+  }
+ },
+ {
+  "id": "t193",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee abbayi ki 34 samvatsaralu. Recurrent right upper kadupu noppi since 2 months after fatty food. USG shows multiple gall stones with thick wall gallbladder. Diagnosis chronic calculous cholecystitis. Plan lap cholecystectomy. 2 rojulu.",
+  "truth": {
+   "package": "SG039C",
+   "age": 34,
+   "sex": "M",
+   "dx_kw": [
+    "cholecystitis",
+    "cholelithiasis",
+    "gall"
+   ],
+   "missing": [],
+   "dropped": [],
+   "los_days": 2
+  }
+ },
+ {
+  "id": "t194",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 41 samvatsaralu. Heavy menstrual bleeding since 2 months, Hb 8. USG shows bulky uterus with multiple fibroids. Diagnosis fibroid uterus with menorrhagia. Plan total abdominal hysterectomy.",
+  "truth": {
+   "package": "SO010A",
+   "age": 41,
+   "sex": "F",
+   "dx_kw": [
+    "fibroid",
+    "leiomyoma"
+   ],
+   "missing": [],
+   "dropped": []
+  }
+ },
+ {
+  "id": "t195",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 65 samvatsaralu. Jwaram 2 rojulu nundi with body pain. BP 111/80, pulse 120, temperature 102 F. NS1 positive. Platelets 76000. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids mariyu platelet monitoring. General ward. 4 rojulu.",
+  "truth": {
+   "package": "MG004A",
+   "age": 65,
+   "sex": "F",
+   "dx_kw": [
+    "dengue"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "111/80",
+   "los_days": 4,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "t196",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee abbayi ki 27 samvatsaralu. Daggu mariyu aayasam 2 rojulu nundi with jwaram. SpO2 83 percent on room air, BP 139/63, pulse 106. Chest x ray shows right lower lobe consolidation. Diagnosis severe pneumonia. Plan IV antibiotics mariyu oxygen support. HDU because SpO2 is low. 4 rojulu.",
+  "truth": {
+   "package": "MG017A",
+   "age": 27,
+   "sex": "M",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "139/63",
+   "los_days": 4,
+   "bed": "hdu"
+  }
+ },
+ {
+  "id": "t197",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 72 samvatsaralu. Daggu with jwaram 2 rojulu nundi. SpO2 95, BP 110/65, pulse 120. Chest x ray shows left lower zone consolidation. Diagnosis community acquired pneumonia. Plan oral mariyu IV antibiotics. General ward. 3 rojulu.",
+  "truth": {
+   "package": "MG016A",
+   "age": 72,
+   "sex": "F",
+   "dx_kw": [
+    "pneumonia"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "110/65",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "t198",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 51 samvatsaralu. Jwaram 3 rojulu nundi with kadupu noppi. BP 131/72, pulse 106, temperature 103 F. Widal positive. Diagnosis enteric fever. Plan IV ceftriaxone. General ward. 3 rojulu.",
+  "truth": {
+   "package": "MG006A",
+   "age": 51,
+   "sex": "F",
+   "dx_kw": [
+    "enteric",
+    "typhoid"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "131/72",
+   "los_days": 3,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "t199",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 49 samvatsaralu. Loose motions mariyu vanthulu 3 rojulu nundi. BP 104/81, pulse 103. Sodium 137, potassium 3.2. Diagnosis acute gastroenteritis with moderate dehydration. Plan IV fluids mariyu ondansetron. General ward. 2 rojulu.",
+  "truth": {
+   "package": "MG009A",
+   "age": 49,
+   "sex": "F",
+   "dx_kw": [
+    "gastroenteritis"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "104/81",
+   "los_days": 2,
+   "bed": "ward"
+  }
+ },
+ {
+  "id": "t200",
+  "set": "telugu",
+  "lang": "telugu",
+  "text": "Ee ammayi ki 40 samvatsaralu. High grade jwaram 3 rojulu nundi with chills, malaria mariyu dengue negative. BP 119/92, pulse 104, temperature 103 F. Diagnosis acute febrile illness. Plan IV fluids mariyu antipyretics. General ward. 2 rojulu.",
+  "truth": {
+   "package": "MG001A",
+   "age": 40,
+   "sex": "F",
+   "dx_kw": [
+    "febrile",
+    "fever"
+   ],
+   "missing": [],
+   "dropped": [],
+   "bp": "119/92",
+   "los_days": 2,
+   "bed": "ward"
+  }
  }
 ]
