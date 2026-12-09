@@ -4,7 +4,8 @@ OpenAI-compatible endpoint).
 Config: CV_LLM_PROVIDER=vertex|gemini|openai picks one explicitly; otherwise first match wins:
   CV_LLM_PROVIDER=vertex  Vertex AI (billed to the Google Cloud project): service-account JSON in GCP_SA_KEY_JSON or the file at
                   GOOGLE_APPLICATION_CREDENTIALS; GOOGLE_CLOUD_PROJECT (default: the key's project), GOOGLE_CLOUD_LOCATION
-                  (default us-central1, or "global"), CV_VERTEX_MODEL (default gemini-2.5-flash-lite, falls back to gemini-2.0-flash-lite)
+                  (default global), CV_VERTEX_MODEL (default gemini-3.1-flash-lite; on 404 tries CV_VERTEX_FALLBACK_MODELS,
+                  default gemini-3.5-flash-lite)
   OPENAI_API_KEY  [+ OPENAI_BASE_URL, OPENAI_MODEL]          any OpenAI-compatible provider
   GEMINI_API_KEY  [+ GEMINI_MODEL, default gemini-2.5-flash] Gemini via
                   https://generativelanguage.googleapis.com/v1beta/openai/
@@ -27,6 +28,8 @@ import httpx
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/"
 _lock = threading.Lock()
 STATS = {"calls": 0, "cache_hits": 0, "errors": 0}
+USED: dict = {}  # model + location that actually answered (for the eval report)
+LLM_ERR: dict = {}  # last provider error message (never contains credentials)
 
 
 def _sa_info() -> dict | None:
@@ -63,8 +66,10 @@ def _vertex_config() -> dict | None:
     if not info or not info.get("private_key"):
         return None
     return {"info": info, "project": os.getenv("GOOGLE_CLOUD_PROJECT") or info.get("project_id"),
-            "location": os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1"), "provider": "vertex",
-            "model": os.getenv("CV_VERTEX_MODEL", "gemini-2.5-flash-lite"), "fallback_model": "gemini-2.0-flash-lite"}
+            "location": os.getenv("GOOGLE_CLOUD_LOCATION", "global"), "provider": "vertex",
+            # Dec 2026: gemini-2.5-flash-lite returns 404 (no access) on this project; 3.1 Flash-Lite is the cheapest model that answers.
+            "model": os.getenv("CV_VERTEX_MODEL", "gemini-3.1-flash-lite"),
+            "fallback_models": [m for m in os.getenv("CV_VERTEX_FALLBACK_MODELS", "gemini-3.5-flash-lite").split(",") if m]}
 
 
 def config() -> dict | None:
@@ -118,32 +123,39 @@ def _vertex_call(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
     host = "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens, "responseMimeType": "application/json"}}
-    models = [cfg["model"]] + ([cfg["fallback_model"]] if cfg["model"] != cfg["fallback_model"] else [])
+    models = [cfg["model"]] + [m for m in cfg.get("fallback_models", []) if m != cfg["model"]]
     status = None
     for i, model in enumerate(models):
         STATS["calls"] += 1
         try:
-            gc = dict(body["generationConfig"])
-            if "2.5" in model:
-                gc["thinkingConfig"] = {"thinkingBudget": 0}
             r = httpx.post(f"https://{host}/v1/projects/{proj}/locations/{loc}/publishers/google/models/{model}:generateContent",
-                           json={**body, "generationConfig": gc}, timeout=float(os.getenv("CV_AI_TIMEOUT", "30")),
+                           json=body, timeout=float(os.getenv("CV_AI_TIMEOUT", "30")),
                            headers={"Authorization": f"Bearer {_vertex_token(cfg['info'])}"})
             if r.status_code == 404 and i + 1 < len(models):
-                continue  # model not available here: try the fallback model
+                continue  # model not available in this project/region: try the next one
             r.raise_for_status()
-            cand = r.json()["candidates"][0]
-            um = r.json().get("usageMetadata") or {}
+            j = r.json()
+            cand = j["candidates"][0]
+            um = j.get("usageMetadata") or {}
             STATS["in_tokens"] = STATS.get("in_tokens", 0) + int(um.get("promptTokenCount") or 0)
-            STATS["out_tokens"] = STATS.get("out_tokens", 0) + int(um.get("candidatesTokenCount") or 0)
-            txt = "".join(p.get("text", "") for p in cand["content"]["parts"]).strip()
+            STATS["out_tokens"] = STATS.get("out_tokens", 0) + int(um.get("candidatesTokenCount") or 0) + int(um.get("thoughtsTokenCount") or 0)
+            txt = "".join(p.get("text", "") for p in cand["content"]["parts"] if not p.get("thought")).strip()
             if txt.startswith("```"):
                 txt = txt.strip("`").removeprefix("json").strip()
+            USED["model"], USED["location"] = model, loc
             return json.loads(txt)
         except Exception as e:  # never leak the key
             STATS["errors"] += 1
-            status = getattr(getattr(e, "response", None), "status_code", None)
-            raise RuntimeError(f"{type(e).__name__}{f' {status}' if status else ''}") from None
+            resp = getattr(e, "response", None)
+            status = getattr(resp, "status_code", None)
+            reason = None
+            try:
+                reason = ((resp.json() or {}).get("error") or {}).get("message") if resp is not None else None
+            except Exception:  # noqa: BLE001
+                reason = None
+            if reason:
+                LLM_ERR["reason"] = str(reason)[:300]
+            raise RuntimeError(f"{type(e).__name__}{f' {status}' if status else ''}{f': {LLM_ERR['reason']}' if reason else ''}") from None
     raise RuntimeError(f"AI failed {status}")
 
 

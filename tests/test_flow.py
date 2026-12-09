@@ -289,7 +289,7 @@ def test_vertex_provider_request_and_fallback(cl, monkeypatch):
     monkeypatch.setenv("GCP_SA_KEY_JSON", '"type": "service_account", "project_id": "p-test", "private_key": "SECRET-KEY-MATERIAL", "client_email": "a@b.c"')
     monkeypatch.setenv("CV_LLM_CACHE", os.path.join(os.environ["DATA_DIR"], "vx.json"))
     monkeypatch.setattr(llm, "_vertex_token", lambda info: "TOKEN-XYZ")
-    assert llm.enabled() and llm.model_name() == "gemini-2.5-flash-lite" and llm.config()["project"] == "p-test"
+    assert llm.enabled() and llm.model_name() == "gemini-3.1-flash-lite" and llm.config()["project"] == "p-test"
     seen = []
 
     class R:
@@ -303,12 +303,11 @@ def test_vertex_provider_request_and_fallback(cl, monkeypatch):
     def fake_post(url, json=None, headers=None, timeout=None):
         seen.append((url, json))
         assert headers["Authorization"] == "Bearer TOKEN-XYZ"
-        return R(404 if "gemini-2.5-flash-lite" in url else 200)
+        return R(404 if "gemini-3.1-flash-lite" in url else 200)
     monkeypatch.setattr(llm.httpx, "post", fake_post)
     assert llm.chat_json("sys", "usr") == {"ok": True}
-    assert "us-central1-aiplatform.googleapis.com/v1/projects/p-test/locations/us-central1/publishers/google/models/gemini-2.5-flash-lite:generateContent" in seen[0][0]
-    assert "gemini-2.0-flash-lite" in seen[1][0] and "thinkingConfig" not in seen[1][1]["generationConfig"]
-    assert seen[0][1]["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    assert "aiplatform.googleapis.com/v1/projects/p-test/locations/global/publishers/google/models/gemini-3.1-flash-lite:generateContent" in seen[0][0]
+    assert "gemini-3.5-flash-lite" in seen[1][0] and "thinkingConfig" not in seen[1][1]["generationConfig"]
     monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: R(403))
     try:
         llm.chat_json("sys", "other")
