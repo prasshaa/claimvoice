@@ -19,6 +19,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import re
 import threading
 import time
 from pathlib import Path
@@ -27,7 +28,24 @@ import httpx
 
 GEMINI_BASE = "https://generativelanguage.googleapis.com/v1beta/openai/"
 _lock = threading.Lock()
-STATS = {"calls": 0, "cache_hits": 0, "errors": 0}
+STATS = {"calls": 0, "cache_hits": 0, "errors": 0, "rate_limited": 0, "retries": 0, "latency_s": 0.0}
+_last_call = {"t": 0.0}
+
+
+def _throttle() -> None:
+    """Keep at least CV_AI_MIN_INTERVAL seconds (default 0) between network calls, to stay under free-tier rate limits."""
+    gap = float(os.getenv("CV_AI_MIN_INTERVAL", "0") or 0)
+    wait = _last_call["t"] + gap - time.time()
+    if wait > 0:
+        time.sleep(wait)
+    _last_call["t"] = time.time()
+
+
+def _gemini_key() -> str:
+    f = os.getenv("CV_GEMINI_KEY_FILE", "").strip()
+    if f and Path(f).is_file():
+        return Path(f).read_text().strip()
+    return os.getenv("GEMINI_API_KEY", "").strip()
 USED: dict = {}  # model + location that actually answered (for the eval report)
 LLM_ERR: dict = {}  # last provider error message (never contains credentials)
 
@@ -75,14 +93,19 @@ def _vertex_config() -> dict | None:
 def config() -> dict | None:
     if os.getenv("CV_AI_OFF"):
         return None
-    if os.getenv("CV_LLM_PROVIDER", "").lower() == "vertex":
+    prov = os.getenv("CV_LLM_PROVIDER", "").lower()
+    if prov == "vertex":
         return _vertex_config()
+    if prov == "gemini":
+        k = _gemini_key()
+        return {"key": k, "base": os.getenv("GEMINI_BASE_URL", GEMINI_BASE), "model": os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"),
+                "provider": "gemini"} if k else None
     if os.getenv("OPENAI_API_KEY", "").strip():
         return {"key": os.environ["OPENAI_API_KEY"].strip(), "base": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                 "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"), "provider": "openai-compatible"}
-    if os.getenv("GEMINI_API_KEY", "").strip():
-        return {"key": os.environ["GEMINI_API_KEY"].strip(), "base": os.getenv("GEMINI_BASE_URL", GEMINI_BASE),
-                "model": os.getenv("GEMINI_MODEL", "gemini-2.5-flash"), "provider": "gemini"}
+    if _gemini_key():
+        return {"key": _gemini_key(), "base": os.getenv("GEMINI_BASE_URL", GEMINI_BASE),
+                "model": os.getenv("GEMINI_MODEL", "gemini-3.1-flash-lite"), "provider": "gemini"}
     return None
 
 
@@ -177,11 +200,14 @@ def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
         with _lock:
             cache = _cache_load(); cache[key] = data; _cache_save(cache)
         return data
+    if cfg["provider"] == "gemini":
+        data = _gemini_native(cfg, system, user, max_tokens)
+        with _lock:
+            cache = _cache_load(); cache[key] = data; _cache_save(cache)
+        return data
     body = {"model": cfg["model"], "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_object"}}
-    if cfg["provider"] == "gemini":
-        body["reasoning_effort"] = "none"  # 2.5 Flash: thinking off, fewer tokens, faster
     last = None
     for attempt in range(4):
         STATS["calls"] += 1
@@ -204,6 +230,74 @@ def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
             status = getattr(getattr(e, "response", None), "status_code", None)
             raise RuntimeError(f"{type(e).__name__}{f' {status}' if status else ''}") from None
     raise RuntimeError(f"AI failed: {type(last).__name__}")
+
+
+class QuotaExhausted(RuntimeError):
+    """Daily free-tier quota used up (as opposed to a per-minute rate limit)."""
+
+
+def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
+    """Gemini API (AI Studio key, including the new 'AQ.' keys) via generateContent, auth header x-goog-api-key.
+    Throttles (CV_AI_MIN_INTERVAL), retries 429 per-minute limits with backoff, raises QuotaExhausted on a daily quota."""
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['model']}:generateContent"
+    body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens, "responseMimeType": "application/json"}}
+    tries = int(os.getenv("CV_AI_429_RETRIES", "5"))
+    for attempt in range(tries + 1):
+        _throttle()
+        STATS["calls"] += 1
+        t0 = time.time()
+        try:
+            r = httpx.post(url, json=body, headers={"x-goog-api-key": cfg["key"]}, timeout=float(os.getenv("CV_AI_TIMEOUT", "60")))
+        except Exception as e:  # network / timeout: retry a couple of times, then give up on this call
+            STATS["net_errors"] = STATS.get("net_errors", 0) + 1
+            if attempt < 2:
+                STATS["retries"] += 1
+                time.sleep(10)
+                continue
+            STATS["errors"] += 1
+            raise RuntimeError(type(e).__name__) from None
+        if r.status_code in (500, 502, 503, 504) and attempt < 3:
+            STATS["retries"] += 1
+            time.sleep(15 * (attempt + 1))
+            continue
+        if r.status_code == 429:
+            STATS["rate_limited"] += 1
+            txt = r.text
+            daily = "PerDay" in txt or "per day" in txt.lower()
+            if daily or attempt >= tries:
+                STATS["errors"] += 1
+                if daily:
+                    raise QuotaExhausted("HTTPStatusError 429: daily free-tier quota exhausted")
+                raise RuntimeError("HTTPStatusError 429: rate limited, retries exhausted")
+            delay = min(90.0, 15.0 * (2 ** attempt))
+            m = re.search(r'"retryDelay":\s*"(\d+)', txt)
+            if m:
+                delay = max(delay, float(m.group(1)) + 1)
+            STATS["retries"] += 1
+            time.sleep(delay)
+            continue
+        if r.status_code >= 400:
+            STATS["errors"] += 1
+            msg = ""
+            try:
+                msg = (r.json().get("error") or {}).get("message", "")
+            except Exception:  # noqa: BLE001
+                pass
+            raise RuntimeError(f"HTTPStatusError {r.status_code}{': ' + msg[:200] if msg else ''}")
+        STATS["latency_s"] += time.time() - t0
+        STATS["ok"] = STATS.get("ok", 0) + 1
+        j = r.json()
+        um = j.get("usageMetadata") or {}
+        STATS["in_tokens"] = STATS.get("in_tokens", 0) + int(um.get("promptTokenCount") or 0)
+        STATS["out_tokens"] = STATS.get("out_tokens", 0) + int(um.get("candidatesTokenCount") or 0) + int(um.get("thoughtsTokenCount") or 0)
+        cand = j["candidates"][0]
+        txt = "".join(p.get("text", "") for p in cand["content"]["parts"] if not p.get("thought")).strip()
+        if txt.startswith("```"):
+            txt = txt.strip("`").removeprefix("json").strip()
+        USED["model"] = cfg["model"]
+        return json.loads(txt)
+    raise RuntimeError("AI failed")
 
 
 # ---------------------------------------------------------------------------

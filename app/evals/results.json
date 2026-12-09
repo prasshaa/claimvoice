@@ -103,7 +103,17 @@
      "Patient split (exact)": 1.0,
      "Patient assignment": 1.0
     },
-    "ai": null
+    "ai": {
+     "n": 24,
+     "Package top-1": 1.0,
+     "Package top-3": 1.0,
+     "Field extraction": 1.0,
+     "Missing-info recall": null,
+     "Missing-info precision": null,
+     "n_rounds": 8,
+     "Patient split (exact)": 1.0,
+     "Patient assignment": 1.0
+    }
    },
    {
     "label": "Held-out v1 (16 notes; used for tuning in the previous pass)",
@@ -118,7 +128,14 @@
      "Missing-info recall": null,
      "Missing-info precision": null
     },
-    "ai": null
+    "ai": {
+     "n": 16,
+     "Package top-1": 0.9375,
+     "Package top-3": 1.0,
+     "Field extraction": 1.0,
+     "Missing-info recall": null,
+     "Missing-info precision": null
+    }
    },
    {
     "label": "Synthetic (generated; parser tuned on it)",
@@ -136,30 +153,315 @@
      "Patient split (exact)": 1.0,
      "Patient assignment": 1.0
     },
-    "ai": null
+    "ai": {
+     "n": 169,
+     "Package top-1": 0.9940828402366864,
+     "Package top-3": 1.0,
+     "Field extraction": 1.0,
+     "Missing-info recall": 0.8181818181818182,
+     "Missing-info precision": 0.9692307692307692,
+     "n_rounds": 32,
+     "Patient split (exact)": 1.0,
+     "Patient assignment": 1.0
+    }
    }
   ],
   "ai": {
-   "status": "stopped",
-   "reason": "AI call failed: HTTPStatusError 403: Access requires an eligible paid billing account in a supported region, subject to our terms and policies. (Vertex AI: Google says the call needs an eligible paid billing account; this is a free-trial account, so AI calls are refused). Stopped at the first failure so no budget is wasted; AI column left empty.",
+   "status": "ok",
    "model": "gemini-3.1-flash-lite",
-   "tokens_in": 0,
-   "tokens_out": 0,
-   "est_usd": 0.0,
-   "est_inr": 0.0,
-   "cost_note": "Cost: the AI call was rejected before generating anything, so ₹0 billed in this run. A full run (249 calls, ~1.2k input + ~0.4k output tokens each) on gemini-3.1-flash-lite at $0.25 / $1.50 per 1M tokens (third-party price trackers, Dec 2026) would be about US$0.22, roughly ₹20 at ₹90/$.",
-   "calls": 1,
-   "cache_hits": 0,
-   "errors": 1,
+   "location": null,
+   "tokens_in": 218628,
+   "tokens_out": 101612,
+   "est_usd": 0.2071,
+   "est_inr": 18.64,
+   "cost_note": "Provider: Gemini API free-tier key (project claimvoice-free, no billing attached), so ₹0 charged. Run total across the interrupted and resumed runs: 250 network requests = 243 successful + 7 retries after network errors/timeouts; 0 HTTP 429 responses. All 249 eval prompts are answered from the cache. Tokens: 218,628 in + 101,612 out; at list price ($0.25 / $1.50 per 1M) that would be about US$0.21 (₹19), not charged.",
+   "calls": 250,
+   "cache_hits": 6,
+   "errors": 0,
    "planned": 249,
-   "budget": 300
+   "budget": 300,
+   "rate_limited_429": 0,
+   "retries_after_429": 7,
+   "successful_network_calls": 243,
+   "ai_fallbacks_to_rules": {
+    "structure": 0,
+    "rounds": 0
+   },
+   "network_errors": 6,
+   "avg_latency_s": 4.84
   },
   "notes": [
    "Held-out v2 (24 single-patient notes + 8 rounds in ward shorthand, Hinglish and Telugu-English) was written on 9 Dec 2026 before this pass's parser changes and is never used to tune the parser. Caveat: the same team wrote it and the parser, and the rounds styles follow the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to the rounds rules. The single-patient notes were first scored in the run shown here.",
    "Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.",
    "Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.",
    "No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text).",
-   "AI model: gemini-2.5-flash-lite and gemini-2.0-flash-lite return 404 for this project, so the Vertex default is gemini-3.1-flash-lite (global), the cheapest model that answered."
+   "AI model: gemini-3.1-flash-lite on the Gemini API free-tier key (gemini-2.5-flash-lite returned 404 on this project).",
+   "Where AI wins: diagnosis wording and kin terms the rules dictionary misses (held-out v2 v03, v11, v24; held-out v1 h08, where rules suggested no package).",
+   "Where AI loses: missing-info recall on synthetic notes (81.8% vs 97.4%). It writes a history or room type the doctor did not say, so the checklist thinks the item was covered (s004, s020, s065, s009, s094). Held-out v1 h12: AI ranks the dengue package first for 'viral fever'; rules ranks acute febrile illness first."
+  ],
+  "diffs": [
+   {
+    "set": "heldout_v2",
+    "id": "v03",
+    "kind": "single",
+    "expected": "MC011A2",
+    "rules_top1": [
+     "MC011A2"
+    ],
+    "ai_top1": [
+     "MC011A2"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 55,
+     "sex": "M",
+     "diagnosis": null
+    },
+    "ai_values": {
+     "age": 55,
+     "sex": "M",
+     "diagnosis": "ST-elevation myocardial infarction"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v2",
+    "id": "v11",
+    "kind": "single",
+    "expected": "SG017B",
+    "rules_top1": [
+     "SG017B"
+    ],
+    "ai_top1": [
+     "SG017B"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 18,
+     "sex": "M",
+     "diagnosis": null
+    },
+    "ai_values": {
+     "age": 18,
+     "sex": "M",
+     "diagnosis": "Acute appendicitis"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v2",
+    "id": "v24",
+    "kind": "single",
+    "expected": "MG017A",
+    "rules_top1": [
+     "MG017A"
+    ],
+    "ai_top1": [
+     "MG017A"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": false,
+     "diagnosis": true
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 65,
+     "sex": null,
+     "diagnosis": "Pneumonia, unspecified organism"
+    },
+    "ai_values": {
+     "age": 65,
+     "sex": "F",
+     "diagnosis": "Bilateral pneumonia"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v1",
+    "id": "h02",
+    "kind": "single",
+    "expected": "SG017B",
+    "rules_top1": [
+     "SG017B"
+    ],
+    "ai_top1": [
+     "SG017B"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 19,
+     "sex": "F",
+     "diagnosis": null
+    },
+    "ai_values": {
+     "age": 19,
+     "sex": "F",
+     "diagnosis": "Acute appendicitis"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v1",
+    "id": "h03",
+    "kind": "single",
+    "expected": "MC011A2",
+    "rules_top1": [
+     "MC011A2"
+    ],
+    "ai_top1": [
+     "MC011A2"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 58,
+     "sex": "M",
+     "diagnosis": null
+    },
+    "ai_values": {
+     "age": 58,
+     "sex": "M",
+     "diagnosis": "ST-elevation myocardial infarction"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v1",
+    "id": "h05",
+    "kind": "single",
+    "expected": "SG039C",
+    "rules_top1": [
+     "SG039C"
+    ],
+    "ai_top1": [
+     "SG039C"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 44,
+     "sex": "F",
+     "diagnosis": null
+    },
+    "ai_values": {
+     "age": 44,
+     "sex": "F",
+     "diagnosis": "Gallbladder calculi"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v1",
+    "id": "h08",
+    "kind": "single",
+    "expected": "MG017A",
+    "rules_top1": [],
+    "ai_top1": [
+     "MG017A"
+    ],
+    "rules_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": false
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": 81,
+     "sex": "M",
+     "diagnosis": "COPD with acute exacerbation"
+    },
+    "ai_values": {
+     "age": 81,
+     "sex": "M",
+     "diagnosis": "Severe community-acquired pneumonia"
+    },
+    "winner": "ai"
+   },
+   {
+    "set": "heldout_v1",
+    "id": "h12",
+    "kind": "single",
+    "expected": "MG001A",
+    "rules_top1": [
+     "MG001A"
+    ],
+    "ai_top1": [
+     "MG004A"
+    ],
+    "rules_fields": {
+     "age": false,
+     "sex": true,
+     "diagnosis": true
+    },
+    "ai_fields": {
+     "age": true,
+     "sex": true,
+     "diagnosis": true
+    },
+    "rules_values": {
+     "age": null,
+     "sex": "M",
+     "diagnosis": "Acute febrile illness"
+    },
+    "ai_values": {
+     "age": 33,
+     "sex": "M",
+     "diagnosis": "Viral fever"
+    },
+    "winner": "tie"
+   }
   ]
  },
  "first_run": {
@@ -170,7 +472,7 @@
   "note": "Scores on the synthetic set before the parser fixes this run made (filler/stutter removal, negation, Hinglish 'mein', duration words)."
  },
  "engine": "offline parser",
- "generated_ist": "09 Dec 2026, 10:14 IST",
+ "generated_ist": "09 Dec 2026, 12:10 IST",
  "note": "Synthetic dictations generated by app/evals/generate.py (seed 13). They test the structuring logic, not speech recognition: Wispr Flow does the speech-to-text.",
  "metrics": [
   {

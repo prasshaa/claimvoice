@@ -8,3 +8,7 @@ data/
 
 # AI response caches (no keys inside, but app data)
 data/llm_cache.json
+
+# secrets (API keys) never committed
+.secrets/
+app/evals/gemini_free_cache.json

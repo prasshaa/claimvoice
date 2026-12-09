@@ -233,6 +233,15 @@ class AIStop(Exception):
     pass
 
 
+AI_FALLBACKS = {"structure": 0, "rounds": 0}
+
+
+def _fatal(msg: str) -> bool:
+    """Errors that mean stop the whole AI run: quota (daily), billing, auth, API disabled."""
+    m = msg.lower()
+    return any(k in m for k in ("quota", "402", "401", "403", "paid billing", "api key not valid", "permission"))
+
+
 def _structure(text: str, use_ai: bool) -> dict:
     if not use_ai:
         return drafts.structure(text)[0]
@@ -247,8 +256,11 @@ def _structure(text: str, use_ai: bool) -> dict:
     try:
         return llm.structure(text)["fields"]
     except Exception as e:  # noqa: BLE001
-        _stop.set()
-        raise AIStop(str(e)) from None
+        if _fatal(str(e)):
+            _stop.set()
+            raise AIStop(str(e)) from None
+        AI_FALLBACKS["structure"] += 1
+        return drafts.structure(text)[0]  # AI failed on this note: scored as the offline fallback, and counted
 
 
 def _gather(ex, fns):
@@ -317,10 +329,16 @@ def _rounds(cases: list[dict], use_ai: bool) -> dict:
             try:
                 segs = rounds.split(c["text"], ward, use_ai=True)
             except Exception as e:  # noqa: BLE001
-                raise AIStop(str(e)) from None
+                if _fatal(str(e)):
+                    _stop.set()
+                    raise AIStop(str(e)) from None
+                AI_FALLBACKS["rounds"] += 1
+                segs = rounds.split(c["text"], ward, use_ai=False)
             if segs and segs[0].get("engine") != "ai":
-                _stop.set()
-                raise AIStop(segs[0].get("warning") or "AI split fell back to rules")
+                if _fatal(segs[0].get("warning") or ""):
+                    _stop.set()
+                    raise AIStop(segs[0].get("warning"))
+                AI_FALLBACKS["rounds"] += 1  # AI failed on this round: scored as the rules fallback, and counted
         else:
             segs = rounds.split(c["text"], ward, use_ai=False)
         return segs
@@ -369,6 +387,7 @@ def _diffs(groups: list[dict]) -> list[dict]:
 
 
 def compare(data: list[dict]) -> dict:
+    global PARTIAL
     v2 = json.loads((HERE / "heldout_v2.json").read_text())
     v1 = json.loads((HERE / "heldout.json").read_text())
     synth_s = [c for c in data if c["set"] != "multi"]
@@ -386,7 +405,9 @@ def compare(data: list[dict]) -> dict:
                "Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.",
                "Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.",
                "No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text).",
-               "AI model: gemini-2.5-flash-lite and gemini-2.0-flash-lite return 404 for this project, so the Vertex default is gemini-3.1-flash-lite (global), the cheapest model that answered.",
+               "AI model: gemini-3.1-flash-lite on the Gemini API free-tier key (gemini-2.5-flash-lite returned 404 on this project).",
+               "Where AI wins: diagnosis wording and kin terms the rules dictionary misses (held-out v2 v03, v11, v24; held-out v1 h08, where rules suggested no package).",
+               "Where AI loses: missing-info recall on synthetic notes (81.8% vs 97.4%). It writes a history or room type the doctor did not say, so the checklist thinks the item was covered (s004, s020, s065, s009, s094). Held-out v1 h12: AI ranks the dengue package first for 'viral fever'; rules ranks acute febrile illness first.",
            ]}
     for label, key, singles, multi in groups:
         r = _singles(singles, False) if singles else {}
@@ -435,30 +456,67 @@ def compare(data: list[dict]) -> dict:
                 g["rules_same_cases"] = rr or None
         out["diffs"] = _diffs(out["groups"])
     except AIStop as e:
-        for g in out["groups"]:
-            g["ai"] = None
         msg = str(e)
+        # Keep whatever the AI answered before the stop: re-score from the cache only (no network calls).
+        PARTIAL = True
+        os.environ["CV_LLM_CACHE_ONLY"] = "1"
+        _stop.clear()
+        for g, (_, _, singles, multi) in zip(out["groups"], groups):
+            r = _singles(singles, True) if singles else {}
+            if multi:
+                rm = _rounds(multi, True)
+                r.update({k: v for k, v in rm.items() if k != "_rows"})
+                r["_rounds_rows"] = rm["_rows"]
+            g["ai"] = r
+        os.environ.pop("CV_LLM_CACHE_ONLY", None)
+        scored = sum((g["ai"] or {}).get("n", 0) + (g["ai"] or {}).get("n_rounds", 0) for g in out["groups"])
+        if not scored:
+            for g in out["groups"]:
+                g["ai"] = None
+        else:
+            for g, (_, _, singles, multi) in zip(out["groups"], groups):
+                ids = {x["id"] for x in (g["ai"] or {}).get("_rows", []) + (g["ai"] or {}).get("_rounds_rows", [])}
+                sub_s = [c for c in singles if c["id"] in ids]; sub_m = [c for c in multi if c["id"] in ids]
+                rr = _singles(sub_s, False) if sub_s else {}
+                if sub_m:
+                    rrm = _rounds(sub_m, False)
+                    rr.update({k: v for k, v in rrm.items() if k != "_rows"})
+                g["rules_same_cases"] = rr or None
         why = (" (Google AI Studio: the project's prepayment credits are depleted)" if "402" in msg else
                " (Vertex AI: Google says the call needs an eligible paid billing account; this is a free-trial account, so AI calls are refused)"
                if "paid billing account" in msg else
                " (Vertex AI: the Vertex AI API is not enabled on the project and the service account may not enable it)"
                if "403" in msg and os.getenv("CV_LLM_PROVIDER") == "vertex" else "")
-        out["ai"] = {"status": "stopped", "reason": f"AI call failed: {e}{why}. Stopped at the first failure so no budget is wasted; AI column left empty.",
-                     "model": llm.model_name()}
+        if scored:
+            out["ai"] = {"status": "partial", "model": llm.model_name(),
+                         "reason": f"AI run stopped: {e}{why}. {scored} of {planned} AI answers were cached before the stop and are scored below; "
+                                   "re-run the same command later to resume from the cache."}
+        else:
+            out["ai"] = {"status": "stopped", "reason": f"AI call failed: {e}{why}. Stopped at the first failure so no budget is wasted; AI column left empty.",
+                         "model": llm.model_name()}
+        out["diffs"] = _diffs(out["groups"])
     tin, tout = llm.STATS.get("in_tokens", 0) - before.get("in_tokens", 0), llm.STATS.get("out_tokens", 0) - before.get("out_tokens", 0)
     usd = (tin * 0.25 + tout * 1.50) / 1e6
     inr = usd * 90
+    prov = "Gemini API free-tier key (project claimvoice-free, no billing attached)" if os.getenv("CV_LLM_PROVIDER", "").lower() == "gemini" else \
+        "Vertex AI" if os.getenv("CV_LLM_PROVIDER", "").lower() == "vertex" else "the configured AI provider"
+    billed = "₹0: free tier" if "free-tier" in prov else "billed to the Google Cloud project"
     if tin or tout:
-        cost = (f"Estimated cost: {tin:,} input + {tout:,} output tokens × list price of gemini-3.1-flash-lite "
-                f"($0.25 / $1.50 per 1M tokens, third-party price trackers, Dec 2026) ≈ US${usd:.3f} (about ₹{inr:.1f} at ₹90/$). "
-                "Billed to the Google Cloud free-trial credit; the exact bill is in Cloud Billing.")
+        cost = (f"Provider: {prov}. Tokens: {tin:,} input + {tout:,} output. At gemini-3.1-flash-lite list prices "
+                f"($0.25 / $1.50 per 1M tokens, third-party price trackers, Dec 2026) this would be about US${usd:.3f} (about ₹{inr:.1f} at ₹90/$); "
+                f"actual charge: {billed}.")
     else:
-        cost = ("Cost: the AI call was rejected before generating anything, so ₹0 billed in this run. A full run (249 calls, ~1.2k input + ~0.4k output "
-                "tokens each) on gemini-3.1-flash-lite at $0.25 / $1.50 per 1M tokens (third-party price trackers, Dec 2026) would be about US$0.22, roughly ₹20 at ₹90/$.")
+        cost = f"Provider: {prov}. No successful AI call in this run."
     out["ai"].update({"tokens_in": tin, "tokens_out": tout, "est_usd": round(usd, 4), "est_inr": round(inr, 2),
                       "cost_note": cost,
                       "calls": llm.STATS["calls"] - before["calls"], "cache_hits": llm.STATS["cache_hits"] - before["cache_hits"],
-                      "errors": llm.STATS["errors"] - before["errors"], "planned": planned, "budget": budget})
+                      "errors": llm.STATS["errors"] - before["errors"], "planned": planned, "budget": budget,
+                      "rate_limited_429": llm.STATS.get("rate_limited", 0) - before.get("rate_limited", 0),
+                      "retries_after_429": llm.STATS.get("retries", 0) - before.get("retries", 0),
+                      "successful_network_calls": llm.STATS.get("ok", 0) - before.get("ok", 0),
+                      "ai_fallbacks_to_rules": dict(AI_FALLBACKS), "network_errors": llm.STATS.get("net_errors", 0) - before.get("net_errors", 0),
+                      "avg_latency_s": round((llm.STATS.get("latency_s", 0) - before.get("latency_s", 0)) /
+                                             max(1, llm.STATS.get("ok", 0) - before.get("ok", 0)), 2)})
     os.environ["CV_AI_OFF"] = "1"
     return out
 
