@@ -258,7 +258,7 @@ def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
     batch = bool(os.getenv("CV_AI_BATCH"))
     tries = int(os.getenv("CV_AI_429_RETRIES", "5" if batch else "1"))
     net_retries, srv_retries = (2, 3) if batch else (1, 1)
-    timeout = float(os.getenv("CV_AI_TIMEOUT", "60" if batch else "20"))
+    timeout = float(os.getenv("CV_AI_TIMEOUT", "60" if batch else "15"))
     for attempt in range(tries + 1):
         _throttle()
         STATS["calls"] += 1
@@ -267,7 +267,7 @@ def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
             r = httpx.post(url, json=body, headers={"x-goog-api-key": cfg["key"]}, timeout=timeout)
         except Exception as e:  # network / timeout: retry, then give up on this call
             STATS["net_errors"] = STATS.get("net_errors", 0) + 1
-            if attempt < net_retries:
+            if attempt < net_retries and (batch or not isinstance(e, httpx.TimeoutException)):   # interactive: a timeout goes straight to the rules
                 STATS["retries"] += 1
                 time.sleep(10 if batch else 1)
                 continue

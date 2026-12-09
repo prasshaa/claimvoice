@@ -20,7 +20,7 @@ async def shot(pg, name, full=True):
 
 async def ok_toast(pg, label):
     t = pg.locator("#toast")
-    await t.wait_for(state="visible", timeout=8000)
+    await t.wait_for(state="visible", timeout=int(os.getenv("CV_SHOT_TIMEOUT", "8000")))  # AI on with a free-tier throttle: use 90000
     txt = await t.inner_text()
     bad = "bad" in (await t.get_attribute("class") or "")
     print(f"  [{label}] toast: {txt}{' (ERROR)' if bad else ''}")
