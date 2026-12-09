@@ -90,8 +90,20 @@ def _vertex_config() -> dict | None:
             "fallback_models": [m for m in os.getenv("CV_VERTEX_FALLBACK_MODELS", "gemini-3.5-flash-lite").split(",") if m]}
 
 
+_FORCE_OFF = threading.local()
+
+
+class offline:
+    """`with llm.offline():` runs the block on the rules only (used to build the demo ward: same data with or without a key, no AI calls)."""
+    def __enter__(self):
+        _FORCE_OFF.on = getattr(_FORCE_OFF, "on", 0) + 1
+
+    def __exit__(self, *exc):
+        _FORCE_OFF.on -= 1
+
+
 def config() -> dict | None:
-    if os.getenv("CV_AI_OFF"):
+    if os.getenv("CV_AI_OFF") or getattr(_FORCE_OFF, "on", 0):
         return None
     prov = os.getenv("CV_LLM_PROVIDER", "").lower()
     if prov == "vertex":
@@ -242,24 +254,28 @@ def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
     url = f"https://generativelanguage.googleapis.com/v1beta/models/{cfg['model']}:generateContent"
     body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": user}]}],
             "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens, "responseMimeType": "application/json"}}
-    tries = int(os.getenv("CV_AI_429_RETRIES", "5"))
+    # Batch (evals): patient retries. Interactive (the app): a doctor is waiting, so fail fast and let the rules answer.
+    batch = bool(os.getenv("CV_AI_BATCH"))
+    tries = int(os.getenv("CV_AI_429_RETRIES", "5" if batch else "1"))
+    net_retries, srv_retries = (2, 3) if batch else (1, 1)
+    timeout = float(os.getenv("CV_AI_TIMEOUT", "60" if batch else "20"))
     for attempt in range(tries + 1):
         _throttle()
         STATS["calls"] += 1
         t0 = time.time()
         try:
-            r = httpx.post(url, json=body, headers={"x-goog-api-key": cfg["key"]}, timeout=float(os.getenv("CV_AI_TIMEOUT", "60")))
-        except Exception as e:  # network / timeout: retry a couple of times, then give up on this call
+            r = httpx.post(url, json=body, headers={"x-goog-api-key": cfg["key"]}, timeout=timeout)
+        except Exception as e:  # network / timeout: retry, then give up on this call
             STATS["net_errors"] = STATS.get("net_errors", 0) + 1
-            if attempt < 2:
+            if attempt < net_retries:
                 STATS["retries"] += 1
-                time.sleep(10)
+                time.sleep(10 if batch else 1)
                 continue
             STATS["errors"] += 1
             raise RuntimeError(type(e).__name__) from None
-        if r.status_code in (500, 502, 503, 504) and attempt < 3:
+        if r.status_code in (500, 502, 503, 504) and attempt < srv_retries:
             STATS["retries"] += 1
-            time.sleep(15 * (attempt + 1))
+            time.sleep(15 * (attempt + 1) if batch else 2)
             continue
         if r.status_code == 429:
             STATS["rate_limited"] += 1
@@ -270,10 +286,13 @@ def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
                 if daily:
                     raise QuotaExhausted("HTTPStatusError 429: daily free-tier quota exhausted")
                 raise RuntimeError("HTTPStatusError 429: rate limited, retries exhausted")
-            delay = min(90.0, 15.0 * (2 ** attempt))
+            delay = min(90.0, 15.0 * (2 ** attempt)) if batch else 3.0
             m = re.search(r'"retryDelay":\s*"(\d+)', txt)
             if m:
                 delay = max(delay, float(m.group(1)) + 1)
+            if not batch and delay > 10:   # interactive: don't keep the doctor waiting; rules answer instead
+                STATS["errors"] += 1
+                raise RuntimeError("HTTPStatusError 429: rate limited")
             STATS["retries"] += 1
             time.sleep(delay)
             continue

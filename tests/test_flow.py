@@ -409,3 +409,15 @@ def test_private_enhancement_raises_authorised_amount(cl):
     assert r.status_code == 200, r.text
     t = cl.get("/api/cases/c3/tpa").json()
     assert t["approved"] > before and any(a["kind"].startswith("Enhancement") for a in t["approvals"])
+
+
+def test_demo_reset_makes_no_ai_calls_even_with_a_key(cl, monkeypatch):
+    from app import llm
+    monkeypatch.setenv("GEMINI_API_KEY", "test-not-a-real-key"); monkeypatch.setenv("CV_LLM_PROVIDER", "gemini")
+    monkeypatch.delenv("CV_AI_OFF", raising=False)
+    assert llm.enabled()
+    def boom(*a, **k):
+        raise AssertionError("seed must not call the AI")
+    monkeypatch.setattr(llm, "_gemini_native", boom)
+    seed.reset()
+    assert len(cl.get("/api/cases", headers=D).json()) == 9 and llm.enabled()

@@ -21,6 +21,7 @@ from pathlib import Path
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 os.environ.setdefault("CV_LLM_CACHE", str(Path(__file__).parent / "llm_cache.json"))
 os.environ["CV_AI_OFF"] = "1"   # rules path by default; the AI comparison switches it on explicitly
+os.environ.setdefault("CV_AI_BATCH", "1")   # evals: patient retries and long timeouts (the app fails fast instead)
 
 from app import drafts, engine, llm, parser, rounds  # noqa: E402
 from app import packages as P  # noqa: E402

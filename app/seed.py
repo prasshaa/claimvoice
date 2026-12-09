@@ -242,8 +242,11 @@ def _seed_signoffs(c: dict) -> None:
 
 
 def reset() -> None:
+    from . import llm
     db.wipe()
-    for c in build():
+    with llm.offline():   # the demo ward is built by the rules parser: identical with or without an AI key, and no AI calls
+        cases = build()
+    for c in cases:
         db.put(c)
     db.audit(None, "system", "ClaimVoice", "Demo data loaded", "9 demo patients")
     db.meta("seeded", db.iso())
