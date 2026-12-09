@@ -17,21 +17,86 @@ from .scheme import DISCHARGE_TYPES, ENHANCEMENT_REASONS, PMJAY, STANDARD_QUERIE
 log = logging.getLogger("claimvoice")
 
 
+EMPTY = (None, "", [], {})
+# Items on the "what to say" checklist: these always come from the rules parser. The AI may only fill one
+# the rules left empty when the dictation itself supports it (see _supported); it can never mark an item
+# present that the rules found missing on its own say-so.
+CHECKLIST_KEYS = ("history", "vitals", "plan", "room_type", "los_days", "procedure", "labs")
+ROOM_WORDS = ("icu", "hdu", "ccu", "iccu", "ward", "intensive", "high dependency", "private room", "semi private", "general")
+
+
+def _nums(x) -> set[str]:
+    return set(re.findall(r"\d+(?:\.\d+)?", str(x)))
+
+
+def _supported(key: str, value, text: str) -> bool:
+    """Is an AI-proposed value for a checklist item actually backed by the words in the dictation?"""
+    low = text.lower()
+    if key == "room_type":
+        return any(w in low for w in ROOM_WORDS) and any(w in str(value).lower() for w in ROOM_WORDS)
+    if key in ("vitals",):
+        return isinstance(value, dict) and all(_nums(v) and _nums(v) <= _nums(text) for v in value.values() if v not in EMPTY)
+    if key == "labs.one":  # a single lab value
+        n = _nums(value)
+        if n:
+            return n <= _nums(text)
+        return any(w in low for w in str(value).lower().split() if len(w) > 3)
+    return False  # history, plan, los_days, procedure: rules only (AI tends to write these from the findings)
+
+
+def hybrid(text: str, base: dict, ai: dict) -> tuple[dict, list]:
+    """Merge rules + AI into one set of fields. Rules first; AI assists with diagnosis wording, age/sex
+    (Hindi/Telugu kin words) and values the rules missed but the text supports. Returns (fields, notes)."""
+    f = {k: dict(v) for k, v in base.items()}
+    notes = []
+
+    def take(k, v, why):
+        f[k] = {**v, "source": f"AI ({why})"}
+        notes.append(f"{k}: AI ({why})")
+
+    # Diagnosis: use the AI wording when the rules found none, or when the rules' diagnosis matches no package.
+    rd, ad = fv(base, "diagnosis"), fv(ai, "diagnosis")
+    if ad not in EMPTY:
+        rules_pkgs = suggest(base, text, fv(base, "sex")) if rd not in EMPTY else []
+        if rd in EMPTY or not rules_pkgs:
+            take("diagnosis", ai["diagnosis"], "rules heard no diagnosis" if rd in EMPTY else "rules diagnosis matched no package")
+            if fv(ai, "icd10") not in EMPTY:
+                f["icd10"] = {**ai["icd10"], "source": "AI"}
+    for k in ("age", "sex"):
+        if fv(base, k) in EMPTY and fv(ai, k) not in EMPTY:
+            if k == "age" and not (_nums(fv(ai, k)) <= _nums(text)):
+                continue
+            take(k, ai[k], "rules missed it")
+    for k in ("icd10", "medications", "justification", "estimated_cost"):
+        if fv(base, k) in EMPTY and fv(ai, k) not in EMPTY and k not in f.get("_locked", ()):
+            if k == "estimated_cost" and not (_nums(fv(ai, k)) & _nums(text)):
+                continue
+            f[k] = {**ai[k], "source": "AI"}
+    # Checklist items: rules value stands; AI fills an empty one only when the words are in the dictation.
+    for k in ("vitals", "room_type"):
+        if fv(base, k) in EMPTY and fv(ai, k) not in EMPTY and _supported(k, fv(ai, k), text):
+            take(k, ai[k], "rules missed it; values are in the dictation")
+    rl, al = fv(base, "labs") or {}, fv(ai, "labs") or {}
+    if isinstance(al, dict):
+        extra = {k: v for k, v in al.items() if v not in EMPTY and k not in rl and _supported("labs.one", v, text)}
+        if extra:
+            f["labs"] = {**(base.get("labs") or {}), "value": {**rl, **extra}}
+            notes.append("labs: AI added " + ", ".join(sorted(extra)) + " (values are in the dictation)")
+    return f, notes
+
+
 def structure(text: str) -> tuple[dict, list, str, str | None]:
-    """AI path when a key is configured, offline parser otherwise or when the AI call fails."""
+    """One path: the rules parser always runs (and is the offline fallback). With a key, the AI assists
+    (hybrid): diagnosis wording, Hindi/Telugu words, values the rules missed that the text supports."""
     base = parser.parse(text)
     if llm.enabled():
         try:
             r = llm.structure(text)
-            f = r["fields"]
-            for k, v in base["fields"].items():  # fill anything the AI left empty from the rules parser
-                if (f.get(k) or {}).get("value") in (None, "", [], {}) and v.get("value") not in (None, "", [], {}):
-                    f[k] = {**v, "source": (v.get("source") or "") + " (rules)"}
-            if isinstance((f.get("labs") or {}).get("value"), dict) and base["fields"]["labs"]["value"]:
-                f["labs"]["value"] = {**base["fields"]["labs"]["value"], **f["labs"]["value"]}
-            return f, r["flags"] + [x for x in base["flags"] if x["original"] not in {y["original"] for y in r["flags"]}], "ai", None
+            f, _notes = hybrid(text, base["fields"], r["fields"])
+            flags = base["flags"] + [x for x in r["flags"] if x["original"] not in {y["original"] for y in base["flags"]}]
+            return f, flags, "hybrid", None
         except Exception as e:  # network, quota, bad JSON: never break the flow
-            log.warning("AI structuring failed, using offline parser: %s", e)
+            log.warning("AI assist failed, using the offline parser: %s", e)
             return base["fields"], base["flags"], "offline", f"AI unavailable ({e}); used the offline parser"
     return base["fields"], base["flags"], "offline", None
 
@@ -98,7 +163,7 @@ def preauth_dictate(case: dict, text: str, item: str | None = None) -> dict:
     return case["preauth"]
 
 
-def set_package(case: dict, code: str, bed: str | None, days: int | None) -> dict:
+def set_package(case: dict, code: str, bed: str | None, days: int | None, extra: list[str] | None = None) -> dict:
     p = P.get(code)
     if not p:
         raise Blocked("Unknown package code")
@@ -107,11 +172,25 @@ def set_package(case: dict, code: str, bed: str | None, days: int | None) -> dic
     elif bed not in P.BED_RATES:
         bed = "ward"
     amt = P.amount_for(code, bed, days)
-    case["package"] = {"code": code, "bed": bed, "days": int(days) if days else None, "amount": amt["total"], "basis": amt["basis"], "confirmed": True}
+    if extra is None:  # keep extra procedures already chosen unless the caller sends a new list
+        extra = [x["code"] for x in (case.get("package") or {}).get("lines", [])[1:] if x["code"] != code] if (case.get("package") or {}).get("lines") else []
+    primary = {"code": code, "amount": amt["total"], "basis": amt["basis"]}
+    try:
+        combo = P.combine(primary, extra, case.get("payer", "PM-JAY"))
+    except ValueError as e:
+        raise Blocked(str(e)) from None
+    case["package"] = {"code": code, "bed": bed, "days": int(days) if days else None, "amount": combo["total"], "basis": amt["basis"], "confirmed": True}
+    if len(combo["lines"]) > 1:
+        case["package"].update(lines=combo["lines"], rule=combo["rule"], primary_amount=amt["total"],
+                               basis=f"{len(combo['lines'])} procedures · {combo['rule']}")
+        case["package"]["code"] = combo["lines"][0]["code"] if case.get("payer", "PM-JAY") == "PM-JAY" else code
+        if case["package"]["code"] != code:  # costliest procedure becomes the primary package
+            case["package"]["bed"], case["package"]["days"] = None, int(days) if days else None
     if case.get("preauth"):
         pr = case["preauth"]
-        res = run_checks(pr["fields"], p["say"], pr["text"], [x for x in pr["flags"] if x["type"] == "suggestion"])
-        pr.update(res); pr["say"] = say_items(res["fields"], p["say"])
+        say = P.get(case["package"]["code"])["say"]
+        res = run_checks(pr["fields"], say, pr["text"], [x for x in pr["flags"] if x["type"] == "suggestion"])
+        pr.update(res); pr["say"] = say_items(res["fields"], say)
     return case["package"]
 
 
@@ -141,6 +220,8 @@ def tms_preauth(case: dict) -> list[dict]:
             ("Care team", f"{pt['doctor']} · HPR ID {pt.get('doctor_hpr', '')} · Reg. {pt.get('doctor_reg', '')}")]},
         {"title": "Finance", "rows": [
             ("Package amount", f"₹{int(pk.get('amount') or 0):,}"), ("Basis", pk.get("basis", "")),
+            *([("Procedures (multiple packages)", "; ".join(f"{x['code']} {x['name']}: ₹{x['rate']:,} × {x['share']}% = ₹{x['payable']:,}"
+                                                            for x in pk["lines"]))] if pk.get("lines") else []),
             ("Expected stay", f"{pk.get('days') or fv(f, 'los_days') or '-'} days"),
             ("Hospital estimate (dictated)", f"₹{fv(f, 'estimated_cost'):,}" if fv(f, "estimated_cost") else "")]},
     ]

@@ -4,7 +4,7 @@ import os
 import tempfile
 
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
-for _k in ("OPENAI_API_KEY", "GEMINI_API_KEY", "OPENAI_BASE_URL"):  # tests never call a real AI
+for _k in ("OPENAI_API_KEY", "GEMINI_API_KEY", "OPENAI_BASE_URL", "CV_GEMINI_KEY_FILE", "CV_LLM_PROVIDER", "GCP_SA_KEY_JSON", "CV_LLM_CACHE"):  # tests never call a real AI
     os.environ.pop(_k, None)
 
 import pytest  # noqa: E402
@@ -314,3 +314,98 @@ def test_vertex_provider_request_and_fallback(cl, monkeypatch):
         assert False
     except RuntimeError as e:
         assert "403" in str(e) and "TOKEN" not in str(e) and "SECRET" not in str(e)
+
+
+def test_multiple_packages_pmjay_rules(cl):
+    r = cl.post("/api/cases/c1/package", json={"code": "SG039C", "extra": ["SG017B", "SO010A"]}, headers=D)
+    assert r.status_code == 200, r.text
+    pk = cl.get("/api/cases/c1").json()["package"]
+    assert [(x["code"], x["share"], x["payable"]) for x in pk["lines"]] == [("SG039C", 100, 31100), ("SG017B", 50, 10000), ("SO010A", 25, 5000)]
+    assert pk["amount"] == 46100 and pk["code"] == "SG039C" and "100%" in pk["rule"]
+    b = cl.get("/api/cases/c1/fhir/preauth.json").json()
+    claim = next(e["resource"] for e in b["bundle"]["entry"] if e["resource"]["resourceType"] == "Claim") if "bundle" in b else None
+    if claim:
+        assert [i["net"]["value"] for i in claim["item"]] == [31100, 10000, 5000] and claim["total"]["value"] == 46100
+    # keeping the extras when only the bed/days change
+    assert cl.post("/api/cases/c1/package", json={"code": "SG039C"}, headers=D).status_code == 200
+    assert len(cl.get("/api/cases/c1").json()["package"]["lines"]) == 3
+    # medical + surgical, and two medical packages, are refused
+    bad = cl.post("/api/cases/c1/package", json={"code": "MG059A", "bed": "hdu", "days": 3, "extra": ["SG017B"]}, headers=D)
+    assert bad.status_code in (400, 409) and "medical and surgical" in bad.json()["detail"]
+    bad = cl.post("/api/cases/c1/package", json={"code": "MG059A", "bed": "hdu", "days": 3, "extra": ["MG017A"]}, headers=D)
+    assert bad.status_code in (400, 409) and "One medical package" in bad.json()["detail"]
+    # clearing the extras goes back to a single package
+    assert cl.post("/api/cases/c1/package", json={"code": "MG059A", "bed": "hdu", "days": 3, "extra": []}, headers=D).status_code == 200
+    pk = cl.get("/api/cases/c1").json()["package"]
+    assert not pk.get("lines") or len(pk["lines"]) == 1
+
+
+def test_multiple_procedures_private_payer_full_rate():
+    from app import packages as P
+    out = P.combine({"code": "SG039C", "amount": 31100, "basis": "x"}, ["SG017B"], payer="HDFC ERGO")
+    assert [x["share"] for x in out["lines"]] == [100, 100] and out["total"] == 51100
+
+
+def test_private_tpa_end_to_end_new_patient(cl):
+    """Fresh private patient: register → policy check → terms → cashless request → approval → enhancement → discharge →
+    final bill → discharge authorisation → patient share collected → insurer settlement (all payer steps simulated)."""
+    cid = cl.post("/api/cases", json={"name": "Kiran Reddy", "age": 45, "sex": "M", "bed": "Room 310", "doctor": "prasad", "payer": "Star Health",
+                                      "card_hint": "STAR-FHO-5555-0001"}, headers=D).json()["id"]
+    assert cl.post(f"/api/cases/{cid}/eligibility", json={"card_id": "STAR-FHO-5555-0001"}, headers=D).status_code == 200
+    r = cl.post(f"/api/cases/{cid}/tpa/terms", json={"sum_insured": 500000, "room_limit": 5000, "room_type": "Private room", "room_rate": 6000,
+                                                      "copay_pct": 10, "tpa_name": "Medi Assist (demo)"}, headers=D)
+    assert r.status_code == 200, r.text
+    t = cl.get(f"/api/cases/{cid}/tpa").json()["terms"]
+    assert t["balance_si"] == 500000 and t["copay_pct"] == 10
+    assert cl.post(f"/api/cases/{cid}/tpa/terms", json={"copay_pct": 80}, headers=D).status_code == 400
+    cl.post(f"/api/cases/{cid}/preauth", json={"text": "45 year old male, Kiran Reddy, gall stones with recurrent biliary colic for 3 months, USG shows multiple calculi, "
+                                                       "plan laparoscopic cholecystectomy tomorrow, stay 3 days, estimated cost 90000 rupees. BP 130/80, pulse 84."}, headers=DRP)
+    c = cl.get(f"/api/cases/{cid}").json()
+    assert c["package"]["code"] == "SG039C", c["package"]
+    for d in c["checklists"]["preauth"]["items"]:
+        if d["status"] not in ("done", "uploaded"):
+            up(cl, cid, d["id"])
+    assert sign(cl, cid, "preauth", DRP).status_code == 200
+    r = cl.post(f"/api/cases/{cid}/ready", headers=D)
+    assert r.status_code == 200, r.text
+    r = cl.post(f"/api/cases/{cid}/send", json={"action": "preauth", "outcome": "approve"}, headers=D).json()
+    assert r["stage"] == "in_treatment" and "Cashless approved" in r["stage_label"]
+    first = cl.get(f"/api/cases/{cid}/tpa").json()["approved"]
+    assert first > 0
+    # discharge, final bill, discharge authorisation
+    cl.post(f"/api/cases/{cid}/discharge", json={"text": "Post-op day 2, wound healthy, tolerating diet, afebrile. Condition at discharge stable. "
+                                                         "Discharge on paracetamol and pantoprazole. Follow up after 1 week for suture removal.",
+                                                "surgery_date": __import__("app.db", fromlist=["x"]).iso()[:10]}, headers=DRP)
+    assert sign(cl, cid, "discharge", DRP).status_code == 200
+    bill = {"items": {"room": 18000, "nursing": 4000, "ot": 20000, "surgeon": 25000, "consult": 3000, "investigations": 8000, "medicines": 12000},
+            "days": 3, "room_rate": 6000, "non_payable": [{"item": "Admission kit", "amount": 500}]}
+    se = cl.post(f"/api/cases/{cid}/tpa/bill", json=bill, headers=D).json()["settlement"]
+    assert se["total"] == 90500 and se["proportionate"] == round(70000 * (1 - 5000 / 6000))
+    assert se["insurer"] + se["patient"] == se["total"]
+    r = cl.post(f"/api/cases/{cid}/send", json={"action": "discharge"}, headers=D)
+    assert r.status_code == 200, r.text
+    assert cl.post(f"/api/cases/{cid}/send", json={"action": "claim"}, headers=D).json()["stage"] == "claim_submitted"
+    assert cl.post(f"/api/cases/{cid}/tpa/terms", json={"copay_pct": 0}, headers=D).status_code == 409
+    r = cl.post(f"/api/cases/{cid}/send", json={"action": "discharge_auth"}, headers=D).json()
+    assert r["stage"] == "claim_approved" and r["case"]["claim"]["patient_payable"] == se["patient"]
+    # settlement needs the patient share first
+    assert cl.post(f"/api/cases/{cid}/send", json={"action": "payment"}, headers=D).status_code == 409
+    assert cl.post(f"/api/cases/{cid}/tpa/collect", json={"mode": "UPI", "receipt": "R-1001"}, headers=D).status_code == 200
+    r = cl.post(f"/api/cases/{cid}/send", json={"action": "payment"}, headers=D).json()
+    assert r["stage"] == "paid" and r["case"]["claim"]["settlement"]["utr"].startswith("SIM-UTR-")
+    assert cl.get(f"/api/cases/{cid}/tpa").json()["terms"]["balance_si"] == 500000 - se["insurer"]
+    acts = [a["action"] for a in cl.get(f"/api/audit?case={cid}").json()]
+    assert "Patient share collected" in acts and any("Settlement" in a for a in acts)
+
+
+def test_private_enhancement_raises_authorised_amount(cl):
+    c = cl.get("/api/cases/c3").json()
+    before = cl.get("/api/cases/c3/tpa").json()["approved"]
+    r = cl.post("/api/cases/c3/enhancement", json={"text": "Platelets dropped to 18000, needs 2 more days and platelet transfusion."}, headers=DR)
+    assert r.status_code == 200, r.text
+    up(cl, "c3", "enh_photo")
+    assert sign(cl, "c3", "enhancement").status_code == 200
+    r = cl.post("/api/cases/c3/send", json={"action": "enhancement", "outcome": "approve"}, headers=D)
+    assert r.status_code == 200, r.text
+    t = cl.get("/api/cases/c3/tpa").json()
+    assert t["approved"] > before and any(a["kind"].startswith("Enhancement") for a in t["approvals"])

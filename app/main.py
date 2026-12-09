@@ -268,7 +268,12 @@ def eligibility(cid: str, body: EligIn, request: Request):
     c = load(cid)
     if c["payer"] != "PM-JAY":
         card = {"card_id": body.card_id, "name": c["patient"]["name"], "age": c["patient"]["age"], "sex": c["patient"]["sex"], "active": True, "wallet": 0, "abha": ""}
-        c["eligibility"] = {"status": "verified", "card": card, "method": "policy", "method_label": "Policy card + photo ID checked", "at": db.iso()}
+        if not body.card_id.strip():
+            raise HTTPException(400, "Enter the policy / member ID")
+        label = body.method if body.method in ("Policy card + photo ID", "TPA portal lookup (simulated)") else "Policy card + photo ID"
+        c["eligibility"] = {"status": "verified", "card": card, "method": "policy", "method_label": label + " checked", "at": db.iso()}
+        c["patient"]["policy"] = body.card_id.strip()
+        tpa.terms(c)["policy_no"] = body.card_id.strip()
     else:
         card = bis.find(body.card_id)
         if not card:
@@ -402,6 +407,7 @@ class PackageIn(BaseModel):
     code: str
     bed: str | None = None
     days: int | None = None
+    extra: list[str] | None = None  # more procedures in the same OT session (multiple surgical packages)
 
 
 @app.post("/api/cases/{cid}/package")
@@ -410,10 +416,11 @@ def package(cid: str, body: PackageIn, request: Request):
     c = load(cid)
     if c["stage"] not in ("registered", "eligible", "preauth_ready", "preauth_query"):
         raise Blocked("The package is locked once pre-auth is approved. Use an enhancement to add a procedure or change the bed.")
-    pk = drafts.set_package(c, body.code, body.bed, body.days)
+    pk = drafts.set_package(c, body.code, body.bed, body.days, body.extra)
     if c["stage"] == "preauth_ready":
         c["stage"] = "eligible"
-    db.audit(cid, role, user, "Package confirmed", f"{pk['code']} · {pk['basis']}")
+    db.audit(cid, role, user, "Package confirmed", f"{pk['code']} · {pk['basis']}" +
+             ("".join(f" | {x['code']} {x['share']}% = ₹{x['payable']:,}" for x in pk.get("lines", []))))
     return save(c)
 
 
@@ -654,6 +661,60 @@ class BillIn(BaseModel):
     room_rate: int | None = None
 
 
+class TermsIn(BaseModel):
+    tpa_name: str | None = None
+    policy_no: str | None = None
+    sum_insured: int | None = None
+    balance_si: int | None = None
+    room_limit: int | None = None
+    room_type: str | None = None
+    room_rate: int | None = None
+    copay_pct: int | None = None
+    email: str | None = None
+
+
+@app.post("/api/cases/{cid}/tpa/terms")
+def tpa_terms(cid: str, body: TermsIn, request: Request):
+    """Desk enters the policy terms read from the policy schedule / TPA card (sum insured, room-rent limit, co-pay)."""
+    role, user = who(request, "desk")
+    c = _private(cid)
+    if c["stage"] in ("claim_submitted", "claim_approved", "paid"):
+        raise Blocked("Policy terms are locked once the final bill is sent.")
+    t = tpa.terms(c)
+    ch = {k: v for k, v in body.model_dump().items() if v is not None}
+    for k in ("sum_insured", "balance_si", "room_limit", "room_rate"):
+        if k in ch and ch[k] < 0:
+            raise HTTPException(400, f"{k} cannot be negative")
+    if "copay_pct" in ch and not 0 <= ch["copay_pct"] <= 50:
+        raise HTTPException(400, "Co-pay must be between 0 and 50%")
+    if "sum_insured" in ch and "balance_si" not in ch and t["balance_si"] == t["sum_insured"]:
+        ch["balance_si"] = ch["sum_insured"]
+    t.update({k: (v.strip()[:80] if isinstance(v, str) else v) for k, v in ch.items()})
+    if c["stage"] in ("registered", "eligible", "preauth_ready"):
+        t.pop("estimate", None)    # estimate not sent yet: recompute with the new room rate
+    db.audit(cid, role, user, "Policy terms updated", ", ".join(f"{k}={v}" for k, v in ch.items()))
+    return save(c)
+
+
+class CollectIn(BaseModel):
+    receipt: str = ""
+    mode: str = "UPI"   # Cash | UPI | Card
+
+
+@app.post("/api/cases/{cid}/tpa/collect")
+def tpa_collect(cid: str, body: CollectIn, request: Request):
+    """Desk records the patient's share collected at discharge (hospital receipt; not a payment ClaimVoice takes)."""
+    role, user = who(request, "desk")
+    c = _private(cid)
+    cl = c.get("claim") or {}
+    if c["stage"] != "claim_approved" or cl.get("patient_payable") is None:
+        raise Blocked("Record the patient's share after the insurer's discharge authorisation.")
+    cl["patient_collected"] = {"at": db.iso(), "amount": int(cl["patient_payable"]), "receipt": body.receipt.strip()[:40] or f"RCPT-{cid.upper()}",
+                               "mode": body.mode if body.mode in ("Cash", "UPI", "Card") else "UPI"}
+    db.audit(cid, role, user, "Patient share collected", f"₹{int(cl['patient_payable']):,} by {cl['patient_collected']['mode']} · receipt {cl['patient_collected']['receipt']}")
+    return save(c)
+
+
 @app.post("/api/cases/{cid}/tpa/bill")
 def tpa_bill(cid: str, body: BillIn, request: Request):
     role, user = who(request, "desk")
@@ -663,7 +724,10 @@ def tpa_bill(cid: str, body: BillIn, request: Request):
     items = {k: max(0, int(v)) for k, v in body.items.items() if k in tpa.HEAD_LABEL}
     nonpay = [{"item": str(x.get("item", ""))[:80], "amount": max(0, int(x.get("amount") or 0))} for x in body.non_payable if str(x.get("item", "")).strip()]
     t = tpa.terms(c)
+    t.setdefault("estimate", tpa.estimate(c))   # keep the estimate as sent before the room rate changes
     t["final_bill"] = {"items": items, "non_payable": nonpay, "days": max(1, body.days), "room_rate": body.room_rate or t["room_rate"], "at": db.iso()}
+    if body.room_rate:
+        t["room_rate"] = body.room_rate             # the room actually billed
     se = tpa.settle(c)
     c.setdefault("claim", {})["bill_amount"] = se["total"]
     db.audit(cid, role, user, "Final bill entered", f"Bill ₹{se['total']:,} → insurer ₹{se['insurer']:,}, patient ₹{se['patient']:,}")

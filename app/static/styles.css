@@ -95,3 +95,6 @@ tr.insurer td { font-weight: 600; }
 .np input.npa { flex: 0 0 110px; }
 table.cmp th, table.cmp td { text-align: center; }
 table.cmp td:first-child, table.cmp th:first-child { text-align: left; }
+table.cmp td.hy { background: rgba(16,185,129,.07); }
+table.cmp { font-size: 12.5px; }
+table.cmp td:first-child { min-width: 170px; }

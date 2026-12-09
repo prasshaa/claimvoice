@@ -113,6 +113,7 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         pk = case.get("package") or {}
         el += [Paragraph("Finance", st["h2"]), _kv([
             ("Package", f"{pk.get('code', '')} {(P.get(pk.get('code')) or {}).get('name', '')}"), ("Basis", pk.get("basis", "")),
+            *([("Procedures", "; ".join(f"{x['code']} ₹{x['rate']:,} × {x['share']}% = ₹{x['payable']:,}" for x in pk["lines"]))] if pk.get("lines") else []),
             ("Amount claimed", f"₹{int(cl.get('claimed') or pk.get('amount') or 0):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
             ("Hospital bill amount", f"₹{int(cl.get('bill_amount') or 0):,}"), ("Late submission justification", cl.get("late_justification", "")),
             ("Approved", f"₹{int(cl['approved']):,}" if cl.get("approved") is not None else "Pending"), ("Deduction reason", cl.get("reason", ""))], st)]
@@ -229,8 +230,13 @@ def fhir_bundle(case: dict, kind: str) -> dict:
                         "content": [{"attachment": {"contentType": d.get("type", "application/octet-stream"), "title": d.get("name", did), "size": size,
                                      "url": f"/api/cases/{case['id']}/documents/{did}/file"}}]}})
         docs.append({"id": did, "size": size, "ok": size <= MAX_DOC})
-    items = [{"sequence": 1, "productOrService": {"coding": [{"system": "https://pmjay.gov.in/hbp-2022", "code": pk.get("code", ""), "display": p.get("name", "")}]},
-              "unitPrice": {"value": int(pk.get("amount") or 0), "currency": "INR"}}]
+    if pk.get("lines"):
+        items = [{"sequence": i, "productOrService": {"coding": [{"system": "https://pmjay.gov.in/hbp-2022", "code": x["code"], "display": x["name"]}]},
+                  "unitPrice": {"value": int(x["rate"]), "currency": "INR"}, "factor": x["share"] / 100,
+                  "net": {"value": int(x["payable"]), "currency": "INR"}} for i, x in enumerate(pk["lines"], start=1)]
+    else:
+        items = [{"sequence": 1, "productOrService": {"coding": [{"system": "https://pmjay.gov.in/hbp-2022", "code": pk.get("code", ""), "display": p.get("name", "")}]},
+                  "unitPrice": {"value": int(pk.get("amount") or 0), "currency": "INR"}}]
     if kind == "enhancement":
         for i, e in enumerate([e for e in case.get("enhancements", []) if e["status"] in ("draft", "submitted")], start=2):
             items.append({"sequence": i, "productOrService": {"text": f"Enhancement {e['id']}: {e['basis']}"}, "unitPrice": {"value": int(e["amount_delta"]), "currency": "INR"}})
@@ -242,7 +248,7 @@ def fhir_bundle(case: dict, kind: str) -> dict:
              "careTeam": [{"sequence": 1, "provider": {"reference": f"urn:uuid:{ids['prac']}"}}],
              "supportingInfo": [{"sequence": i + 1, "category": {"text": "attachment"}, "valueReference": {"reference": e["fullUrl"]}}
                                 for i, e in enumerate(x for x in entries if x["resource"]["resourceType"] == "DocumentReference")],
-             "item": items, "total": {"value": sum(i["unitPrice"]["value"] for i in items), "currency": "INR"}}
+             "item": items, "total": {"value": sum(i.get("net", i["unitPrice"])["value"] for i in items), "currency": "INR"}}
     if kind == "claim":
         claim["total"]["value"] = int((case.get("claim") or {}).get("claimed") or pk.get("amount") or 0)
     entries.insert(0, {"fullUrl": f"urn:uuid:{ids['claim']}", "resource": claim})

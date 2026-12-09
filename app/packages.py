@@ -228,5 +228,40 @@ def amount_for(code: str, bed: str | None, days: int | None) -> dict:
     return {"rate": p["amount"], "days": None, "total": p["amount"], "basis": f"Fixed package rate ₹{p['amount']:,}"}
 
 
+MULTI_RULE = ("PM-JAY / HBP 2.2: in one OT session the costliest surgical package is paid at 100%, the 2nd at 50%, the 3rd and later at 25%. "
+              "Medical and surgical packages cannot be booked together (except HBP add-on procedures; exceptional cases need SHA approval), "
+              "and one medical package is booked per admission.")
+
+
+def combine(primary: dict, extra_codes: list[str], payer: str = "PM-JAY") -> dict:
+    """Primary package (already priced) plus extra procedures. Returns {lines, total, rule}; raises ValueError on a rule break."""
+    codes = [primary["code"]] + [c for c in extra_codes if c and c != primary["code"]]
+    if len(codes) != len(set(codes)):
+        raise ValueError("The same package is listed twice.")
+    for c in codes:
+        if c not in PACKAGES:
+            raise ValueError(f"Unknown package code {c}")
+    types = {PACKAGES[c]["type"] for c in codes}
+    if len(codes) > 1 and types == {"M", "S"}:
+        raise ValueError("PM-JAY does not allow medical and surgical packages together (HBP 2.2). Book the surgical package(s) only; "
+                         "an exceptional combination needs an SHA request outside ClaimVoice.")
+    if len(codes) > 1 and types == {"M"}:
+        raise ValueError("One medical package per admission under PM-JAY: pick the main condition and mention the others in the notes.")
+    lines = [{"code": primary["code"], "name": PACKAGES[primary["code"]]["name"], "rate": primary["amount"], "basis": primary["basis"]}]
+    lines += [{"code": c, "name": PACKAGES[c]["name"], "rate": PACKAGES[c]["amount"], "basis": f"Fixed package rate ₹{PACKAGES[c]['amount']:,}"}
+              for c in codes[1:]]
+    if payer == "PM-JAY" and len(lines) > 1:
+        lines.sort(key=lambda x: -x["rate"])
+        for i, ln in enumerate(lines):
+            ln["share"] = 100 if i == 0 else 50 if i == 1 else 25
+            ln["payable"] = ln["rate"] * ln["share"] // 100
+        rule = "100% / 50% / 25% (HBP 2.2 multiple surgical procedures)"
+    else:
+        for ln in lines:
+            ln["share"], ln["payable"] = 100, ln["rate"]
+        rule = "Each procedure at its rate; the private insurer pays against the itemised bill, subject to the policy" if len(lines) > 1 else ""
+    return {"lines": lines, "total": sum(x["payable"] for x in lines), "rule": rule}
+
+
 def public_list() -> list[dict]:
     return [{k: v for k, v in p.items() if k != "say"} | {"fully_modelled": c in FULLY_MODELLED} for c, p in PACKAGES.items()]

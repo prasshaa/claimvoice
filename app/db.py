@@ -29,7 +29,8 @@ def iso(t: dt.datetime | None = None) -> str:
 def parse(s: str | None) -> dt.datetime | None:
     if not s:
         return None
-    return dt.datetime.fromisoformat(s)
+    t = dt.datetime.fromisoformat(s)
+    return t if t.tzinfo else t.replace(tzinfo=IST)   # a bare date / naive time is hospital (IST) time
 
 
 def ist(s: str | None) -> str:

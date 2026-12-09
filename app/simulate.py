@@ -22,7 +22,7 @@ def _ref(case: dict, kind: str) -> str:
 def _log(case: dict, action: str, outcome: str, detail: str, role: str, actor: str, workflow: str) -> dict:
     e = {"at": db.iso(), "action": action, "outcome": outcome, "detail": detail, "ref": _ref(case, "TPA" if workflow == "private" else workflow), "workflow": workflow}
     case.setdefault("tms", []).append(e)
-    db.audit(case["id"], role, actor, f"Simulated TMS: {action} → {outcome}", f"{e['ref']} · {detail}")
+    db.audit(case["id"], role, actor, f"Simulated {'insurer/TPA' if workflow == 'private' else 'TMS'}: {action} → {outcome}", f"{e['ref']} · {detail}")
     return e
 
 
@@ -55,6 +55,9 @@ def submit_preauth(case: dict, outcome: str, role: str, actor: str) -> dict:
     if b:
         raise Blocked("Not ready: " + b[0])
     if case["stage"] == "preauth_ready":
+        if case["payer"] != "PM-JAY":   # freeze the estimate that went with the cashless request
+            from . import tpa
+            tpa.terms(case)["estimate"] = tpa.estimate(case)
         move(case, "preauth_submitted", role, actor, "Pre-auth submitted (simulated)")
     return decide_preauth(case, outcome, role, actor)
 
@@ -128,6 +131,11 @@ def submit_enhancement(case: dict, outcome: str, role: str, actor: str) -> dict:
             pk["bed"] = e["bed_to"]
         pk["amount"] = int(pk.get("amount") or 0) + int(e["amount_delta"])
         pk["basis"] = (pk.get("basis") or "") + f" + enhancement {e['id']} ({e['basis']})"
+        if case["payer"] != "PM-JAY":  # cashless: the insurer raises the authorised amount (interim enhancement)
+            from . import tpa
+            tpa.terms(case).setdefault("approvals", []).append({"at": db.iso(), "amount": int(e["amount_delta"]),
+                                                                 "kind": f"Enhancement {e['id']} approved", "ref": _ref(case, "ENH")})
+            case["approved_amount"] = tpa.approved(case)
         for k in ("enh_photo",):  # photo is per enhancement
             case.get("documents", {}).pop(k, None)
         return _log(case, f"Enhancement {e['id']}", "Approved", f"+₹{e['amount_delta']:,}: {e['basis']}", role, actor, "13")
@@ -150,7 +158,7 @@ def update_discharge(case: dict, role: str, actor: str) -> dict:
     if oe and oe["status"] == "draft":
         oe["status"] = "withdrawn"
     move(case, "discharged", role, actor, f"Discharge updated ({d['type']})")
-    return _log(case, "Discharge update", "Recorded", d["summary"].get("Discharge type", ""), role, actor, "15")
+    return _log(case, "Discharge update", "Recorded", d["summary"].get("Discharge type", ""), role, actor, "15" if case["payer"] == "PM-JAY" else "private")
 
 
 def submit_claim(case: dict, outcome: str, role: str, actor: str) -> dict:
@@ -253,6 +261,19 @@ def discharge_authorisation(case: dict, outcome: str, role: str, actor: str) -> 
 def mark_paid(case: dict, role: str, actor: str) -> dict:
     if case["stage"] not in ("claim_approved", "deducted"):
         raise Blocked("Nothing to pay yet.")
+    if case["payer"] != "PM-JAY":  # cashless settlement: patient share collected at discharge, insurer pays the hospital
+        from . import tpa
+        cl = case["claim"]
+        if int(cl.get("patient_payable") or 0) > 0 and not cl.get("patient_collected"):
+            raise Blocked(f"Record the patient's share (₹{int(cl['patient_payable']):,}) collected at discharge first.")
+        amt = int(cl.get("approved") or 0)
+        t = tpa.terms(case)
+        t["balance_si"] = max(0, int(t["balance_si"]) - amt)
+        cl["settlement"] = {"at": db.iso(), "utr": f"SIM-UTR-{case['id'].upper()}-{len(case.get('tms', [])) + 1:02d}", "amount": amt,
+                            "patient": int(cl.get("patient_payable") or 0), "deductions": cl.get("reason", "")}
+        move(case, "paid", "payer", f"Simulated {case['payer']}", f"Settled ₹{amt:,} to the hospital ({cl['settlement']['utr']})")
+        return _log(case, "Settlement", "Paid to hospital", f"₹{amt:,} · {cl['settlement']['utr']} · balance sum insured now ₹{t['balance_si']:,}",
+                    role, actor, "private")
     amt = int((case.get("claim") or {}).get("approved") or 0)
     move(case, "paid", "payer", "Simulated SHA", f"₹{amt:,} credited")
     return _log(case, "Payment", "Credited", f"₹{amt:,}", role, actor, "15")

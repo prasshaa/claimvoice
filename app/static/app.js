@@ -101,8 +101,8 @@ function shell() {
   bottom.innerHTML = [["#/patients", "Patients"], ["#/rounds", "● Rounds"], ["#/evals", "Evals"]].map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
   const ai = $("#ai");
   ai.className = "chip " + (S.cfg.ai ? "ok" : "");
-  ai.innerHTML = `<span class="dot"></span>${S.cfg.ai ? "AI structuring on" : "Offline parser"}`;
-  ai.title = S.cfg.ai ? `Using ${S.cfg.model}; falls back to the offline parser if the AI is down.` : "No AI key set (GEMINI_API_KEY or OPENAI_API_KEY): the built-in offline parser structures every dictation and splits rounds.";
+  ai.innerHTML = `<span class="dot"></span>${S.cfg.ai ? "Rules + AI assist" : "Offline parser"}`;
+  ai.title = S.cfg.ai ? `Rules parser first; ${S.cfg.model} assists with diagnosis wording and Hindi/Telugu words and splits rounds. The missing-info checklist always comes from the rules. Falls back to the offline parser if the AI is down.` : "No AI key set: the built-in offline parser structures every dictation and splits rounds.";
   $("#hosp").textContent = S.cfg.hospital.name;
 }
 
@@ -224,7 +224,7 @@ async function refreshCase(v2) {
 }
 async function send(btn, action, outcomeId) {
   const outcome = outcomeId ? $("#" + outcomeId).value : "auto";
-  const r = await act(btn, () => api(`/api/cases/${S.v.id}/send`, { body: { action, outcome } }), (r) => `Simulated TMS: ${r.result.action} → ${r.result.outcome} (${r.result.ref})`);
+  const r = await act(btn, () => api(`/api/cases/${S.v.id}/send`, { body: { action, outcome } }), (r) => `Simulated ${r.result.workflow === "private" ? "insurer/TPA" : "TMS"}: ${r.result.action} → ${r.result.outcome} (${r.result.ref})`);
   if (r) refreshCase(r);
 }
 
@@ -235,7 +235,11 @@ function tabOverview(el, v) {
   <div class="card"><h2>Beneficiary check</h2>
     ${el0?.status === "verified" ? `<div class="note ok"><b>Verified</b> · ${esc(el0.method_label)} · ${esc(v.times_ist.eligible || "")}</div>
       <div class="kv" style="margin-top:10px">${[["Name on card", el0.card.name], ["Card ID", el0.card.card_id], ["Age / gender", `${el0.card.age} / ${el0.card.sex}`], ["ABHA", el0.card.abha || "—"], ["Family wallet left", c.payer === "PM-JAY" ? inr(el0.card.wallet) : "n/a (private policy)"]].map(([k, x]) => `<div>${k}</div><div>${esc(x)}</div>`).join("")}</div>`
-    : `<p class="muted">Search the ${c.payer === "PM-JAY" ? "beneficiary registry (demo BIS data)" : "policy"} and verify before the doctor's notes go out. Hint from registration: <span class="mono">${esc(c.card_hint || "none")}</span></p>
+    : c.payer !== "PM-JAY" ? `<p class="muted">Check the ${esc(c.payer)} policy card / e-card and a photo ID before the doctor's notes go out.</p>
+      <div class="grid g2"><div class="field"><label for="polno">Policy / member ID</label><input id="polno" value="${esc(c.card_hint || "")}" placeholder="from the insurer e-card"></div>
+      <div class="field"><label for="polm">Checked by</label><select id="polm"><option>Policy card + photo ID</option><option>TPA portal lookup (simulated)</option></select></div></div>
+      <button class="btn pri" id="pol_go">Verify policy</button> <small class="sim">No insurer call: the desk confirms what it checked</small>`
+    : `<p class="muted">Search the beneficiary registry (demo BIS data) and verify before the doctor's notes go out. Hint from registration: <span class="mono">${esc(c.card_hint || "none")}</span></p>
       <div class="field"><label for="cardq">PM-JAY ID, ABHA or name</label><input id="cardq" value="${esc(c.card_hint || c.patient.name)}" autocomplete="off"></div>
       <div id="cardres" class="stack"></div>
       <div class="field"><label for="meth">How the patient was verified</label><select id="meth"><option value="aadhaar_bio">Aadhaar biometric (fingerprint)</option><option value="otp">Aadhaar OTP</option><option value="face">Face authentication</option><option value="declaration">MS declaration (Aadhaar failed)</option></select></div>
@@ -252,6 +256,11 @@ function tabOverview(el, v) {
     ${(() => { const b = ["discharged"].includes(v.stage) ? v.claim_blockers : ["registered", "eligible", "preauth_ready"].includes(v.stage) ? v.preauth_blockers : [];
       return b.length ? `<ul class="list">${b.map((x) => `<li>• ${esc(x)}</li>`).join("")}</ul>` : `<small class="muted">Nothing blocking at this stage.</small>`; })()}
   </div>`;
+  $("#pol_go", el) && ($("#pol_go", el).onclick = async (e) => {
+    if (!$("#polno").value.trim()) return toast("Enter the policy / member ID.", true);
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/eligibility`, { body: { card_id: $("#polno").value.trim(), method: $("#polm").value } }), "Policy verified");
+    if (r) refreshCase(r);
+  });
   const q = $("#cardq", el);
   if (q) {
     const look = async () => {
@@ -335,7 +344,8 @@ function tabPreauth(el, v) {
   <div>
     <div class="card"><h2>Package</h2>
       ${v.payer !== "PM-JAY" ? `<div class="note info" style="margin-bottom:8px">Private insurer (${esc(v.payer)}): HBP package shown for reference. Insurer approved ${inr(c.approved_amount)} (letter of authorisation).</div>` : ""}
-      ${pk.code ? `<div class="note ${pk.confirmed ? "ok" : "warn"}"><b>${esc(pk.code)}</b> · ${esc(S.cfg.packages.find((p) => p.code === pk.code)?.name || "")}<br>${inr(pk.amount)} · <small>${esc(pk.basis)}</small>${pk.confirmed ? "" : "<br><small>Suggested from the dictation: confirm it.</small>"}</div>` : ""}
+      ${pk.code ? `<div class="note ${pk.confirmed ? "ok" : "warn"}"><b>${esc(pk.code)}</b> · ${esc(S.cfg.packages.find((p) => p.code === pk.code)?.name || "")}<br>${inr(pk.amount)} · <small>${esc(pk.basis)}</small>${pk.confirmed ? "" : "<br><small>Suggested from the dictation: confirm it.</small>"}
+        ${(pk.lines || []).length ? `<table class="resp" style="margin-top:6px"><thead><tr><th>Procedure</th><th>Rate</th><th>Paid at</th><th>Payable</th></tr></thead><tbody>${pk.lines.map((x) => `<tr><td>${esc(x.code)} · ${esc(x.name)}</td><td>${inr(x.rate)}</td><td>${x.share}%</td><td><b>${inr(x.payable)}</b></td></tr>`).join("")}</tbody></table><small class="muted">${esc(pk.rule || "")}</small>` : ""}</div>` : ""}
       <h3 style="margin-top:12px">Top matches from the dictation</h3>
       <div class="stack">${sugg.map((s) => `<div class="sugg ${s.code === pk.code ? "on" : ""}" data-code="${s.code}"><div class="row between"><b>${esc(s.code)} · ${esc(s.name)}</b><span class="chip">${Math.round(s.confidence * 100)}%</span></div>
         <small>${esc(s.why.join(" · "))}</small><br><small>${s.per_day ? "Per-day rate by bed type" : inr(s.amount) + " fixed"}</small></div>`).join("") || `<small class="muted">No confident match. Pick from the list below.</small>`}</div>
@@ -344,6 +354,9 @@ function tabPreauth(el, v) {
         <div><label for="pk_bed">Bed</label><select id="pk_bed" ${locked ? "disabled" : ""}>${Object.entries(S.cfg.bed_labels).map(([k, l]) => `<option value="${k}" ${k === pk.bed ? "selected" : ""}>${esc(l)} (${inr(S.cfg.bed_rates[k])}/day)</option>`).join("")}</select></div>
         <div><label for="pk_days">Days</label><input id="pk_days" type="number" min="1" max="30" value="${esc(pk.days || "")}" ${locked ? "disabled" : ""}></div>
       </div>
+      <div style="margin-top:10px"><label>More procedures in the same OT session <small class="muted">(multiple surgical packages)</small></label>
+        <div class="row" style="flex-wrap:wrap;gap:6px">${S.cfg.packages.filter((p) => p.type === "S").map((p) => `<label class="chip" style="cursor:pointer"><input type="checkbox" class="pk_extra" value="${p.code}" ${(pk.lines || []).slice(1).some((x) => x.code === p.code) || ((pk.lines || [])[0]?.code === p.code && pk.code !== p.code) ? "checked" : ""} ${locked ? "disabled" : ""}> ${esc(p.code)} ${esc(p.name)}</label>`).join("")}</div>
+        <small class="muted">${v.payer === "PM-JAY" ? "PM-JAY pays the costliest at 100%, the 2nd at 50%, the rest at 25%. Medical + surgical together is not allowed." : "Private insurer: each procedure at its rate, settled against the itemised bill."}</small></div>
       ${!locked ? `<button class="btn pri" id="pk_go" style="margin-top:10px">Confirm package</button>` : `<small class="muted">Locked after approval. Use an enhancement to change it.</small>`}
     </div>
     <div class="card"><h2>Checks on the notes</h2>
@@ -362,7 +375,7 @@ function tabPreauth(el, v) {
   $$("[data-edit]", el).forEach((i) => (i.onchange = async () => { const r = await act(null, () => api(`/api/cases/${v.id}/preauth/edit`, { body: { field: i.dataset.edit, value: i.value } }), "Saved"); if (r) S.v = r; }));
   $$(".sugg", el).forEach((s) => (s.onclick = () => { if (locked) return; $("#pk_code").value = s.dataset.code; $$(".sugg", el).forEach((x) => x.classList.toggle("on", x === s)); }));
   $("#pk_go", el) && ($("#pk_go", el).onclick = async (e) => {
-    const r = await act(e.target, () => api(`/api/cases/${v.id}/package`, { body: { code: $("#pk_code").value, bed: $("#pk_bed").value, days: +$("#pk_days").value || null } }), "Package confirmed");
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/package`, { body: { code: $("#pk_code").value, bed: $("#pk_bed").value, days: +$("#pk_days").value || null, extra: $$(".pk_extra:checked", el).map((x) => x.value).filter((x) => x !== $("#pk_code").value) } }), "Package confirmed");
     if (r) refreshCase(r);
   });
   $$("[data-apply]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => api(`/api/cases/${v.id}/preauth/apply`, { body: { original: b.dataset.apply, suggestion: b.dataset.sugg } }), "Updated"); if (r) refreshCase(r); }));
@@ -563,6 +576,9 @@ async function tabCashless(el, v) {
       <div class="kv"><div>Insurer / TPA</div><div>${esc(T.insurer)} · ${esc(T.tpa_name)}</div><div>Policy</div><div class="mono">${esc(T.policy_no)}</div>
       <div>Sum insured</div><div>${inr(T.sum_insured)} (balance ${inr(T.balance_si)})</div><div>Room-rent limit</div><div>${inr(T.room_limit)}/day · room taken: ${esc(T.room_type)} ${inr(T.room_rate)}/day ${T.room_rate > T.room_limit ? `<span class="chip warn">above limit</span>` : ""}</div>
       <div>Co-pay</div><div>${T.copay_pct}%</div></div>
+      ${["claim_submitted", "claim_approved", "paid"].includes(st) ? "" : `<details style="margin-top:8px"><summary><small>Edit policy terms (from the policy schedule / TPA card)</small></summary>
+        <div class="grid g3" style="margin-top:6px">${[["tpa_name", "TPA name", "text"], ["policy_no", "Policy no.", "text"], ["sum_insured", "Sum insured ₹", "number"], ["balance_si", "Balance sum insured ₹", "number"], ["room_limit", "Room-rent limit ₹/day", "number"], ["room_type", "Room taken", "text"], ["room_rate", "Room rate ₹/day", "number"], ["copay_pct", "Co-pay %", "number"], ["email", "TPA email", "text"]].map(([k, l, ty]) => `<div class="field"><label>${l}</label><input data-term="${k}" type="${ty}" value="${esc(T[k] ?? "")}"></div>`).join("")}</div>
+        <button class="btn sm pri" id="tm_save">Save policy terms</button></details>`}
       <h3 style="margin-top:12px">Estimate sent with the request</h3><div class="kv">${est.map(([k, x]) => `<div>${esc(label[k] || k)}</div><div>${inr(x)}</div>`).join("")}<div><b>Total (${t.estimate._days} days)</b></div><div><b>${inr(t.estimate._total)}</b></div></div>
       ${signoffLine(v, "preauth")}
       <div class="row" style="margin-top:10px;gap:6px">${timers.map((x) => timerChip(x, true)).join("")}</div>
@@ -594,7 +610,13 @@ async function tabCashless(el, v) {
         <div class="note ${se.patient ? "warn" : "ok"}" style="margin-top:10px"><b>At discharge the patient pays ${inr(se.patient)}</b>; the insurer pays ${inr(se.insurer)} cashless${st === "claim_approved" ? " (authorised)" : ""}.</div>` : `<small class="muted">Save the final bill to see deductions and what the patient pays.</small>`}
       ${st === "discharged" ? `${v.claim_blockers.length ? `<ul class="list" style="margin-top:10px">${v.claim_blockers.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>` : ""}<button class="btn pri" id="fb_send" style="margin-top:10px" ${v.claim_blockers.length ? "disabled" : ""}>Send final bill + discharge summary</button> <small class="sim">SIMULATED</small>` : ""}
       ${st === "in_treatment" ? `<small class="muted" style="display:block;margin-top:8px">Send the final bill after the discharge summary is signed and discharge is updated (Discharge tab).</small>` : ""}
-      ${st === "claim_submitted" ? `<button class="btn pri" id="fb_auth" style="margin-top:10px">Simulate insurer's discharge authorisation</button> <small class="sim">SIMULATED · due within 3 h</small>` : ""}</div>
+      ${st === "claim_submitted" ? `<button class="btn pri" id="fb_auth" style="margin-top:10px">Simulate insurer's discharge authorisation</button> <small class="sim">SIMULATED · due within 3 h</small>` : ""}
+      ${st === "claim_approved" ? (c.claim?.patient_collected || !c.claim?.patient_payable
+        ? `${c.claim?.patient_collected ? `<div class="note ok" style="margin-top:10px">Patient share ${inr(c.claim.patient_collected.amount)} collected · ${esc(c.claim.patient_collected.mode)} · receipt <span class="mono">${esc(c.claim.patient_collected.receipt)}</span></div>` : ""}
+           <button class="btn pri" id="fb_paid" style="margin-top:10px">Simulate insurer settlement to the hospital</button> <small class="sim">SIMULATED</small>`
+        : `<h3 style="margin-top:12px">Collect the patient's share at discharge</h3><div class="row" style="gap:6px"><select id="pc_mode"><option>UPI</option><option>Cash</option><option>Card</option></select><input id="pc_rcpt" placeholder="Hospital receipt no."><button class="btn pri" id="pc_go">Record ${inr(c.claim.patient_payable)} collected</button></div><small class="muted">The hospital's own billing counter takes the money; ClaimVoice only records it.</small>`) : ""}
+      ${st === "paid" && c.claim?.settlement ? `<div class="note ok" style="margin-top:10px"><b>Settled.</b> Insurer paid ${inr(c.claim.settlement.amount)} · UTR <span class="mono">${esc(c.claim.settlement.utr)}</span> <small class="sim">SIMULATED</small>${c.claim.settlement.patient ? `<br>Patient paid ${inr(c.claim.settlement.patient)} at discharge.` : ""}${c.claim.settlement.deductions ? `<br><small>Deductions: ${esc(c.claim.settlement.deductions)}</small>` : ""}<br><small>Balance sum insured now ${inr(T.balance_si)}.</small></div>` : ""}
+      ${st === "preauth_rejected" ? `<div class="note bad" style="margin-top:10px"><b>Cashless denied.</b> ${esc(c.claim?.reason || "")}<br>The patient can still be treated: they pay the hospital and file a reimbursement claim with ${esc(c.payer)} (claim form, original bills, discharge summary, reports) within the policy's deadline. Or ask for a review on the Review tab.</div>` : ""}</div>
   </div></div>`;
   const readBill = () => ({ days: +$("#fb_days").value || 1, room_rate: +$("#fb_rate").value || null,
     items: Object.fromEntries($$("[data-head]", el).map((i) => [i.dataset.head, +i.value || 0])),
@@ -603,6 +625,10 @@ async function tabCashless(el, v) {
   $("#fb_save", el) && ($("#fb_save", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/bill`, { body: readBill() }), (x) => `Saved · patient pays ${inr(x.settlement.patient)}`); if (r) refreshCase(r); });
   $("#fb_send", el) && ($("#fb_send", el).onclick = (e) => send(e.target, "claim"));
   $("#fb_auth", el) && ($("#fb_auth", el).onclick = (e) => send(e.target, "discharge_auth"));
+  $("#tm_save", el) && ($("#tm_save", el).onclick = async (e) => { const body = Object.fromEntries($$("[data-term]", el).map((i) => [i.dataset.term, i.type === "number" ? (i.value === "" ? null : +i.value) : i.value]));
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/terms`, { body }), "Policy terms saved"); if (r) refreshCase(r); });
+  $("#fb_paid", el) && ($("#fb_paid", el).onclick = (e) => send(e.target, "payment"));
+  $("#pc_go", el) && ($("#pc_go", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/collect`, { body: { mode: $("#pc_mode").value, receipt: $("#pc_rcpt").value } }), "Patient share recorded"); if (r) refreshCase(r); });
   $$("[data-email]", el).forEach((b) => (b.onclick = async () => {
     const qid = b.dataset.email;
     const d = await act(b, () => api(`/api/cases/${v.id}/tpa/email/${qid}`, { method: "POST" }), "Email drafted · copy or download it");
@@ -646,7 +672,7 @@ function tabHandoffs(el, v) {
     ${link(`/api/cases/${v.id}/fhir/preauth.json`, "Pre-auth bundle · workflow 12", "Claim(use=preauthorization), Patient, Coverage, Condition, DocumentReferences", !!c.preauth)}
     ${link(`/api/cases/${v.id}/fhir/enhancement.json`, "Enhancement bundle · workflow 13", "Same bundle with the enhancement items", (c.enhancements || []).length > 0)}
     ${link(`/api/cases/${v.id}/fhir/claim.json`, "Claim bundle · workflow 15", "Claim(use=claim) with bill and discharge", !!c.discharge)}</div></div>
-  <div class="card"><h2>Simulated TMS log</h2>${(c.tms || []).length ? `<table><thead><tr><th>When</th><th>Step</th><th>Outcome</th><th>Ref</th></tr></thead><tbody>${[...c.tms].reverse().map((t) => `<tr><td>${esc(fmtIst(t.at))}</td><td>${esc(t.action)}<br><small class="muted">${esc(t.detail)}</small></td><td>${esc(t.outcome)}</td><td class="mono">${esc(t.ref)}</td></tr>`).join("")}</tbody></table>` : empty("Nothing sent yet")}</div>`;
+  <div class="card"><h2>Simulated ${c.payer === "PM-JAY" ? "TMS" : "insurer / TPA"} log</h2>${(c.tms || []).length ? `<table><thead><tr><th>When</th><th>Step</th><th>Outcome</th><th>Ref</th></tr></thead><tbody>${[...c.tms].reverse().map((t) => `<tr><td>${esc(fmtIst(t.at))}</td><td>${esc(t.action)}<br><small class="muted">${esc(t.detail)}</small></td><td>${esc(t.outcome)}</td><td class="mono">${esc(t.ref)}</td></tr>`).join("")}</tbody></table>` : empty("Nothing sent yet")}</div>`;
 }
 
 /* --- Audit tab --- */
@@ -868,12 +894,16 @@ async function evalsPage(app) {
   app.innerHTML = `<h1>Evals</h1><small>${esc(r.note)}</small>
     <div class="note warn" style="margin:12px 0"><b>Mostly synthetic data.</b> ${r.n_synthetic} generated dictations (English, Hinglish, colloquial Hinglish, Telugu-English, shorthand, noisy, incomplete, multi-patient rounds) plus hand-written held-out sets. No real patient data or audio. Run: <span class="mono">python -m app.evals.run</span> · engine: ${esc(r.engine)} · ${esc(r.generated_ist)}</div>
     ${r.comparison ? (() => { const C = r.comparison, cols = ["Package top-1", "Package top-3", "Field extraction", "Missing-info recall", "Patient split (exact)", "Patient assignment"];
-      const cell = (g, k) => { const a = g.rules?.[k], b = g.ai?.[k]; if (a == null && b == null) return `<td colspan="2" class="muted">—</td>`; return `<td><b>${a == null ? "—" : pct(a)}</b></td><td>${g.ai ? (b == null ? "—" : pct(b)) : `<span class="muted">not run</span>`}</td>`; };
+      const cell = (g, k) => { const v = ["rules", "ai", "hybrid"].map((m) => g[m]?.[k]); if (v.every((x) => x == null)) return `<td colspan="3" class="muted">—</td>`; const best = Math.max(...v.filter((x) => x != null));
+        return v.map((x, i) => `<td${i === 2 ? ' class="hy"' : ""}>${x == null ? (i && !g[["rules", "ai", "hybrid"][i]] ? `<span class="muted">not run</span>` : "—") : (x === best ? `<b>${pct(x)}</b>` : pct(x))}</td>`).join(""); };
       return `<div class="card"><h2>Rules vs AI, held-out first</h2>
-      <table class="resp cmp"><thead><tr><th rowspan="2">Data</th>${cols.map((c) => `<th colspan="2">${esc(c)}</th>`).join("")}</tr><tr>${cols.map(() => "<th>Rules</th><th>AI</th>").join("")}</tr></thead>
-      <tbody>${C.groups.map((g) => `<tr><td><b>${esc(g.label)}</b><br><small class="muted">${g.n_singles} notes${g.n_rounds ? ` · ${g.n_rounds} rounds` : ""}</small></td>${cols.map((k) => cell(g, k)).join("")}</tr>`).join("")}</tbody></table>
+      <div style="overflow-x:auto"><table class="resp cmp"><thead><tr><th rowspan="2">Data</th>${cols.map((c) => `<th colspan="3">${esc(c)}</th>`).join("")}</tr><tr>${cols.map(() => "<th>Rules</th><th>AI</th><th>Hybrid</th>").join("")}</tr></thead>
+      <tbody>${C.groups.map((g) => `<tr><td><b>${esc(g.label)}</b><br><small class="muted">${g.n_singles} notes${g.n_rounds ? ` · ${g.n_rounds} rounds` : ""}</small></td>${cols.map((k) => cell(g, k)).join("")}</tr>`).join("")}</tbody></table></div>
+      <small class="muted">Best of the three in bold. Missing-info precision (synthetic): rules ${pct(C.groups.find((g) => g.key === "synthetic")?.rules?.["Missing-info precision"] ?? 0)}, AI ${C.groups.find((g) => g.key === "synthetic")?.ai?.["Missing-info precision"] != null ? pct(C.groups.find((g) => g.key === "synthetic").ai["Missing-info precision"]) : "not run"}, hybrid ${C.groups.find((g) => g.key === "synthetic")?.hybrid?.["Missing-info precision"] != null ? pct(C.groups.find((g) => g.key === "synthetic").hybrid["Missing-info precision"]) : "not run"} (hybrid keeps the rules checklist on purpose: a missed item costs a query, a false flag costs a few seconds).</small>
       <div class="note ${C.ai.status === "ok" ? "info" : "warn"}" style="margin-top:10px"><b>AI path${C.ai.model ? ` (${esc(C.ai.model)})` : ""}:</b> ${C.ai.status === "ok" ? "ran on every set above." : C.ai.status === "partial" ? esc(C.ai.reason) : esc(C.ai.reason)}
-        AI calls this run: <b>${C.ai.calls || 0}</b>${C.ai.cache_hits ? ` (+${C.ai.cache_hits} from cache)` : ""}${C.ai.budget ? ` · budget ${C.ai.budget}, needed ${C.ai.planned}` : ""}. Responses are cached so re-runs cost nothing.${C.ai.avg_latency_s != null && C.ai.successful_network_calls ? ` Average latency ${C.ai.avg_latency_s} s per call.` : ""}${C.ai.rate_limited_429 ? ` 429 rate-limit responses: ${C.ai.rate_limited_429} (retried ${C.ai.retries_after_429 || 0}).` : " No 429 rate-limit responses."}${C.ai.ai_fallbacks_to_rules && (C.ai.ai_fallbacks_to_rules.structure || C.ai.ai_fallbacks_to_rules.rounds) ? ` AI fell back to rules on ${C.ai.ai_fallbacks_to_rules.structure || 0} notes and ${C.ai.ai_fallbacks_to_rules.rounds || 0} rounds.` : ""}${C.ai.cost_note ? `<br><small>${esc(C.ai.cost_note)}</small>` : ""}</div>
+        AI calls this run: <b>${C.ai.calls || 0}</b>${C.ai.cache_hits ? ` (+${C.ai.cache_hits} from cache)` : ""}${C.ai.budget ? ` · budget ${C.ai.budget}, needed ${C.ai.planned}` : ""}. Responses are cached so re-runs cost nothing.${C.ai.avg_latency_s != null && C.ai.successful_network_calls ? ` Average latency ${C.ai.avg_latency_s} s per call.` : ""}${C.ai.rate_limited_429 ? ` 429 rate-limit responses: ${C.ai.rate_limited_429} (retried ${C.ai.retries_after_429 || 0}).` : " No 429 rate-limit responses."}${C.ai.ai_fallbacks_to_rules && (C.ai.ai_fallbacks_to_rules.structure || C.ai.ai_fallbacks_to_rules.rounds) ? ` AI fell back to rules on ${C.ai.ai_fallbacks_to_rules.structure || 0} notes and ${C.ai.ai_fallbacks_to_rules.rounds || 0} rounds.` : ""}${C.ai.cost_note ? `<br><small>${esc(C.ai.cost_note)}</small>` : ""}
+        ${C.ai.run_record ? `<br><small><b>All AI eval runs so far</b> (updated ${esc(C.ai.run_record.updated_ist)}): ${C.ai.run_record.calls} calls, ${C.ai.run_record.successful_network_calls} successful, ${C.ai.run_record.network_errors} network errors retried, ${C.ai.run_record.rate_limited_429} rate-limit (429) responses, ${C.ai.run_record.errors} failures, average latency ${C.ai.run_record.avg_latency_s} s, ${(C.ai.run_record.tokens_in || 0).toLocaleString("en-IN")} input + ${(C.ai.run_record.tokens_out || 0).toLocaleString("en-IN")} output tokens.</small>` : ""}</div>
+      ${C.hybrid_note ? `<div class="note ok" style="margin-top:8px"><b>Hybrid (what the app runs with a key):</b> ${esc(C.hybrid_note)}</div>` : ""}
       <ul class="list" style="margin-top:8px">${(C.notes || []).map((n) => `<li><small>${esc(n)}</small></li>`).join("")}</ul></div>`; })() : ""}
     <div class="grid g3">${m.map((x) => `<div class="card metric"><small>${esc(x.label)}</small><b>${pct(x.value)}</b><div class="bar"><i style="width:${x.value * 100}%"></i></div><small class="muted">${esc(x.detail)}</small></div>`).join("")}</div>
     <div class="card" style="margin-top:14px"><h2>By kind of dictation</h2><table class="resp"><thead><tr><th>Set</th><th>Cases</th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
@@ -889,7 +919,7 @@ async function adminPage(app) {
     <div class="card"><h2>Register a patient</h2>
       <div class="grid g2"><div class="field"><label for="r_name">Name</label><input id="r_name"></div><div class="field"><label for="r_bed">Bed</label><input id="r_bed" placeholder="Ward A / Bed 7"></div></div>
       <div class="grid g3"><div class="field"><label for="r_age">Age</label><input id="r_age" type="number"></div><div class="field"><label for="r_sex">Gender</label><select id="r_sex"><option>M</option><option>F</option></select></div>
-      <div class="field"><label for="r_payer">Payer</label><select id="r_payer"><option>PM-JAY</option><option>Star Health</option></select></div></div>
+      <div class="field"><label for="r_payer">Payer</label><select id="r_payer"><option>PM-JAY</option><option>Star Health</option><option>HDFC ERGO</option><option>ICICI Lombard</option><option>Niva Bupa</option></select></div></div>
       <div class="grid g2"><div class="field"><label for="r_doc">Treating doctor</label><select id="r_doc">${Object.entries(S.cfg.doctors).map(([k, d]) => `<option value="${k}">${esc(d.doctor)}</option>`).join("")}</select></div>
       <div class="field"><label for="r_card">Card / policy number (if known)</label><input id="r_card"></div></div>
       <button class="btn pri" id="r_go">Register and verify</button></div>
@@ -922,9 +952,10 @@ function aboutPage(app) {
     ["Packages and rates", "Real HBP 2022 codes and rates for 13 packages (3 fully modelled). Real deployments load the state's full master."],
     ["Deadlines", "Real NHA / IRDAI rules (48 h pre-auth, 2 h query reply, max 2 queries, claim day 15/45, review 15 days; private 1 h / 3 h). Enhancement day limit is a demo setting."],
     ["Speech to text", "Done by Wispr Flow (or any dictation tool) typing into the boxes. ClaimVoice structures the text."],
-    ["AI", S.cfg.ai ? `AI structuring and rounds splitting are on (${S.cfg.model}), with the offline parser as fallback.` : "No AI key set, so the offline parser does all structuring and rounds splitting. Set GEMINI_API_KEY (Gemini via its OpenAI-compatible API) or OPENAI_API_KEY to switch AI on; it falls back to offline if the AI fails."],
+    ["AI", S.cfg.ai ? `Hybrid: the rules parser structures every note; ${S.cfg.model} assists with diagnosis wording, Hindi/Telugu words and values the rules missed (only when the words are in the dictation), and splits rounds. The what-to-say checklist always comes from the rules. Offline parser is the fallback.` : "No AI key set, so the offline parser does all structuring and rounds splitting. Set GEMINI_API_KEY or CV_GEMINI_KEY_FILE (Gemini) or OPENAI_API_KEY to switch the AI assist on; it falls back to offline if the AI fails."],
     ["Login and sign-off", "Demo-grade: fixed demo users and passwords, a 4-digit PIN for doctor sign-off. Not Aadhaar eSign, no password reset or lockout."],
-    ["Private insurers / TPA", "Cashless request, query, final bill and discharge authorisation are simulated; the IRDAI-format PDF and email drafts are real files you can download or copy. Nothing is emailed."],
+    ["Private insurers / TPA", "Policy check, insurer decisions, enhancement approvals, discharge authorisation and settlement (SIM- UTR) are simulated; policy terms are typed by the desk or demo defaults; the patient-share entry is a record only, ClaimVoice takes no money. The IRDAI-format PDF and email drafts are real files you can download or copy. Nothing is emailed."],
+    ["Multiple packages", "Real HBP 2.2 rule (surgical packages in one OT session at 100% / 50% / 25%; no medical + surgical; one medical package), applied to the 13 demo packages only. Add-on implant packages and SHA exception requests are not modelled."],
   ];
   app.innerHTML = `<h1>What's real and what's simulated</h1><div class="card" style="margin-top:12px"><table class="resp"><tbody>${rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>
   <div class="card"><h2>Scheme rules in use</h2><ul class="list">${Object.values(S.cfg.scheme.deadlines).map((d) => `<li>${esc(d)}</li>`).join("")}${Object.values(S.cfg.scheme.private).map((d) => `<li>Private: ${esc(d)}</li>`).join("")}</ul></div>`;

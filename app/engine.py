@@ -34,7 +34,7 @@ STAGE_LABEL = {k: l for k, l, _ in STAGES}
 PRIVATE_LABEL = {"preauth_ready": "Cashless request ready to send", "preauth_submitted": "Cashless request sent · insurer decides in 1 h",
                  "preauth_query": "TPA query to answer", "in_treatment": "Cashless approved · in treatment", "discharged": "Discharge ready · send final bill",
                  "claim_submitted": "Final bill sent · discharge authorisation (3 h)", "claim_approved": "Discharge authorised · collect patient share",
-                 "paid": "Settled"}
+                 "preauth_rejected": "Cashless denied · patient pays, can claim reimbursement", "paid": "Settled by insurer"}
 
 
 def stage_label(case: dict) -> str:
@@ -278,13 +278,14 @@ def bed_checks(case: dict) -> list[dict]:
 
 def doc_list(case: dict, stage: str) -> list[dict]:
     p = P.get((case.get("package") or {}).get("code"))
+    more = [P.get(x["code"]) for x in (case.get("package") or {}).get("lines", [])[1:]]
     items: list[dict] = []
     if stage == "preauth":
-        items = list(P.SCHEME_DOCS["preauth"]) + (p["preauth_docs"] if p else [])
+        items = list(P.SCHEME_DOCS["preauth"]) + (p["preauth_docs"] if p else []) + [d for q in more if q for d in q["preauth_docs"]]
         if (case.get("package") or {}).get("bed") in ("hdu", "icu", "icu_vent"):
             items += P.SCHEME_DOCS["icu"]
     elif stage == "claim":
-        items = (p["claim_docs"] if p else []) + P.SCHEME_DOCS["discharge"] + P.SCHEME_DOCS["claim"]
+        items = (p["claim_docs"] if p else []) + [d for q in more if q for d in q["claim_docs"]] + P.SCHEME_DOCS["discharge"] + P.SCHEME_DOCS["claim"]
     elif stage == "enhancement":
         items = list(P.SCHEME_DOCS["enhancement"])
     seen, out = set(), []
@@ -362,7 +363,11 @@ def mismatches(case: dict) -> list[dict]:
         pk = P.get((case.get("package") or {}).get("code"))
         if pk:
             amt = (case.get("package") or {}).get("amount") or 0
-            if card.get("wallet", 0) < amt:
+            if case["payer"] != "PM-JAY":   # private: no family wallet; warn if the estimate exceeds the balance sum insured
+                bal = int((case.get("tpa") or {}).get("balance_si") or 300000)
+                if amt > bal:
+                    out.append({"level": "warn", "code": "si_low", "msg": f"Package / estimate ₹{amt:,} is above the balance sum insured ₹{bal:,}: the patient pays the excess."})
+            elif card.get("wallet", 0) < amt:
                 out.append({"level": "block", "code": "wallet", "msg": f"Family wallet balance ₹{card['wallet']:,} is below the package amount ₹{amt:,} (a listed rejection reason)."})
             if pk.get("gender") and pk["gender"] != card["sex"]:
                 out.append({"level": "block", "code": "pkg_gender", "msg": f"Package {pk['code']} is for female patients; the card says male."})
@@ -388,9 +393,9 @@ def mismatches(case: dict) -> list[dict]:
         out.append({"level": "block", "code": "adm_future", "msg": "Admission date is in the future."})
     if adm and dis and dis < adm:
         out.append({"level": "block", "code": "dis_before_adm", "msg": f"Discharge date ({db.ist(db.iso(dis))[:11]}) is before admission ({db.ist(db.iso(adm))[:11]})."})
-    if sur and adm and sur < adm - dt.timedelta(hours=1):
+    if sur and adm and sur.astimezone(db.IST).date() < adm.astimezone(db.IST).date():   # same-day surgery is fine
         out.append({"level": "block", "code": "surgery_before_adm", "msg": "Surgery date is before the admission date."})
-    if sur and dis and sur > dis:
+    if sur and dis and sur.astimezone(db.IST).date() > dis.astimezone(db.IST).date():
         out.append({"level": "block", "code": "surgery_after_dis", "msg": "Surgery date is after the discharge date."})
     if adm and dis and pk and pk["per_day"]:
         stay = max(1, (dis.date() - adm.date()).days)
@@ -513,13 +518,21 @@ def next_action(case: dict, role: str = "desk") -> str:
         if s and s["state"] != "ok":
             return f"Day {s['day']} of {s['approved']} approved: extend stay or plan discharge"
         return "Doctor: daily note or discharge"
+    private = case["payer"] != "PM-JAY"
     if st == "discharged":
         b = claim_blockers(case)
-        return b[0] if b else "Submit claim"
+        return b[0] if b else ("Send final bill + discharge summary to the insurer" if private else "Submit claim")
     if st == "claim_submitted":
-        return "Waiting for claim decision"
+        return "Waiting for the insurer's discharge authorisation (3 h)" if private else "Waiting for claim decision"
     if st == "claim_approved":
-        return "Waiting for payment"
+        cl = case.get("claim") or {}
+        if private and int(cl.get("patient_payable") or 0) > 0 and not cl.get("patient_collected"):
+            return f"Collect the patient's share ₹{int(cl['patient_payable']):,} at discharge"
+        return "Waiting for the insurer's settlement" if private else "Waiting for payment"
+    if st == "preauth_rejected" and private:
+        return "Cashless denied: patient pays, reimbursement claim (or ask for review)"
+    if st == "preauth_submitted" and private:
+        return "Waiting for the insurer (1 h)"
     if st in ("deducted", "claim_rejected", "preauth_rejected"):
         return "Draft review request" if not case.get("review") else "Send review request"
     if st == "review_submitted":

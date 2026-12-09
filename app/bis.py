@@ -23,6 +23,8 @@ CARDS = [
      "mobile": "94xxxxxx27", "state": "Telangana", "district": "Hyderabad", "active": True, "wallet": 487000},
     {"card_id": "PMJAY-TS-4407-3390", "name": "Suresh Babu", "age": 33, "sex": "M", "family_id": "TS-FAM-882145", "abha": "91-4407-3390-1102",
      "mobile": "93xxxxxx55", "state": "Telangana", "district": "Sangareddy", "active": True, "wallet": 500000},
+    {"card_id": "PMJAY-TS-2208-6671", "name": "Ramulu Goud", "age": 50, "sex": "M", "family_id": "TS-FAM-447120", "abha": "91-2208-6671-3019",
+     "mobile": "92xxxxxx19", "state": "Telangana", "district": "Nalgonda", "active": True, "wallet": 500000},
     {"card_id": "PMJAY-TS-0001-0000", "name": "Ravi Teja", "age": 41, "sex": "M", "family_id": "TS-FAM-000001", "abha": "",
      "mobile": "90xxxxxx00", "state": "Telangana", "district": "Warangal", "active": False, "wallet": 0},
 ]

@@ -1,6 +1,6 @@
 # ClaimVoice: say it once, the claim writes itself
 
-**A voice-first PM-JAY claim co-pilot for Indian hospitals.** The doctor dictates on rounds (with **Wispr Flow**, in English, Hinglish, Telugu-English or ward shorthand). ClaimVoice splits a whole round into per-patient notes, drafts the pre-auth, enhancement, query reply, discharge summary and review request in the shape the payer reads, and gives the insurance desk one queue with every deadline running. Hand-offs to TMS and NHCX are produced as files and **clearly labelled as simulated**.
+**A voice-first PM-JAY and private-insurance claim co-pilot for Indian hospitals.** The doctor dictates on rounds (with **Wispr Flow**, in English, Hinglish, Telugu-English or ward shorthand). ClaimVoice splits a whole round into per-patient notes, drafts the pre-auth, enhancement, query reply, discharge summary and review request in the shape the payer reads, and gives the insurance desk one queue with every deadline running. Hand-offs to TMS and NHCX are produced as files and **clearly labelled as simulated**.
 
 Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. Scope: **PM-JAY first** (Telangana/HBP 2022 packages), plus a **private insurer / TPA cashless** flow (Star Health, HDFC ERGO) on the same workflow.
 
@@ -34,15 +34,15 @@ The role comes from the login (session cookie). Doctors dictate and sign off; on
 ### Optional AI (Gemini, OpenAI-compatible API)
 
 ```bash
-GEMINI_API_KEY=... docker compose up --build     # uses gemini-2.5-flash via
-                                                 # https://generativelanguage.googleapis.com/v1beta/openai/
+GEMINI_API_KEY=... docker compose up --build     # Gemini API key (free-tier "AQ." keys work): rules + AI assist,
+                                                 # model gemini-3.1-flash-lite, native generateContent
 # or any OpenAI-compatible provider: OPENAI_API_KEY=... [OPENAI_BASE_URL=...] [OPENAI_MODEL=...]
 ```
 
 - **Vertex AI** (billed to a Google Cloud project, e.g. free-trial credit): `CV_LLM_PROVIDER=vertex` plus a service-account key in `GCP_SA_KEY_JSON` (or the file named by `GOOGLE_APPLICATION_CREDENTIALS`); optional `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` (default `global`) and `CV_VERTEX_MODEL` (default `gemini-3.1-flash-lite`; if that model returns 404 it tries `CV_VERTEX_FALLBACK_MODELS`, default `gemini-3.5-flash-lite`). On 9 Dec 2026 `gemini-2.5-flash-lite` and `gemini-2.0-flash-lite` returned 404 ("not found or your project does not have access") for this project in every region tried, so the default moved to `gemini-3.1-flash-lite`, the cheapest model that answered. No `thinkingConfig` is sent: with `thinkingBudget: 0` the same 403 billing error came back. The project needs the Vertex AI API enabled and the service account the *Vertex AI User* role. Works in the app and in the evals; on any error the app falls back to the offline parser.
 - **Gemini API key, including the new `AQ.` keys** (e.g. a free-tier key): `CV_LLM_PROVIDER=gemini` and either `GEMINI_API_KEY=...` or `CV_GEMINI_KEY_FILE=/path/to/key` (a file with the key on one line). It calls the native `generateContent` endpoint with the `x-goog-api-key` header (the `?key=` parameter also works; `Authorization: Bearer` does not for `AQ.` keys). Default model `gemini-3.1-flash-lite`. `CV_AI_MIN_INTERVAL` (seconds between calls) and `CV_AI_429_RETRIES` keep it under free-tier limits (about 15 requests/minute, 500/day for flash-lite); a per-minute 429 is retried with backoff, a daily-quota 429 stops. Keys are read from the environment or the key file only; `.secrets/` is gitignored and keys are never logged.
 - `GEMINI_MODEL=gemini-2.5-flash-lite` only works where that model is available; on these projects it returned 404.
-- The AI structures notes and **splits rounds with the ward list as context** (names said after the findings, no "next", pronouns, going back to a patient). JSON mode, temperature 0, thinking off, 20 s timeout.
+- **Hybrid, one path.** With a key the app runs *rules first, AI as an assist*: the rules parser structures every note; the AI only supplies (a) the diagnosis wording when the rules found no diagnosis or theirs matches no package, (b) age/sex the rules missed (the age must appear in the text), (c) vitals, labs and room type the rules missed, only when those numbers/words are in the dictation. History, plan, stay and procedure stay with the rules. **The "what the payer needs said" checklist always comes from the rules**, so the AI can never mark an item present that the rules found missing. The AI also **splits rounds with the ward list as context** (names said after the findings, no "next", pronouns, going back to a patient), with the rules split as fallback. JSON mode, temperature 0, thinking off. The header chip says *Rules + AI assist* or *Offline parser*.
 - Every response is cached on disk (`DATA_DIR/llm_cache.json`; evals use `app/evals/llm_cache.json`), so identical prompts never call twice. `CV_AI_OFF=1` forces the offline path; `CV_LLM_CACHE_ONLY=1` never calls the API.
 - If the AI call fails (no credit, quota, timeout, bad JSON), ClaimVoice falls back to the offline parser and says so on screen.
 
@@ -52,6 +52,25 @@ Without Docker:
 python -m venv .venv && . .venv/bin/activate && pip install -r requirements.txt
 uvicorn app.main:app --port 3000      # tests: pip install pytest && pytest -q
 ```
+
+With the AI assist and a key file (never commit it; `.secrets/` is gitignored):
+
+```bash
+mkdir -p .secrets && printf '%s' 'YOUR_KEY' > .secrets/gemini.key
+CV_LLM_PROVIDER=gemini CV_GEMINI_KEY_FILE=.secrets/gemini.key CV_AI_MIN_INTERVAL=4.5 uvicorn app.main:app --port 3000
+```
+
+### Test it yourself (about 15 minutes, any order)
+
+Reset first: log in as `admin` → **Admit / import → Reset demo**.
+
+1. **Doctor on rounds** (`dr.rao`, phone-sized window): *Start rounds* → *Use sample* → **Split** → check the four parts and their confidence → **Save all** → open Lakshmi Devi → sign off with reg. `TSMC/2011/04471`, PIN `1234`. Try the unnamed-findings case: paste `Next patient, platelets 40000, no bleeding, this is Ramesh in bed 4. Next. Sugar 300 again, vomiting twice, continue insulin.` → the second part stays *Unassigned* until you pick a patient.
+2. **Desk, PM-JAY** (`swathi`): Queue → Lakshmi Devi → *Overview* fix the name → *Documents* upload the missing ones (any image) → *Pre-auth* confirm the package → **Mark ready** → pick *Approve* → **Send** (simulated). Then Syed Imran (query reply), Venkat Rao (enhancement), Kavitha Reddy (discharge pack + claim), Mohammed Rafi (review request).
+3. **Multiple procedures** (`swathi`, then `dr.prasad`): *Admit / import* → register *Ramulu Goud, 50, M*, treating doctor *Dr. M. Prasad*, card `PMJAY-TS-2208-6671` → verify. As `dr.prasad` dictate on the pre-auth: `50 year old male, gall stones with biliary colic 3 months, USG multiple calculi and a thickened appendix. Plan laparoscopic cholecystectomy with appendicectomy in the same sitting, stay 3 days.` As `swathi` on *Pre-auth*: package `SG039C`, tick `SG017B` → **Confirm** → lines show ₹31,100 × 100% + ₹20,000 × 50% = ₹41,100. To see the refusal, pick package `MG059A` (a medical package) with `SG017B` ticked → *medical and surgical packages cannot be booked together*.
+4. **Desk, private TPA** (`swathi`): Anjali Sharma → *Cashless · TPA* → **Draft email reply** to the TPA query → *Queries* → send the reply (approve). Ramesh Kumar → *Cashless · TPA* → edit the final bill → **Save** (deductions and patient share) → *Discharge & claim* (as `dr.rao` sign the discharge summary first) → update discharge → **Send final bill** → **Simulate discharge authorisation** → record the patient's share (mode + receipt) → **Simulate insurer settlement**. Policy terms can be edited on the same tab before the final bill goes out.
+5. **Admin** (`admin`): *Admit / import* (single patient or HIS CSV), *Evals* (rules vs AI vs hybrid), *What's simulated*, *Reset demo*.
+
+Automated: `pip install pytest && pytest -q` (27 API tests, offline); `python scripts/e2e_screenshots.py http://localhost:3000` clicks the whole story in a browser (Playwright) and saves the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough.
 
 ## The demo ward (one coherent story)
 
@@ -84,13 +103,13 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 1. **Queue** grouped by stage with live countdowns: start pre-auth 48 h, query reply 2 h (max 2 queries), claim by day 15 with a hard stop at day 45, review within 15 days, payer decision windows; private insurer 1 h / 3 h.
 2. **Beneficiary check** against a demo card registry (Aadhaar method recorded; inactive card blocked).
 3. **Mismatch checks**: name vs card (one-click fix), age/gender vs card and vs dictation, inactive card, wallet balance, package gender, duplicate card, diagnosis vs package, date order, stay beyond approved days.
-4. **Package**: top-3 suggestions with reasons and confidence, bed category with the per-day rate, days, amount; bed rules (ICU/HDU without a severity finding, ventilator not dictated, fixed-rate surgical packages).
+4. **Package**: top-3 suggestions with reasons and confidence, bed category with the per-day rate, days, amount; bed rules (ICU/HDU without a severity finding, ventilator not dictated, fixed-rate surgical packages). **More than one procedure in the same OT session**: tick the extra surgical packages; PM-JAY pays the costliest at 100%, the 2nd at 50%, the 3rd and later at 25% (HBP 2.2 multiple-procedure rule). Medical + surgical together is refused (exceptional cases need an SHA request outside ClaimVoice), and so is a second medical package (one per admission). The per-line rate, share and payable amount print on the pre-auth form, the PDF and the FHIR line items, and every extra package's documents join the checklist. For a private insurer each procedure is listed at its rate and settled against the itemised bill.
 5. **Documents**: per-package checklist (HBP 2022 + scheme photos and forms) with status *Uploaded / Filled from dictation / Said, not uploaded / Missing*, 2 MB per file.
 6. **Pre-auth form** in TMS 2.0 section order, field edits logged, "Mark ready" blocked until everything is in.
 7. **Send to TMS (simulated)** with the outcome picked by the desk or by built-in payer rules: approve, query, partial deduction, reject.
 8. **Claim**: bill details, late-claim justification after day 15, claim blockers, outcome; **Review** request drafted and routed to CPD or CRC.
 9. **Hand-offs**: pre-auth / discharge / claim **PDF packets** and **NHCX FHIR bundles** (workflow 12/13/15) per case; simulated TMS log.
-10. **Private insurer / TPA cashless**: IRDAI-format *Request for cashless hospitalisation* PDF filled from the dictation (cost breakup, chronic-illness history, doctor and patient declarations); insurer 1 h decision and 3 h discharge-authorisation timers; approved amount vs final bill; final-bill breakup with **non-payables, proportionate room-rent deduction and co-pay**, and the **amount the patient pays at discharge**; an **email-ready reply** to TPA queries (To, Subject, body) to copy or download. ClaimVoice never sends email.
+10. **Private insurer / TPA cashless, end to end**: register with the policy card → policy check → **policy terms** from the schedule (TPA, sum insured, balance, room-rent limit, room taken, co-pay) → IRDAI-format *Request for cashless hospitalisation* PDF filled from the dictation (the estimate is frozen when sent) → insurer decision within 1 h (initial approval / query / denial) → **email-ready reply** to TPA queries (copy or download; ClaimVoice never sends email) → **interim enhancement** raises the authorised amount → discharge → final-bill breakup with **non-payables, proportionate room-rent deduction and co-pay**, and the **amount the patient pays at discharge** → final bill sent, insurer's **3 h discharge authorisation** → desk records the **patient's share collected** (mode + receipt) → **insurer settlement** to the hospital (simulated UTR; balance sum insured reduced). A denied cashless request shows the reimbursement route. Every insurer step is simulated and labelled.
 11. **Audit trail** of every login, dictation, sign-off, edit, upload, submission and undo with role and person.
 
 ### Screenshots (taken from the running app with `scripts/e2e_screenshots.py`, 9 Dec 2026)
@@ -112,8 +131,15 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Enhancement ![](docs/screenshots/d06_enhancement.png) | Claim ![](docs/screenshots/d07_claim.png) |
 | Review request ![](docs/screenshots/d08_review.png) | Hand-offs ![](docs/screenshots/d09_handoffs.png) |
 | TPA query → email reply ![](docs/screenshots/d13_tpa_query_email.png) | Final bill, deductions, patient share ![](docs/screenshots/d14_tpa_final_bill.png) |
-| 3 h discharge authorisation ![](docs/screenshots/d15_tpa_discharge_auth_timer.png) | Audit trail ![](docs/screenshots/d10_audit.png) |
-| Evals: rules vs AI ![](docs/screenshots/d12_evals.png) | Queue after the story ![](docs/screenshots/d11_queue_after.png) |
+| 3 h discharge authorisation ![](docs/screenshots/d15_tpa_discharge_auth_timer.png) | Patient share collected, insurer settled ![](docs/screenshots/d16_tpa_settled.png) |
+| Two procedures, one OT session (100% + 50%) ![](docs/screenshots/d04b_multi_package.png) | Audit trail ![](docs/screenshots/d10_audit.png) |
+| Evals: rules vs AI vs hybrid ![](docs/screenshots/d12_evals.png) | Queue after the story ![](docs/screenshots/d11_queue_after.png) |
+
+| Admin (desktop) | |
+|---|---|
+| Admit / HIS import / reset demo ![](docs/screenshots/a01_admin_admit_import.png) | What's simulated ![](docs/screenshots/a02_whats_simulated.png) |
+
+**Walkthrough video (86 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
 
 ## What's real and what's simulated
 
@@ -128,36 +154,35 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | HIS feed | **Simulated** by a CSV paste on *Admit / import*. |
 | Patients, doctors, HPR/registration numbers, documents | **Invented** demo data. |
 | Speech to text | Done by **Wispr Flow** (or any dictation tool) typing into the boxes. Every dictation box is a plain `<textarea>`. |
-| AI structuring and rounds split | Optional (Gemini or any OpenAI-compatible API). Off without a key; offline parser always available as fallback. |
+| AI structuring and rounds split | Optional hybrid assist (Gemini or any OpenAI-compatible API). Off without a key; the rules parser runs first either way and is the fallback; the missing-info checklist always comes from the rules. |
 | Login, roles, sign-off | **Demo-grade**: fixed demo users, cookie sessions, PIN-confirmed sign-off. Not Aadhaar eSign or hospital SSO. |
-| Private insurer / TPA | **Simulated** insurer decisions and authorisations. The IRDAI-format cashless request PDF and the email reply drafts are real files to download or copy; **nothing is sent**. Policy terms (sum insured, room-rent limit, co-pay) are invented demo values. |
+| Private insurer / TPA | **Simulated** insurer decisions, enhancement approvals, discharge authorisations and settlements (UTR numbers start with `SIM-`). The IRDAI-format cashless request PDF and the email reply drafts are real files to download or copy; **nothing is sent**. Policy terms are typed by the desk or default to invented demo values. Patient-share collection is a record only; ClaimVoice takes no money. |
+| Multiple packages | **Real rule** (HBP 2.2: 100/50/25% for surgical packages in one OT session; no medical + surgical; one medical package). Only the 13 demo packages; add-on implant packages and SHA exception requests are not modelled. |
 
 ## Evals (honest)
 
 `python -m app.evals.generate && python -m app.evals.run` → `app/evals/results.json`, shown on the in-app **Evals** page. Add `CV_EVAL_AI=1` (with a key) for the AI column: it refuses to start above 300 uncached calls, caches every response, and stops at the first billing/quota error.
 
-**Rules vs AI, held-out first** (cells: rules / AI):
+**Rules vs AI vs hybrid, held-out first** (9 Dec 2026, Gemini API free-tier key, `gemini-3.1-flash-lite`; hybrid is the app's path with a key and is scored from the cached AI answers, no extra calls):
 
-| Data | Package top-1 | Package top-3 | Field extraction | Missing-info recall | Patient split (exact) | Patient assignment |
+| Data | Package top-1 R / AI / **H** | Package top-3 R / AI / **H** | Field extraction R / AI / **H** | Missing-info recall R / AI / **H** | Missing-info precision R / AI / **H** | Rounds split (exact) R / AI / **H** |
 |---|---|---|---|---|---|---|
-| Held-out v2 (new, never tuned on) (24 notes, 8 rounds) | 100.0% / not run | 100.0% / not run | 95.8% / not run | — / not run | 100.0% / not run | 100.0% / not run |
-| Held-out v1 (16 notes; used for tuning in the previous pass) (16 notes) | 93.8% / not run | 93.8% / not run | 89.4% / not run | — / not run | — / not run | — / not run |
-| Synthetic (generated; parser tuned on it) (169 notes, 32 rounds) | 99.4% / not run | 100.0% / not run | 100.0% / not run | 97.4% / not run | 100.0% / not run | 100.0% / not run |
+| Held-out v2 (24 notes, 8 rounds; never tuned on) | 100 / 100 / **100** | 100 / 100 / **100** | 95.8 / 100 / **100** | — | — | 100 / 100 / **100** |
+| Held-out v3: Telugu & Hindi (14 notes, 4 in Telugu / Devanagari script; never tuned on) | 100 / 92.9 / **100** | 100 / 100 / **100** | 54.8 / 100 / **97.6** | — | — | — |
+| Held-out v1 (16 notes; used for tuning earlier) | 93.8 / 93.8 / **100** | 93.8 / 100 / **100** | 89.4 / 100 / **100** | — | — | — |
+| Synthetic (169 notes, 32 rounds; rules tuned on it) | 99.4 / 99.4 / **99.4** | 100 / 100 / **100** | 100 / 100 / **100** | 97.4 / 81.8 / **97.4** | 92.6 / 96.9 / **92.6** | 100 / 100 / **100** |
 
-**Rules vs AI result (9 Dec 2026, Gemini API free-tier key, `gemini-3.1-flash-lite`):** the AI column is filled for all 249 items.
+Patient assignment in rounds is 100% for all three wherever rounds exist. All AI eval runs so far: 265 calls (257 successful, 8 retried after timeouts), 0 HTTP 429, 0 failures, 0 fallbacks to rules, average latency 5.0 s per call (4.5 s throttle between calls), 231,799 input + 107,477 output tokens. Free tier: ₹0 charged (at list prices it would be about US$0.22).
 
-| Data | Package top-1 rules / AI | Package top-3 rules / AI | Field extraction rules / AI | Missing-info recall rules / AI | Rounds split (exact) rules / AI | Patient assignment rules / AI |
-|---|---|---|---|---|---|---|
-| Held-out v2 (24 notes, 8 rounds) | 100% / 100% | 100% / 100% | 95.8% / 100% | — | 100% / 100% | 100% / 100% |
-| Held-out v1 (16 notes) | 93.8% / 93.8% | 93.8% / 100% | 89.4% / 100% | — | — | — |
-| Synthetic (169 notes, 32 rounds) | 99.4% / 99.4% | 100% / 100% | 100% / 100% | 97.4% / 81.8% | 100% / 100% | 100% / 100% |
-
-Calls: 250 network requests (243 successful + 7 retries after timeouts), 0 HTTP 429, 0 fallbacks to rules, average latency 4.8 s per call (with a 4.5 s throttle between calls). Free tier, ₹0 charged.
-
-Where AI wins: diagnosis wording and Hinglish/Telugu kin terms that the rules dictionary misses. Held-out v2 v03 ("ECG STE V1-V5 … PTCA + DES to LAD", rules found no diagnosis), v11 ("appendix inflamed … Lap appendicectomy karenge"), v24 ("65 saal ki amma", rules missed the sex); held-out v1 h08 (rules suggested no package, AI chose the pneumonia package).
-Where AI loses: missing-info detection on synthetic notes (81.8% vs 97.4%). The AI writes a history or room type that the doctor never said (s004, s020, s065: history built from findings; s009, s094: room type inferred), so the checklist thinks the item was covered. And held-out v1 h12 ("Viral fever"): AI ranks the dengue package MG004A first, rules ranks acute febrile illness MG001A first.
+What the numbers say:
+- **Hybrid is never worse than rules on any metric here and is the best or tied-best everywhere except missing-info precision.** It keeps the rules' missing-info recall (97.4%) instead of the AI's 81.8%, on purpose: a missed item costs a payer query, a false flag costs the doctor one extra sentence.
+- **Telugu / Hindi is where the AI earns its place**: the rules read age and sex from romanised Telugu/Hindi and native script badly (field extraction 54.8%); AI and hybrid get 100% / 97.6%. Package choice was already right with rules (100%).
+- AI wins carried into hybrid: diagnosis wording and kin terms the rules dictionary misses (held-out v2 v03, v11, v24; held-out v1 h08, where the rules suggested no package).
+- AI losses that hybrid avoids: AI writes a history or room type the doctor never said (s004, s020, s065, s009, s094), dropping missing-info recall; AI ranks dengue MG004A above acute febrile illness MG001A for "viral fever" notes (held-out v1 h12, held-out v3 h03). Hybrid keeps the rules' package ranking because the rules' diagnosis matched a package.
+- Hybrid's one miss: held-out v3 t06 (STEMI dictated in Telugu script): the rules read the diagnosis as "Urinary tract infection" and, because that matches a package, hybrid keeps it instead of the AI's correct STEMI. The package top-1 is still right (MC011A2) and the diagnosis-vs-package check warns the desk. Not tuned away, because v3 is a held-out set.
 
 - Held-out v2 (24 single-patient notes + 8 rounds in ward shorthand, Hinglish and Telugu-English) was written on 9 Dec 2026 before this pass's parser changes and is never used to tune the parser. Caveat: the same team wrote it and the parser, and the rounds styles follow the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to the rounds rules. The single-patient notes were first scored in the run shown here.
+- Held-out v3 (14 Telugu-English, Telugu-script, Hindi and Devanagari notes) was written on 9 Dec 2026 before any tuning and has not been used to change the parser or the hybrid rules. Same caveat: written by the same team, so easier than real ward speech.
 - Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.
 - Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.
 - No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text).
@@ -210,9 +235,9 @@ State machine: registered → verified → pre-auth ready → pre-auth sent → 
 
 ## Not done yet
 
-- No live integrations (TMS, NHCX gateway, BIS, HIS): all hand-offs are files or simulated calls.
-- Only 13 packages; Telangana-style rules; no package-master import UI.
+- No live integrations (TMS, NHCX gateway, BIS, HIS, insurer/TPA portals): all hand-offs are files or simulated calls.
+- Only 13 packages; Telangana-style rules; no package-master import UI; add-on implant packages and SHA exception requests for medical + surgical are not modelled.
 - Login and sign-off are demo-grade (fixed users, PIN); no hospital SSO, Aadhaar eSign or password management.
-- The AI comparison ran on a free-tier Gemini API key (`gemini-3.1-flash-lite`): AI matches rules on package top-1 and rounds, beats rules on field extraction, and is worse on missing-info recall (it fills in history/room type the doctor did not say). Vertex AI is still refused with 403 (paid billing account required); nothing was upgraded.
-- TPA flow covers one query round, final bill and discharge authorisation; no reimbursement claims, no insurer-specific forms beyond the IRDAI standard layout.
+- AI evals ran on a free-tier Gemini API key (`gemini-3.1-flash-lite`). Vertex AI is still refused with 403 (paid billing account required); nothing was upgraded.
+- TPA flow: insurer-specific forms beyond the IRDAI standard layout and the reimbursement claim itself (after a cashless denial) are described, not built.
 - Earlier prototype video (old UI): https://youtu.be/FY8UTGbQN-k

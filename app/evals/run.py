@@ -22,7 +22,7 @@ os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
 os.environ.setdefault("CV_LLM_CACHE", str(Path(__file__).parent / "llm_cache.json"))
 os.environ["CV_AI_OFF"] = "1"   # rules path by default; the AI comparison switches it on explicitly
 
-from app import drafts, engine, llm, rounds  # noqa: E402
+from app import drafts, engine, llm, parser, rounds  # noqa: E402
 from app import packages as P  # noqa: E402
 from app.checks import say_items  # noqa: E402
 from app.evals.generate import generate  # noqa: E402
@@ -218,7 +218,7 @@ def main() -> dict:
                 strip(v)
     strip(pub)
     for g in pub.get("comparison", {}).get("groups", []):
-        for side in ("rules", "ai"):
+        for side in ("rules", "ai", "hybrid", "rules_same_cases"):
             if isinstance(g.get(side), dict):
                 g[side].pop("_rows", None); g[side].pop("_rounds_rows", None)
     (HERE / "results.json").write_text(json.dumps(pub, indent=1, ensure_ascii=False))
@@ -233,7 +233,7 @@ class AIStop(Exception):
     pass
 
 
-AI_FALLBACKS = {"structure": 0, "rounds": 0}
+AI_FALLBACKS = {"structure": 0, "rounds": 0, "hybrid": 0}
 
 
 def _fatal(msg: str) -> bool:
@@ -242,9 +242,17 @@ def _fatal(msg: str) -> bool:
     return any(k in m for k in ("quota", "402", "401", "403", "paid billing", "api key not valid", "permission"))
 
 
-def _structure(text: str, use_ai: bool) -> dict:
+def _structure(text: str, use_ai) -> dict:
     if not use_ai:
         return drafts.structure(text)[0]
+    if use_ai == "hybrid":  # the app's path: rules + AI assist, AI answers from the cache only (no new calls)
+        base = parser.parse(text)["fields"]
+        try:
+            ai = llm.structure(text)["fields"]
+        except Exception:  # noqa: BLE001  not cached: the app would fall back to rules
+            AI_FALLBACKS["hybrid"] += 1
+            return base
+        return drafts.hybrid(text, base, ai)[0]
     if PARTIAL:
         try:
             os.environ["CV_LLM_CACHE_ONLY"] = "1"
@@ -392,7 +400,9 @@ def compare(data: list[dict]) -> dict:
     v1 = json.loads((HERE / "heldout.json").read_text())
     synth_s = [c for c in data if c["set"] != "multi"]
     synth_m = [c for c in data if c["set"] == "multi"]
+    v3 = json.loads((HERE / "indic_v3.json").read_text())
     groups = [("Held-out v2 (new, never tuned on)", "heldout_v2", v2["singles"], v2["rounds"]),
+              ("Held-out v3: Telugu & Hindi (14 notes, 4 in native script)", "indic_v3", v3["singles"], []),
               ("Held-out v1 (16 notes; used for tuning in the previous pass)", "heldout_v1", v1, []),
               ("Synthetic (generated; parser tuned on it)", "synthetic", synth_s, synth_m)]
     out = {"groups": [], "ai": {"status": "not_run", "reason": "Run with CV_EVAL_AI=1 and a key to fill this column.", "calls": 0},
@@ -402,6 +412,7 @@ def compare(data: list[dict]) -> dict:
                "the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is "
                "easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to "
                "the rounds rules. The single-patient notes were first scored in the run shown here.",
+               "Held-out v3 (14 Telugu-English and Hindi notes, 4 in Telugu or Devanagari script) was written on 9 Dec 2026 for the AI/hybrid comparison and never used to tune the rules.",
                "Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.",
                "Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.",
                "No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text).",
@@ -495,6 +506,20 @@ def compare(data: list[dict]) -> dict:
             out["ai"] = {"status": "stopped", "reason": f"AI call failed: {e}{why}. Stopped at the first failure so no budget is wasted; AI column left empty.",
                          "model": llm.model_name()}
         out["diffs"] = _diffs(out["groups"])
+    if out["ai"].get("status") in ("ok", "partial"):
+        # Hybrid column = what the app does with a key: rules + AI assist (structuring), AI split with rules fallback (rounds).
+        # Uses the cached AI answers only, so it makes no new calls.
+        os.environ["CV_LLM_CACHE_ONLY"] = "1"
+        for g, (_, _, singles, multi) in zip(out["groups"], groups):
+            h = _singles(singles, "hybrid") if singles else {}
+            if multi and g.get("ai"):
+                h.update({k: v for k, v in g["ai"].items() if k.startswith("Patient") or k == "n_rounds"})
+            g["hybrid"] = h
+        os.environ.pop("CV_LLM_CACHE_ONLY", None)
+        out["hybrid_note"] = ("Hybrid = the app's path with a key: the rules parser structures every note, the AI only supplies diagnosis wording "
+                              "(when the rules found none or theirs matched no package), age/sex the rules missed, and vitals/labs/room the rules "
+                              "missed when those words are in the dictation. The what-to-say checklist always comes from the rules. "
+                              "Rounds use the AI split with the rules as fallback. Scored from the cached AI answers: no extra calls.")
     tin, tout = llm.STATS.get("in_tokens", 0) - before.get("in_tokens", 0), llm.STATS.get("out_tokens", 0) - before.get("out_tokens", 0)
     usd = (tin * 0.25 + tout * 1.50) / 1e6
     inr = usd * 90
@@ -517,6 +542,23 @@ def compare(data: list[dict]) -> dict:
                       "ai_fallbacks_to_rules": dict(AI_FALLBACKS), "network_errors": llm.STATS.get("net_errors", 0) - before.get("net_errors", 0),
                       "avg_latency_s": round((llm.STATS.get("latency_s", 0) - before.get("latency_s", 0)) /
                                              max(1, llm.STATS.get("ok", 0) - before.get("ok", 0)), 2)})
+    # Keep a record of the last run that actually called the API, so a cache-only re-run doesn't hide what the full run cost.
+    try:
+        prev = json.loads((HERE / "results.json").read_text()).get("comparison", {}).get("ai", {})
+    except (OSError, ValueError):
+        prev = {}
+    keys = ("calls", "successful_network_calls", "retries_after_429", "rate_limited_429", "network_errors", "errors",
+            "tokens_in", "tokens_out", "avg_latency_s", "est_usd", "est_inr")
+    rec = dict(prev.get("run_record") or {})
+    if out["ai"].get("calls"):
+        n0, n1 = rec.get("successful_network_calls") or 0, out["ai"].get("successful_network_calls") or 0
+        lat = ((rec.get("avg_latency_s") or 0) * n0 + (out["ai"].get("avg_latency_s") or 0) * n1) / max(1, n0 + n1)
+        for k in keys:
+            rec[k] = (rec.get(k) or 0) + (out["ai"].get(k) or 0)
+        rec["avg_latency_s"] = round(lat, 2)    # weighted by successful calls across runs
+        rec["updated_ist"] = dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST")
+    if rec:
+        out["ai"]["run_record"] = rec
     os.environ["CV_AI_OFF"] = "1"
     return out
 
