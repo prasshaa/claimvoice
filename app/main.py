@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, bis, db, drafts, engine, exports, llm, rounds, seed, simulate
+from . import auth, bis, db, drafts, engine, exports, llm, rounds, seed, simulate, tpa
 from . import packages as P
 from .checks import say_items
 from .engine import Blocked
@@ -614,6 +614,8 @@ def send(cid: str, body: SendIn, request: Request):
         r = simulate.update_discharge(c, role, user)
     elif body.action == "payment":
         r = simulate.mark_paid(c, role, user)
+    elif body.action == "discharge_auth":
+        r = simulate.discharge_authorisation(c, body.outcome, role, user)
     elif body.action in fn:
         r = fn[body.action](c, body.outcome, role, user)
     else:
@@ -621,6 +623,83 @@ def send(cid: str, body: SendIn, request: Request):
     v = save(c)
     v["result"] = r
     return v
+
+
+# ---------------------------------------------------------------------------
+# Private insurer / TPA cashless
+# ---------------------------------------------------------------------------
+
+def _private(cid: str) -> dict:
+    c = load(cid)
+    if c["payer"] == "PM-JAY":
+        raise HTTPException(400, "This is a PM-JAY case; the cashless (TPA) flow is for private insurance.")
+    return c
+
+
+@app.get("/api/cases/{cid}/tpa")
+def tpa_view(cid: str):
+    c = _private(cid)
+    t = tpa.terms(c)
+    return {"terms": {k: v for k, v in t.items() if k not in ("final_bill", "approvals", "estimate", "emails")}, "estimate": tpa.estimate(c),
+            "approvals": [{**a, "at_ist": db.ist(a["at"])} for a in t.get("approvals", [])], "approved": tpa.approved(c),
+            "final_bill": t.get("final_bill") or tpa.default_bill(c), "bill_saved": bool(t.get("final_bill")), "settlement": tpa.settle(c),
+            "heads": [{"key": k, "label": l, "proportionate": p} for k, l, p in tpa.BILL_HEADS], "non_payable_common": tpa.COMMON_NON_PAYABLE,
+            "emails": t.get("emails", {})}
+
+
+class BillIn(BaseModel):
+    items: dict[str, int]
+    non_payable: list[dict] = []
+    days: int = 1
+    room_rate: int | None = None
+
+
+@app.post("/api/cases/{cid}/tpa/bill")
+def tpa_bill(cid: str, body: BillIn, request: Request):
+    role, user = who(request, "desk")
+    c = _private(cid)
+    if c["stage"] not in ("in_treatment", "discharged"):
+        raise Blocked("The final bill is entered while the patient is in hospital or at discharge, before it is sent to the insurer.")
+    items = {k: max(0, int(v)) for k, v in body.items.items() if k in tpa.HEAD_LABEL}
+    nonpay = [{"item": str(x.get("item", ""))[:80], "amount": max(0, int(x.get("amount") or 0))} for x in body.non_payable if str(x.get("item", "")).strip()]
+    t = tpa.terms(c)
+    t["final_bill"] = {"items": items, "non_payable": nonpay, "days": max(1, body.days), "room_rate": body.room_rate or t["room_rate"], "at": db.iso()}
+    se = tpa.settle(c)
+    c.setdefault("claim", {})["bill_amount"] = se["total"]
+    db.audit(cid, role, user, "Final bill entered", f"Bill ₹{se['total']:,} → insurer ₹{se['insurer']:,}, patient ₹{se['patient']:,}")
+    v = save(c)
+    v["settlement"] = se
+    return v
+
+
+@app.post("/api/cases/{cid}/tpa/email/{qid}")
+def tpa_email(cid: str, qid: str, request: Request):
+    role, user = who(request, "desk")
+    c = _private(cid)
+    q = next((x for x in c.get("queries", []) if x["id"] == qid), None)
+    if not q:
+        raise HTTPException(404, "Query not found")
+    d = tpa.email_draft(c, {**q, "answer": q.get("reply", "")})
+    tpa.terms(c).setdefault("emails", {})[qid] = {**d, "at": db.iso()}
+    db.audit(cid, role, user, f"Email reply drafted for {qid}", "Copy / download only: ClaimVoice does not send email")
+    db.put(c)
+    return d
+
+
+@app.get("/api/cases/{cid}/tpa/email/{qid}.txt")
+def tpa_email_txt(cid: str, qid: str):
+    c = _private(cid)
+    d = tpa.terms(c).get("emails", {}).get(qid)
+    if not d:
+        raise HTTPException(404, "Draft the email first.")
+    txt = f"To: {d['to']}\nSubject: {d['subject']}\n\n{d['body']}\n"
+    return Response(txt, media_type="text/plain; charset=utf-8", headers={"Content-Disposition": f'attachment; filename="{cid}_{qid}_reply.txt"'})
+
+
+@app.get("/api/cases/{cid}/cashless.pdf")
+def cashless_pdf(cid: str):
+    c = _private(cid)
+    return Response(exports.cashless_pdf(c), media_type="application/pdf", headers={"Content-Disposition": f'inline; filename="{cid}_cashless_request.pdf"'})
 
 
 # ---------------------------------------------------------------------------

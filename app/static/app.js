@@ -197,7 +197,8 @@ async function deskCase(app, id, tab) {
   const c = v.case, cur = STEP_OF[v.stage];
   const card = c.eligibility?.card;
   const openQ = v.open_query, enh = v.open_enhancement;
-  const tabs = [["overview", "Overview", v.mismatches.filter((m) => m.level === "block").length], ["preauth", "Pre-auth", 0], ["documents", "Documents", 0],
+  const tabs = [["overview", "Overview", v.mismatches.filter((m) => m.level === "block").length], ["preauth", c.payer === "PM-JAY" ? "Pre-auth" : "Cashless request", 0],
+    ...(c.payer !== "PM-JAY" ? [["cashless", "Cashless · TPA", ["discharged", "claim_submitted"].includes(v.stage) || openQ ? 1 : 0]] : []), ["documents", "Documents", 0],
     ["queries", "Queries", openQ ? 1 : 0], ["treatment", "Treatment & enhancement", enh && enh.status === "draft" ? 1 : 0], ["discharge", "Discharge & claim", 0],
     ["review", "Review", ["deducted", "claim_rejected", "preauth_rejected"].includes(v.stage) ? 1 : 0], ["handoffs", "Hand-offs", 0], ["audit", "Audit trail", 0]];
   app.innerHTML = `
@@ -214,7 +215,7 @@ async function deskCase(app, id, tab) {
   </div>
   <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#/case/${id}/${k}" class="${k === tab ? "on" : ""}">${l}${n ? `<span class="chip ${k === "overview" ? "bad" : "warn"}">${n}</span>` : ""}</a>`).join("")}</nav>
   <section id="tab"></section>`;
-  const T = { overview: tabOverview, preauth: tabPreauth, documents: tabDocuments, queries: tabQueries, treatment: tabTreatment, discharge: tabDischarge, review: tabReview, handoffs: tabHandoffs, audit: tabAudit }[tab] || tabOverview;
+  const T = { overview: tabOverview, preauth: tabPreauth, documents: tabDocuments, queries: tabQueries, treatment: tabTreatment, discharge: tabDischarge, review: tabReview, handoffs: tabHandoffs, audit: tabAudit, cashless: tabCashless }[tab] || tabOverview;
   T($("#tab"), v);
 }
 async function refreshCase(v2) {
@@ -523,7 +524,8 @@ function tabDischarge(el, v) {
       ${disItems.map((d) => { const [tone, t] = docStatus[d.status]; return `<div class="doc"><span class="chip ${tone}">${t}</span><div class="grow"><b style="font-weight:600">${esc(d.label)}</b></div><label class="btn sm ${d.status === "uploaded" ? "" : "pri"}" style="margin:0">${d.status === "uploaded" ? "Replace" : "Upload"}<input type="file" data-up="${d.id}" accept="image/*,application/pdf" hidden></label></div>`; }).join("")}
       <button class="btn pri" id="dis_send" style="margin-top:10px" ${c.discharge ? "" : "disabled"}>Update discharge in TMS</button> <small class="sim">SIMULATED</small>` : ""}
   </div>
-  <div class="card"><h2>2 · Claim</h2>
+  ${c.payer !== "PM-JAY" ? `<div class="card"><h2>2 · Final bill & discharge authorisation</h2><div class="note info">Cashless (${esc(c.payer)}): enter the final bill breakup, see deductions and the patient's share, send it and track the insurer's 3-hour discharge authorisation on the <a href="#/case/${v.id}/cashless"><b>Cashless · TPA</b></a> tab.</div>
+    ${cl.approved != null ? `<div class="note ok" style="margin-top:10px">Insurer authorised ${inr(cl.approved)} · patient pays ${inr(cl.patient_payable)}</div>` : ""}</div>` : `<div class="card"><h2>2 · Claim</h2>
     ${["discharged", "claim_query"].includes(st) || cl.bill_no ? `
       ${tl ? `<div style="margin-bottom:8px">${timerChip(tl)}</div>` : ""}
       <div class="grid g3"><div class="field"><label for="b_no">Final bill number</label><input id="b_no" value="${esc(cl.bill_no || "")}"></div>
@@ -537,13 +539,82 @@ function tabDischarge(el, v) {
     ${cl.approved != null ? `<div class="note ${cl.approved < (cl.claimed || 0) ? "warn" : "ok"}" style="margin-top:12px">Claimed ${inr(cl.claimed)} · approved ${inr(cl.approved)}${cl.reason ? `<br><small>${esc(cl.reason)}</small>` : ""}</div>` : ""}
     ${st === "claim_approved" || st === "deducted" ? `<button class="btn" id="pay" style="margin-top:10px">Mark payment received</button> <small class="sim">SIMULATED</small>` : ""}
     <h3 style="margin-top:14px">Claim documents</h3>${docRows(v, "claim")}
-  </div></div>`;
+  </div>`}</div>`;
   wireDischarge(el, v); wireDocs(el, v);
   $("#dis_send", el) && ($("#dis_send", el).onclick = (e) => send(e.target, "discharge"));
   const saveBill = () => api(`/api/cases/${v.id}/claim`, { body: { bill_no: $("#b_no").value, bill_date: $("#b_date").value, bill_amount: +$("#b_amt").value || null, late_justification: $("#b_late")?.value || "" } });
   $("#cl_save", el) && ($("#cl_save", el).onclick = async (e) => { const r = await act(e.target, saveBill, "Bill details saved"); if (r) refreshCase(r); });
   $("#cl_send", el) && ($("#cl_send", el).onclick = async (e) => { e.target.classList.add("busy"); try { await saveBill(); } catch {} e.target.classList.remove("busy"); send(e.target, "claim", "cl_out"); });
   $("#pay", el) && ($("#pay", el).onclick = (e) => send(e.target, "payment"));
+}
+
+/* --- Private insurer / TPA cashless tab --- */
+async function tabCashless(el, v) {
+  el.innerHTML = loading();
+  const t = await api(`/api/cases/${v.id}/tpa`), c = v.case, st = v.stage, se = t.settlement, T = t.terms;
+  const est = Object.entries(t.estimate).filter(([k]) => !k.startsWith("_"));
+  const label = Object.fromEntries(t.heads.map((h) => [h.key, h.label]));
+  const qs = (c.queries || []);
+  const billEditable = ["in_treatment", "discharged"].includes(st);
+  const timers = v.timers.filter((x) => ["payer_preauth", "discharge_auth"].includes(x.key));
+  el.innerHTML = `<div class="grid g2">
+  <div>
+    <div class="card"><div class="row between"><h2>Cashless request <small>(IRDAI format)</small></h2><a class="btn sm" href="/api/cases/${v.id}/cashless.pdf" target="_blank">Download request PDF</a></div>
+      <div class="kv"><div>Insurer / TPA</div><div>${esc(T.insurer)} · ${esc(T.tpa_name)}</div><div>Policy</div><div class="mono">${esc(T.policy_no)}</div>
+      <div>Sum insured</div><div>${inr(T.sum_insured)} (balance ${inr(T.balance_si)})</div><div>Room-rent limit</div><div>${inr(T.room_limit)}/day · room taken: ${esc(T.room_type)} ${inr(T.room_rate)}/day ${T.room_rate > T.room_limit ? `<span class="chip warn">above limit</span>` : ""}</div>
+      <div>Co-pay</div><div>${T.copay_pct}%</div></div>
+      <h3 style="margin-top:12px">Estimate sent with the request</h3><div class="kv">${est.map(([k, x]) => `<div>${esc(label[k] || k)}</div><div>${inr(x)}</div>`).join("")}<div><b>Total (${t.estimate._days} days)</b></div><div><b>${inr(t.estimate._total)}</b></div></div>
+      ${signoffLine(v, "preauth")}
+      <div class="row" style="margin-top:10px;gap:6px">${timers.map((x) => timerChip(x, true)).join("")}</div>
+      <small class="muted">Insurer decides a cashless request within 1 hour and the final discharge authorisation within 3 hours (IRDAI, May 2024).</small></div>
+    <div class="card"><h2>Approved vs final bill</h2>
+      <table><thead><tr><th>When</th><th>Step</th><th class="r">Amount</th></tr></thead><tbody>
+      ${t.approvals.map((a) => `<tr><td>${esc(a.at_ist)}</td><td>${esc(a.kind)} <small class="mono muted">${esc(a.ref)}</small></td><td class="r">${inr(a.amount)}</td></tr>`).join("") || `<tr><td colspan="3" class="muted">No approval yet</td></tr>`}
+      <tr><td></td><td><b>Approved so far</b></td><td class="r"><b>${inr(t.approved)}</b></td></tr>
+      ${se ? `<tr><td></td><td>Final bill</td><td class="r">${inr(se.total)}</td></tr><tr><td></td><td>Insurer share after deductions</td><td class="r">${inr(se.insurer)}</td></tr>
+      ${se.extra_needed ? `<tr><td></td><td><b>Balance to ask in the discharge authorisation</b></td><td class="r"><b>${inr(se.extra_needed)}</b></td></tr>` : ""}` : ""}</tbody></table></div>
+    <div class="card"><h2>TPA queries · email replies</h2>
+      ${qs.length ? qs.map((q) => `<div class="doc" style="align-items:flex-start"><span class="chip ${q.status === "open" ? "warn" : "ok"}">${q.status === "open" ? "Open" : "Answered"}</span><div class="grow"><b style="font-weight:600">${esc(q.id)}</b> <small class="muted">${esc(fmtIst(q.at))}</small><br><small>${esc(q.text)}</small>
+        ${q.reply ? "" : `<br><small class="muted">Tip: get the doctor's answer first (Queries tab); the email uses it.</small>`}</div><button class="btn sm" data-email="${esc(q.id)}">Draft email reply</button></div>
+        <div id="em_${esc(q.id)}"></div>`).join("") : empty("No TPA queries")}
+      <small class="sim">Copy / download only. ClaimVoice never sends email.</small></div>
+  </div>
+  <div>
+    <div class="card"><h2>Final bill breakup</h2>
+      <div class="grid g2"><div class="field"><label>Days</label><input id="fb_days" type="number" min="1" value="${esc(t.final_bill.days)}"></div>
+      <div class="field"><label>Room rate billed per day (₹)</label><input id="fb_rate" type="number" value="${esc(t.final_bill.room_rate)}"></div></div>
+      <div class="kv">${t.heads.map((h) => `<div>${esc(h.label)}${h.proportionate ? ` <span class="muted" title="Linked to room category: proportionate deduction applies">*</span>` : ""}</div><div><input type="number" data-head="${h.key}" value="${esc(t.final_bill.items[h.key] || 0)}" ${billEditable ? "" : "disabled"}></div>`).join("")}</div>
+      <h3 style="margin-top:10px">Non-payable items</h3>
+      <div id="np">${(t.final_bill.non_payable || []).map((x) => `<div class="row np" style="gap:6px;margin-bottom:6px"><input class="npi" value="${esc(x.item)}" list="npl" ${billEditable ? "" : "disabled"}><input class="npa" type="number" style="width:110px" value="${esc(x.amount)}" ${billEditable ? "" : "disabled"}></div>`).join("")}</div>
+      <datalist id="npl">${t.non_payable_common.map((x) => `<option value="${esc(x)}">`).join("")}</datalist>
+      ${billEditable ? `<button class="btn sm" id="np_add">+ Add item</button> <button class="btn pri" id="fb_save">${t.bill_saved ? "Update" : "Save"} final bill</button>` : ""}
+      <small class="muted" style="display:block;margin-top:6px">* Proportionate deduction applies to room-linked charges when the room costs more than the policy limit; not to medicines, consumables, implants or diagnostics.</small></div>
+    <div class="card"><h2>Deductions & patient share</h2>
+      ${se ? `<table><tbody>${se.lines.map((x) => `<tr class="${x.kind}"><td>${esc(x.label)}${x.why ? `<br><small class="muted">${esc(x.why)}</small>` : ""}</td><td class="r ${x.kind === "patient" ? "big" : ""}">${x.amount < 0 ? "−" + inr(-x.amount) : inr(x.amount)}</td></tr>`).join("")}</tbody></table>
+        <div class="note ${se.patient ? "warn" : "ok"}" style="margin-top:10px"><b>At discharge the patient pays ${inr(se.patient)}</b>; the insurer pays ${inr(se.insurer)} cashless${st === "claim_approved" ? " (authorised)" : ""}.</div>` : `<small class="muted">Save the final bill to see deductions and what the patient pays.</small>`}
+      ${st === "discharged" ? `${v.claim_blockers.length ? `<ul class="list" style="margin-top:10px">${v.claim_blockers.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>` : ""}<button class="btn pri" id="fb_send" style="margin-top:10px" ${v.claim_blockers.length ? "disabled" : ""}>Send final bill + discharge summary</button> <small class="sim">SIMULATED</small>` : ""}
+      ${st === "in_treatment" ? `<small class="muted" style="display:block;margin-top:8px">Send the final bill after the discharge summary is signed and discharge is updated (Discharge tab).</small>` : ""}
+      ${st === "claim_submitted" ? `<button class="btn pri" id="fb_auth" style="margin-top:10px">Simulate insurer's discharge authorisation</button> <small class="sim">SIMULATED · due within 3 h</small>` : ""}</div>
+  </div></div>`;
+  const readBill = () => ({ days: +$("#fb_days").value || 1, room_rate: +$("#fb_rate").value || null,
+    items: Object.fromEntries($$("[data-head]", el).map((i) => [i.dataset.head, +i.value || 0])),
+    non_payable: $$(".np", el).map((r) => ({ item: $(".npi", r).value, amount: +$(".npa", r).value || 0 })).filter((x) => x.item.trim()) });
+  $("#np_add", el) && ($("#np_add", el).onclick = () => $("#np").insertAdjacentHTML("beforeend", `<div class="row np" style="gap:6px;margin-bottom:6px"><input class="npi" list="npl" placeholder="Item"><input class="npa" type="number" style="width:110px" placeholder="₹"></div>`));
+  $("#fb_save", el) && ($("#fb_save", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/bill`, { body: readBill() }), (x) => `Saved · patient pays ${inr(x.settlement.patient)}`); if (r) refreshCase(r); });
+  $("#fb_send", el) && ($("#fb_send", el).onclick = (e) => send(e.target, "claim"));
+  $("#fb_auth", el) && ($("#fb_auth", el).onclick = (e) => send(e.target, "discharge_auth"));
+  $$("[data-email]", el).forEach((b) => (b.onclick = async () => {
+    const qid = b.dataset.email;
+    const d = await act(b, () => api(`/api/cases/${v.id}/tpa/email/${qid}`, { method: "POST" }), "Email drafted · copy or download it");
+    if (!d) return;
+    $(`#em_${qid}`).innerHTML = `<div class="note email" style="margin:6px 0 12px"><div class="kv"><div>To</div><div class="mono">${esc(d.to)}</div><div>Subject</div><div>${esc(d.subject)}</div></div>
+      <textarea class="em_body" rows="14" style="margin-top:8px;font-family:inherit">${esc(d.body)}</textarea>
+      <div class="row" style="gap:6px;margin-top:6px"><button class="btn sm" data-copy="${esc(qid)}">Copy email</button><a class="btn sm" href="/api/cases/${v.id}/tpa/email/${encodeURIComponent(qid)}.txt">Download .txt</a><small class="sim">Not sent: paste it into your email</small></div></div>`;
+    $(`[data-copy="${qid}"]`).onclick = async () => {
+      const txt = `To: ${d.to}\nSubject: ${d.subject}\n\n${$(`#em_${qid} .em_body`).value}`;
+      try { await navigator.clipboard.writeText(txt); toast("Copied"); } catch { toast("Select the text and copy it (clipboard blocked).", true); }
+    };
+  }));
 }
 
 /* --- Review tab --- */

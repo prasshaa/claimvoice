@@ -67,6 +67,14 @@ def decide_preauth(case: dict, outcome: str, role: str, actor: str, query_text: 
         outcome = "reject"
     if outcome == "approve":
         pk = case["package"]
+        if case["payer"] != "PM-JAY":  # cashless: initial approval against the cost estimate
+            from . import tpa
+            amt = int(tpa.estimate(case)["_total"] * 0.8)
+            t = tpa.terms(case)
+            t.setdefault("approvals", []).append({"at": db.iso(), "amount": amt, "kind": "Initial approval", "ref": _ref(case, "LOA")})
+            move(case, "in_treatment", "payer", f"Simulated {case['payer']}", f"Initial approval ₹{amt:,}")
+            case["approved_amount"] = amt
+            return _log(case, "Cashless request decision", f"Initial approval ₹{amt:,}", "Balance on final bill and discharge summary", role, actor, "private")
         move(case, "in_treatment", "payer", "Simulated PPD", f"Approved ₹{pk['amount']:,}")
         case["approved_amount"] = pk["amount"]
         return _log(case, "Pre-auth decision", "Approved", f"Approved ₹{pk['amount']:,} for {pk['code']}", role, actor, "12")
@@ -152,6 +160,13 @@ def submit_claim(case: dict, outcome: str, role: str, actor: str) -> dict:
     if b:
         raise Blocked("Not ready: " + b[0])
     cl = case.setdefault("claim", {})
+    if case["payer"] != "PM-JAY":  # cashless: send the final bill, insurer has 3 h for the discharge authorisation
+        from . import tpa
+        se = tpa.settle(case)
+        cl["bill_amount"] = se["total"]; cl["claimed"] = se["insurer"]
+        move(case, "claim_submitted", role, actor, f"Final bill ₹{se['total']:,} sent; asking insurer for ₹{se['insurer']:,} (simulated)")
+        return _log(case, "Final bill + discharge summary", "Sent · waiting for discharge authorisation (3 h)",
+                    f"Bill ₹{se['total']:,} · insurer share ₹{se['insurer']:,} · patient share ₹{se['patient']:,}", role, actor, "private")
     cl["claimed"] = int(case["package"]["amount"]) if case["payer"] == "PM-JAY" else int(cl["bill_amount"])
     cl["submitted_ref"] = _ref(case, "15")
     move(case, "claim_submitted", role, actor, f"Claim ₹{cl['claimed']:,} submitted (simulated)")
@@ -217,6 +232,22 @@ def submit_review(case: dict, outcome: str, role: str, actor: str) -> dict:
     rv["status"] = "upheld"
     move(case, "paid", "payer", "Simulated CRC/CPD", "Original decision upheld")
     return _log(case, "Review decision", "Upheld", "Original decision stands", role, actor, "15")
+
+
+def discharge_authorisation(case: dict, outcome: str, role: str, actor: str) -> dict:
+    """Simulated insurer final authorisation for a cashless discharge (due within 3 h)."""
+    from . import tpa
+    if case["payer"] == "PM-JAY" or case["stage"] != "claim_submitted":
+        raise Blocked("Discharge authorisation applies to a cashless (private) case after the final bill is sent.")
+    se = tpa.settle(case)
+    t = tpa.terms(case)
+    extra = se["insurer"] - tpa.approved(case)
+    t.setdefault("approvals", []).append({"at": db.iso(), "amount": extra, "kind": "Final authorisation (balance)", "ref": _ref(case, "FA")})
+    cl = case["claim"]; cl["approved"] = se["insurer"]; cl["patient_payable"] = se["patient"]
+    cl["reason"] = "; ".join(x["label"] for x in se["lines"] if x["kind"] == "deduct")
+    move(case, "claim_approved", "payer", f"Simulated {case['payer']}", f"Discharge authorised: insurer ₹{se['insurer']:,}, patient ₹{se['patient']:,}")
+    return _log(case, "Discharge authorisation", f"Authorised ₹{se['insurer']:,}", f"Patient pays ₹{se['patient']:,} at discharge ({cl['reason'] or 'no deductions'})",
+                role, actor, "private")
 
 
 def mark_paid(case: dict, role: str, actor: str) -> dict:

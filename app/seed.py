@@ -121,6 +121,9 @@ def build() -> list[dict]:
     c["tms"].append({"at": _ago(days=2, hours=3, minutes=50), "action": "Cashless request (TPA portal)", "outcome": "Initial approval ₹30,000",
                      "detail": "Balance on final bill and discharge summary", "ref": "SIM-LOA-C3-01", "workflow": "private"})
     c["notes"] = [{"at": _ago(days=1, hours=20), "text": "Platelets 38000, no bleeding, continue fluids.", "vitals": "", "labs": "Platelets: 38,000 /cumm", "plan": "", "intents": []}]
+    c["tpa"] = {"insurer": "Star Health", "tpa_name": "Star Health claims (in-house)", "policy_no": "P/141100/01/2026/004512", "sum_insured": 300000,
+                "balance_si": 300000, "room_limit": 3000, "room_type": "General ward", "room_rate": 2500, "copay_pct": 10, "email": "cashless@starhealth.example",
+                "request_ref": "SIM-LOA-C3-01", "approvals": [{"at": _ago(days=2, hours=3, minutes=50), "amount": 30000, "kind": "Initial approval", "ref": "SIM-LOA-C3-01"}]}
     out.append(c)
 
     # 4 · Suresh Babu: pushed from HIS 41 h ago, never verified → 7 h before auto-cancel.
@@ -195,6 +198,30 @@ def build() -> list[dict]:
     c["tms"].append({"at": _ago(days=9), "action": "Claim decision", "outcome": "Part-approved (−₹3,600)", "detail": c["claim"]["reason"], "ref": "SIM-15-C8-02", "workflow": "15"})
     _audit(c, _ago(days=9), "payer", "Simulated CPD", "Stage → Part-paid · review window", "Deducted ₹3,600 (36.4%)")
     out.append(c)
+
+    # 9 · Anjali Sharma: private (HDFC ERGO) cashless for lap cholecystectomy in a private room above the policy's room-rent limit;
+    #     the TPA queried the request 25 minutes ago (insurer's 1-hour clock restarts when we reply).
+    c = _case("c9", "Anjali Sharma", 41, "F", "Private room 204", "prasad", "HDFC-ERGO-7720-1193", payer="HDFC ERGO", registered=_ago(hours=5))
+    c["admission_type"] = "Planned"
+    c["eligibility"] = {"status": "verified", "card": {"card_id": "HDFC-ERGO-7720-1193", "name": "Anjali Sharma", "age": 41, "sex": "F", "active": True, "wallet": 500000, "abha": ""},
+                        "method": "policy", "method_label": "Policy card + photo ID checked at TPA desk", "at": _ago(hours=4, minutes=50)}
+    c["documents"]["id_card"] = _doc("hdfc_ergo_card.jpg", _ago(hours=4, minutes=50))
+    c["documents"]["usg_abdomen"] = _doc("usg_gb_anjali.pdf", _ago(hours=4, minutes=45))
+    _preauth(c, "41 year old female, pain right upper abdomen on and off since 4 months, worse after fatty food, 2 episodes of vomiting. "
+                "USG shows multiple gall stones, wall thickness 4 mm. LFT normal. BP 122/78, pulse 84. Diagnosis symptomatic cholelithiasis. "
+                "Plan laparoscopic cholecystectomy. Private room, 2 days, estimate 85000 rupees.", _ago(hours=4, minutes=30), "SG039C", None, 2)
+    c["stage"] = "preauth_query"; c["times"]["eligible"] = _ago(hours=4, minutes=50); c["times"]["preauth_ready"] = _ago(hours=4, minutes=20)
+    c["times"]["preauth_submitted"] = _ago(hours=1, minutes=20)
+    q = {"id": "PQ1", "stage": "preauth", "n": 1, "max": 2, "at": _ago(minutes=25), "status": "open",
+         "text": "Please share the USG report with date, duration of symptoms and past history of gall stones. Justify the private room: policy room-rent limit is Rs 5,000 per day."}
+    q["matched"] = drafts.classify_query(q["text"])
+    c["queries"].append(q); c["times"]["preauth_query"] = q["at"]
+    c["tms"].append({"at": q["at"], "action": "Cashless request decision", "outcome": "Query", "detail": q["text"], "ref": "SIM-TPA-C9-01", "workflow": "private"})
+    c["tpa"] = {"insurer": "HDFC ERGO", "tpa_name": "HDFC ERGO health claims (in-house)", "policy_no": "2856 2041 7720 1193 000", "sum_insured": 500000,
+                "balance_si": 500000, "room_limit": 5000, "room_type": "Private room", "room_rate": 7500, "copay_pct": 0, "email": "cashless@hdfcergo.example",
+                "request_ref": "SIM-TPA-C9-01"}
+    _audit(c, q["at"], "payer", "Simulated HDFC ERGO", "Stage → TPA query", q["text"])
+    out.append(c)
     for c in out:
         _seed_signoffs(c)
     return out
@@ -218,7 +245,7 @@ def reset() -> None:
     db.wipe()
     for c in build():
         db.put(c)
-    db.audit(None, "system", "ClaimVoice", "Demo data loaded", "8 demo patients")
+    db.audit(None, "system", "ClaimVoice", "Demo data loaded", "9 demo patients")
     db.meta("seeded", db.iso())
 
 

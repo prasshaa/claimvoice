@@ -45,8 +45,8 @@ def up(cl, cid, did):
 
 def test_queue_and_config(cl):
     q = cl.get("/api/cases").json()
-    assert len(q) == 8
-    assert {c["id"] for c in q} == {f"c{i}" for i in range(1, 9)}
+    assert len(q) == 9
+    assert {c["id"] for c in q} == {f"c{i}" for i in range(1, 10)}
     cfg = cl.get("/api/config").json()
     assert cfg["ai"] is False and any(p["code"] == "MG059A" for p in cfg["packages"])
     assert cl.get("/healthz").json()["ok"]
@@ -241,3 +241,35 @@ def test_redictation_clears_signoff(cl):
     assert cl.get("/api/cases/c1").json()["case"]["signoffs"].get("preauth")
     cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0] + " Estimate 60000."}, headers=DR)
     assert not cl.get("/api/cases/c1").json()["case"]["signoffs"].get("preauth")
+
+
+def test_tpa_cashless_c9_query_email_and_form(cl):
+    t = cl.get("/api/cases/c9/tpa").json()
+    assert t["terms"]["room_limit"] == 5000 and t["estimate"]["_total"] > 0
+    assert cl.get("/api/cases/c9/cashless.pdf").content[:4] == b"%PDF"
+    cl.post("/api/cases/c9/query/reply", json={"text": "USG dated today shows multiple gall stones; symptoms 4 months; no past surgery. Patient chose a private room and accepted proportionate deduction."}, headers=DRP)
+    d = cl.post("/api/cases/c9/tpa/email/PQ1", headers=D).json()
+    assert d["to"].endswith(".example") and "PQ1" in d["subject"] and "room-rent limit" in d["body"]
+    assert "attachment" in cl.get("/api/cases/c9/tpa/email/PQ1.txt").headers["content-disposition"]
+    r = cl.post("/api/cases/c9/send", json={"action": "query_reply", "outcome": "approve"}, headers=D).json()
+    assert r["stage"] == "in_treatment" and cl.get("/api/cases/c9/tpa").json()["approved"] > 0
+
+
+def test_tpa_final_bill_settlement_c3(cl):
+    t = cl.get("/api/cases/c3/tpa").json()
+    bill = {"items": {"room": 10000, "nursing": 3000, "consult": 4000, "investigations": 9000, "medicines": 14000}, "days": 4, "room_rate": 4000,
+            "non_payable": [{"item": "Admission kit", "amount": 600}]}
+    r = cl.post("/api/cases/c3/tpa/bill", json=bill, headers=D).json()
+    se = r["settlement"]
+    assert se["total"] == 40600 and se["non_payable"] == 600
+    assert se["proportionate"] == round(17000 * (1 - 3000 / 4000))           # room-linked heads only
+    assert se["copay"] == round((40000 - se["proportionate"]) * 0.10)
+    assert se["insurer"] + se["patient"] == se["total"]
+    cl.post("/api/cases/c3/discharge", json={"text": "Platelets recovered to 1.2 lakh, afebrile 48 hours. Condition at discharge stable. Discharge on paracetamol. Follow up after 1 week."}, headers=DR)
+    assert sign(cl, "c3", "discharge").status_code == 200
+    assert cl.post("/api/cases/c3/send", json={"action": "discharge"}, headers=D).status_code == 200
+    r = cl.post("/api/cases/c3/send", json={"action": "claim"}, headers=D).json()
+    assert r["stage"] == "claim_submitted" and any(x["key"] == "discharge_auth" for x in r["timers"])
+    r = cl.post("/api/cases/c3/send", json={"action": "discharge_auth"}, headers=D).json()
+    assert r["stage"] == "claim_approved" and r["case"]["claim"]["patient_payable"] == se["patient"]
+    assert cl.get("/api/cases/c3/packet/claim.pdf").content[:4] == b"%PDF"

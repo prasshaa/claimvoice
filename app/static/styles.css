@@ -84,3 +84,9 @@ body.login .top-right #ai { display: none; }
 .signcard input { width: 100%; }
 .note.signoff { margin-top: 8px; }
 .legend .chip { margin: 0 2px; }
+td.r, th.r { text-align: right; white-space: nowrap; }
+td.big { font-size: 1.15rem; font-weight: 700; }
+tr.deduct td:last-child { color: #b45309; }
+tr.patient td { font-weight: 700; border-top: 2px solid #e5e7eb; }
+tr.insurer td { font-weight: 600; }
+.note.email textarea { width: 100%; }

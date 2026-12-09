@@ -31,6 +31,14 @@ STAGES = [
     ("cancelled", "Registration auto-cancelled", "Done"),
 ]
 STAGE_LABEL = {k: l for k, l, _ in STAGES}
+PRIVATE_LABEL = {"preauth_ready": "Cashless request ready to send", "preauth_submitted": "Cashless request sent · insurer decides in 1 h",
+                 "preauth_query": "TPA query to answer", "in_treatment": "Cashless approved · in treatment", "discharged": "Discharge ready · send final bill",
+                 "claim_submitted": "Final bill sent · discharge authorisation (3 h)", "claim_approved": "Discharge authorised · collect patient share",
+                 "paid": "Settled"}
+
+
+def stage_label(case: dict) -> str:
+    return (PRIVATE_LABEL.get(case["stage"]) if case["payer"] != "PM-JAY" else None) or STAGE_LABEL[case["stage"]]
 STAGE_GROUP = {k: g for k, _, g in STAGES}
 ORDER = [k for k, _, _ in STAGES]
 
@@ -444,7 +452,10 @@ def claim_blockers(case: dict) -> list[str]:
     if not dis.get("summary"):
         b.append("Discharge summary not drafted")
     cl = case.get("claim") or {}
-    if not cl.get("bill_no") or not cl.get("bill_amount"):
+    if case["payer"] != "PM-JAY":
+        if not (case.get("tpa") or {}).get("final_bill"):
+            b.append("Enter the final bill breakup (Cashless tab)")
+    elif not cl.get("bill_no") or not cl.get("bill_amount"):
         b.append("Enter the final bill number and amount")
     if case["payer"] == "PM-JAY":
         for d in checklist(case, "claim")["missing"]:
@@ -543,7 +554,7 @@ def view(case: dict, full: bool = True) -> dict:
             worst = x
     base = {
         "id": case["id"], "patient": case["patient"], "payer": case["payer"], "stage": case["stage"],
-        "stage_label": STAGE_LABEL[case["stage"]], "group": STAGE_GROUP[case["stage"]], "timers": tl, "urgent": worst,
+        "stage_label": stage_label(case), "group": STAGE_GROUP[case["stage"]], "timers": tl, "urgent": worst,
         "next": next_action(case), "package": case.get("package"), "money": money_at_risk(case),
         "eligibility": (case.get("eligibility") or {}).get("status", "pending"),
         "open_query": open_query(case), "open_enhancement": open_enhancement(case), "stay": stay(case),

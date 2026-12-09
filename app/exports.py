@@ -116,6 +116,12 @@ def packet_pdf(case: dict, kind: str) -> bytes:
             ("Amount claimed", f"₹{int(cl.get('claimed') or pk.get('amount') or 0):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
             ("Hospital bill amount", f"₹{int(cl.get('bill_amount') or 0):,}"), ("Late submission justification", cl.get("late_justification", "")),
             ("Approved", f"₹{int(cl['approved']):,}" if cl.get("approved") is not None else "Pending"), ("Deduction reason", cl.get("reason", ""))], st)]
+        if case["payer"] != "PM-JAY":
+            from . import tpa
+            se = tpa.settle(case)
+            if se:
+                el += [Paragraph("Final bill and settlement (cashless)", st["h2"]),
+                       _kv([(x["label"], f"₹{x['amount']:,}" if x["amount"] >= 0 else f"−₹{-x['amount']:,}") for x in se["lines"]], st)]
         el += [Paragraph("Claim documents (HBP 2022 + scheme)", st["h2"]), _docs_table(checklist(case, "claim"), st)]
         if case.get("review"):
             el += [Paragraph("Review request", st["h2"]), Paragraph(_esc(case["review"]["text"]), st["b"])]
@@ -127,6 +133,56 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         el += [Paragraph("Open checks", st["h2"])] + [Paragraph("• " + _esc(m["msg"]), st["b"]) for m in mm_]
     el += [Spacer(1, 10), Paragraph("Rules: HBP 2022 package master (document lists), NHA TMS provider manual v12, NHA TAT order 1 Jun 2026. "
                                     "This packet is a ClaimVoice export for manual entry or upload; submission to TMS is simulated in this demo.", st["small"])]
+    doc.build(el)
+    return buf.getvalue()
+
+
+def cashless_pdf(case: dict) -> bytes:
+    """IRDAI-style 'Request for cashless hospitalisation' (standard Part C layout), filled from the case. Demo."""
+    from . import tpa
+    st = _styles()
+    buf = io.BytesIO()
+    doc = SimpleDocTemplate(buf, pagesize=A4, leftMargin=16 * mm, rightMargin=16 * mm, topMargin=12 * mm, bottomMargin=12 * mm,
+                            title=f"Cashless request {case['id']}")
+    pt, t, f = case["patient"], tpa.terms(case), fields(case)
+    est = tpa.estimate(case)
+    pk = case.get("package") or {}
+    hist = (fv(f, "history") or "").lower()
+    tick = lambda b: "[x]" if b else "[ ]"  # noqa: E731
+    yes = lambda *w: any(x in hist for x in w)  # noqa: E731
+    proc = fv(f, "procedure") or ""
+    surgical = any(x in proc.lower() for x in ("ectomy", "ptca", "surgery", "fixation", "otomy"))
+    so = (case.get("signoffs") or {}).get("preauth")
+    el = [Paragraph("SIMULATED · Demo data · ClaimVoice export in the IRDAI standard cashless request format (Part C) · not an insurer's official copy", st["banner"]),
+          Spacer(1, 6), Paragraph("Request for cashless hospitalisation for health insurance policy", st["h"]),
+          Paragraph(f"To: {t['insurer']} / {t['tpa_name']} · {t['email']} · From: {HOSPITAL['name']}, {HOSPITAL['city']} · Generated {db.ist(db.iso())}", st["small"]),
+          Paragraph("Details of the insured patient", st["h2"]),
+          _kv([("Name", pt["name"]), ("Gender / age", f"{pt['sex']} / {pt['age']} years"), ("Insurer ID card no.", (case.get("eligibility") or {}).get("card", {}).get("card_id", pt.get("policy", ""))),
+               ("Policy number", t["policy_no"]), ("Sum insured / balance", f"₹{t['sum_insured']:,} / ₹{t['balance_si']:,}"),
+               ("Other health insurance", "None declared"), ("Contact", "On file at the TPA desk (demo)")], st),
+          Paragraph("To be filled by the treating doctor", st["h2"]),
+          _kv([("Treating doctor", pt["doctor"]), ("Nature of illness / presenting complaints", fv(f, "history") or ""),
+               ("Relevant clinical findings", "; ".join(x for x in (", ".join(f"{k.upper()} {v}" for k, v in (fv(f, "vitals") or {}).items()), labs_text(f)) if x)),
+               ("Provisional diagnosis / ICD-10", f"{fv(f, 'diagnosis') or ''} / {fv(f, 'icd10') or ''}"),
+               ("Proposed line of treatment", f"{tick(not surgical)} Medical management   {tick(surgical)} Surgical management   {tick(pk.get('bed') in ('icu', 'icu_vent', 'hdu'))} Intensive care"),
+               ("Name of surgery / treatment", proc), ("Reason for admission", fv(f, "justification") or "")], st),
+          Paragraph("Details of the admission", st["h2"]),
+          _kv([("Date / time of admission", db.ist(case.get("admitted_at") or case["times"].get("registered"))), ("Admission type", case.get("admission_type", "Emergency")),
+               ("Expected days in hospital", str(est["_days"])), ("Room type / rent per day", f"{t['room_type']} · ₹{t['room_rate']:,} (policy limit ₹{t['room_limit']:,})")], st),
+          Paragraph("Estimated cost (₹)", st["h2"]),
+          _kv([(tpa.HEAD_LABEL[k], f"₹{v:,}") for k, v in est.items() if not k.startswith("_")] + [("Sum total expected cost of hospitalisation", f"₹{est['_total']:,}")], st),
+          Paragraph("Mandatory past history of chronic illness", st["h2"]),
+          Paragraph("   ".join([f"{tick(yes('diabet', 'dm'))} Diabetes", f"{tick(yes('heart', 'cardiac'))} Heart disease", f"{tick(yes('hypertens', 'htn'))} Hypertension",
+                                  f"{tick(yes('lipid'))} Hyperlipidaemia", f"{tick(yes('osteoarth'))} Osteoarthritis", f"{tick(yes('asthma', 'copd'))} Asthma / COPD",
+                                  f"{tick(yes('cancer'))} Cancer", f"{tick(yes('alcohol'))} Alcohol / drug abuse", f"{tick(False)} HIV / STD"]), st["b"]),
+          Paragraph("Declaration by the treating doctor", st["h2"]),
+          _kv([("Signed by", so["name"] if so else "NOT SIGNED"), ("Registration no.", so["reg_no"] if so else ""), ("Signed at", db.ist(so["at"]) if so else ""),
+               ("Method", "ClaimVoice login + PIN (demo-grade e-sign)" if so else "")], st),
+          Paragraph("Declaration by the patient / insured", st["h2"]),
+          Paragraph("I agree to allow the hospital to submit all original documents to the insurer / TPA, and to pay non-payable items, co-pay and any amount "
+                    "above the authorised limit at discharge. Signature: ______________________", st["b"]),
+          Spacer(1, 6), Paragraph("Timelines: insurer decides within 1 hour of this request and gives the final discharge authorisation within 3 hours "
+                                  "(IRDAI Master Circular on Health Insurance, 29 May 2024). Submission is simulated in this demo.", st["small"])]
     doc.build(el)
     return buf.getvalue()
 
