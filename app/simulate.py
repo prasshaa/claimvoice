@@ -20,7 +20,7 @@ def _ref(case: dict, kind: str) -> str:
 
 
 def _log(case: dict, action: str, outcome: str, detail: str, role: str, actor: str, workflow: str) -> dict:
-    e = {"at": db.iso(), "action": action, "outcome": outcome, "detail": detail, "ref": _ref(case, workflow), "workflow": workflow}
+    e = {"at": db.iso(), "action": action, "outcome": outcome, "detail": detail, "ref": _ref(case, "TPA" if workflow == "private" else workflow), "workflow": workflow}
     case.setdefault("tms", []).append(e)
     db.audit(case["id"], role, actor, f"Simulated TMS: {action} → {outcome}", f"{e['ref']} · {detail}")
     return e

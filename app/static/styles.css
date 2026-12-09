@@ -90,3 +90,8 @@ tr.deduct td:last-child { color: #b45309; }
 tr.patient td { font-weight: 700; border-top: 2px solid #e5e7eb; }
 tr.insurer td { font-weight: 600; }
 .note.email textarea { width: 100%; }
+.np { flex-wrap: nowrap; }
+.np input.npi { flex: 1; width: auto; min-width: 0; }
+.np input.npa { flex: 0 0 110px; }
+table.cmp th, table.cmp td { text-align: center; }
+table.cmp td:first-child, table.cmp th:first-child { text-align: left; }

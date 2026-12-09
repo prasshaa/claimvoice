@@ -124,15 +124,17 @@ def _rules_parts(text: str, cases: list[dict]) -> list[str]:
     markers.sort()
     starts: list[int] = []
     last_end = -999
+    last_kind = ""
     seg_ids: set = set()   # patients named in the current part
     for pos, end, kind, cid in markers:
         before = low[max(0, pos - 25):pos]
         gap = low[last_end:pos] if last_end >= 0 else ""
         if kind == "next":
-            if starts and pos - last_end <= 3:
-                continue
-            starts.append(pos); last_end, seg_ids = end, set()
+            if starts and last_kind == "next" and pos - last_end <= 3:
+                continue   # "next patient" matched twice
+            starts.append(pos); last_end, seg_ids, last_kind = end, set(), "next"
             continue
+        last_kind = kind
         close = starts and 0 <= pos - last_end <= 45
         if starts and not seg_ids and (close or re.search(IDENTITY_CUE, before)):
             seg_ids.add(cid); last_end = end      # "Next, bed 9 ..." or "... this is Ramesh": names the current part

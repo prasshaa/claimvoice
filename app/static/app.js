@@ -145,7 +145,7 @@ async function render() {
     return S.role === "doctor" ? await doctorHome(app) : await deskQueue(app);
   } catch (e) { app.innerHTML = errorCard(e.message); }
 }
-window.addEventListener("hashchange", () => { if (S.user) render(); });
+window.addEventListener("hashchange", () => { if (S.user && S.cfg) render(); });
 
 /* ======================================================================
    DESK · queue
@@ -682,13 +682,13 @@ async function roundsPage(app) {
       <button class="btn pri big" id="split">Split by patient</button></div>
     <div id="segs"></div>`;
   wireDict(app, { rounds: S.cfg.samples.rounds });
-  const last = await api("/api/rounds/last");
-  if (last.available) { $("#lastsave").innerHTML = `<div class="note row between" style="margin-top:10px"><span>Last rounds save: ${esc(last.patients.join(", "))} · ${esc(last.at_ist)} by ${esc(last.user)}</span><button class="btn sm" id="undo">↶ Undo last save</button></div>`; wireUndo(); }
   $("#split").onclick = async (e) => {
     const txt = $("#rounds").value;
     const r = await act(e.target, () => api("/api/rounds/split", { body: { text: txt, doctor: S.doctor } }));
     if (r) showSegments(r);
   };
+  const last = await api("/api/rounds/last");
+  if (last.available && $("#lastsave")) { $("#lastsave").innerHTML = `<div class="note row between" style="margin-top:10px"><span>Last rounds save: ${esc(last.patients.join(", "))} · ${esc(last.at_ist)} by ${esc(last.user)}</span><button class="btn sm" id="undo_top">↶ Undo last save</button></div>`; wireUndo("undo_top"); }
 }
 const INTENTS = { admission: "Admission note → pre-auth draft", note: "Daily note", enhancement: "Daily note + enhancement draft", discharge: "Daily note + plan discharge", query_reply: "Answer open query" };
 const CONF_TIP = { high: "Bed number and name agree", medium: "Only the bed number or only the name was heard", low: "Neither heard, they conflict, or this patient already has a part" };
@@ -742,8 +742,8 @@ function renderSegments() {
     e.target.disabled = true;
   };
 }
-function wireUndo() {
-  const b = $("#undo"); if (!b) return;
+function wireUndo(id = "undo") {
+  const b = $("#" + id); if (!b) return;
   b.onclick = async () => {
     if (!confirm("Undo the last rounds save? Its notes, drafts and stage changes are reverted for every patient in it.")) return;
     const r = await act(b, () => api("/api/rounds/undo", { method: "POST" }), (x) => `Undone for ${x.undone.join(", ")}`);
@@ -866,8 +866,15 @@ async function evalsPage(app) {
   const pct = (x) => `${Math.round(x * 1000) / 10}%`;
   const m = r.metrics;
   app.innerHTML = `<h1>Evals</h1><small>${esc(r.note)}</small>
-    <div class="note warn" style="margin:12px 0"><b>Synthetic data.</b> ${r.n_synthetic} generated dictations (English, Hinglish, noisy, incomplete, multi-patient rounds) plus ${r.heldout?.n || 0} hand-written held-out notes. No real patient data or audio. Run: <span class="mono">python -m app.evals.run</span> · engine: ${esc(r.engine)} · ${esc(r.generated_ist)}</div>
-    ${r.heldout ? `<div class="note info" style="margin-bottom:12px"><b>Held-out check:</b> on ${r.heldout.n} hand-written notes in wording the parser was never tuned on, package top-1 is ${pct(r.heldout["Package top-1"])}, top-3 ${pct(r.heldout["Package top-3"])}, field extraction ${pct(r.heldout["Field extraction"])}. Expect real ward speech to look more like this row than the synthetic one.${r.first_run ? ` Before this run's parser fixes the synthetic set scored top-1 ${pct(r.first_run["Package top-1"])}, missing-info recall ${pct(r.first_run["Missing-info recall"])}, rounds split ${pct(r.first_run["Patient split (exact)"])}.` : ""}</div>` : ""}
+    <div class="note warn" style="margin:12px 0"><b>Mostly synthetic data.</b> ${r.n_synthetic} generated dictations (English, Hinglish, colloquial Hinglish, Telugu-English, shorthand, noisy, incomplete, multi-patient rounds) plus hand-written held-out sets. No real patient data or audio. Run: <span class="mono">python -m app.evals.run</span> · engine: ${esc(r.engine)} · ${esc(r.generated_ist)}</div>
+    ${r.comparison ? (() => { const C = r.comparison, cols = ["Package top-1", "Package top-3", "Field extraction", "Missing-info recall", "Patient split (exact)", "Patient assignment"];
+      const cell = (g, k) => { const a = g.rules?.[k], b = g.ai?.[k]; if (a == null && b == null) return `<td colspan="2" class="muted">—</td>`; return `<td><b>${a == null ? "—" : pct(a)}</b></td><td>${g.ai ? (b == null ? "—" : pct(b)) : `<span class="muted">not run</span>`}</td>`; };
+      return `<div class="card"><h2>Rules vs AI, held-out first</h2>
+      <table class="resp cmp"><thead><tr><th rowspan="2">Data</th>${cols.map((c) => `<th colspan="2">${esc(c)}</th>`).join("")}</tr><tr>${cols.map(() => "<th>Rules</th><th>AI</th>").join("")}</tr></thead>
+      <tbody>${C.groups.map((g) => `<tr><td><b>${esc(g.label)}</b><br><small class="muted">${g.n_singles} notes${g.n_rounds ? ` · ${g.n_rounds} rounds` : ""}</small></td>${cols.map((k) => cell(g, k)).join("")}</tr>`).join("")}</tbody></table>
+      <div class="note ${C.ai.status === "ok" ? "info" : "warn"}" style="margin-top:10px"><b>AI path${C.ai.model ? ` (${esc(C.ai.model)})` : ""}:</b> ${C.ai.status === "ok" ? "ran on every set above." : esc(C.ai.reason)}
+        AI calls this run: <b>${C.ai.calls || 0}</b>${C.ai.cache_hits ? ` (+${C.ai.cache_hits} from cache)` : ""}${C.ai.budget ? ` · budget ${C.ai.budget}, needed ${C.ai.planned}` : ""}. Responses are cached so re-runs cost nothing.</div>
+      <ul class="list" style="margin-top:8px">${(C.notes || []).map((n) => `<li><small>${esc(n)}</small></li>`).join("")}</ul></div>`; })() : ""}
     <div class="grid g3">${m.map((x) => `<div class="card metric"><small>${esc(x.label)}</small><b>${pct(x.value)}</b><div class="bar"><i style="width:${x.value * 100}%"></i></div><small class="muted">${esc(x.detail)}</small></div>`).join("")}</div>
     <div class="card" style="margin-top:14px"><h2>By kind of dictation</h2><table class="resp"><thead><tr><th>Set</th><th>Cases</th>${r.columns.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
       <tbody>${r.by_set.map((s) => `<tr><td><b>${esc(s.set)}</b><br><small class="muted">${esc(s.desc)}</small></td><td>${s.n}</td>${r.columns.map((c) => `<td>${s[c] == null ? "—" : pct(s[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>

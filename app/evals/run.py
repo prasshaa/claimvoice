@@ -1,7 +1,10 @@
-"""Run ClaimVoice evals on the synthetic set and write app/evals/results.json (shown on the in-app Evals page).
+"""Run ClaimVoice evals and write app/evals/results.json (shown on the in-app Evals page).
 
-python -m app.evals.run            # offline parser (default, no key needed)
-CV_EVAL_AI=1 python -m app.evals.run   # use the AI path if OPENAI_API_KEY is set
+python -m app.evals.run                 # rules path on everything (no key, no AI calls)
+CV_EVAL_AI=1 python -m app.evals.run    # also the AI path, side by side (needs GEMINI_API_KEY or OPENAI_API_KEY)
+
+AI runs are lean: responses are cached in app/evals/llm_cache.json, the run refuses to start if it would make
+more than CV_EVAL_AI_BUDGET (default 400) uncached calls, and it stops at the first quota/billing error.
 """
 from __future__ import annotations
 
@@ -14,10 +17,10 @@ from collections import defaultdict
 from pathlib import Path
 
 os.environ.setdefault("DATA_DIR", tempfile.mkdtemp())
-if not os.getenv("CV_EVAL_AI"):
-    os.environ.pop("OPENAI_API_KEY", None)
+os.environ.setdefault("CV_LLM_CACHE", str(Path(__file__).parent / "llm_cache.json"))
+os.environ["CV_AI_OFF"] = "1"   # rules path by default; the AI comparison switches it on explicitly
 
-from app import drafts, engine, rounds  # noqa: E402
+from app import drafts, engine, llm, rounds  # noqa: E402
 from app import packages as P  # noqa: E402
 from app.checks import say_items  # noqa: E402
 from app.evals.generate import generate  # noqa: E402
@@ -134,10 +137,13 @@ def main() -> dict:
                 "Patient assignment": sum(r["assigned"] for r in rs) / sum(r["expected"] for r in rs)}
 
     desc = {"english": "Clean English, full note", "hinglish": "Hindi-English mix, full note", "noisy": "Fillers, repeats, ASR mis-hearings, no punctuation",
-            "incomplete": "1–2 required items left out on purpose", "multi": "One round, 2–4 patients, varied ways of naming them"}
+            "incomplete": "1–2 required items left out on purpose", "multi": "One round, 2–4 patients, varied ways of naming them",
+            "shorthand": "Ward shorthand: 58M, k/c/o, x3d, +ve, SpO2 on RA, Imp:", "hinglish_colloquial": "Colloquial Hinglish: ladki/uncle, bukhar, ulti, pet dard, din se",
+            "telugu": "Telugu-English: ammayi/abbayi, jwaram, vanthulu, kadupu noppi, rojulu nundi"}
     cols = ["Package top-1", "Package top-3", "Field extraction", "Missing-info recall", "Missing-info precision", "Patient split (exact)", "Patient assignment"]
-    by_set = [{"set": k, "desc": desc[k], "n": len(per_set[k]), **agg(per_set[k])} for k in ("english", "hinglish", "noisy", "incomplete", "multi")]
-    singles = [r for k in ("english", "hinglish", "noisy", "incomplete") for r in per_set[k]]
+    SETS = ("english", "hinglish", "noisy", "incomplete", "shorthand", "hinglish_colloquial", "telugu", "multi")
+    by_set = [{"set": k, "desc": desc[k], "n": len(per_set[k]), **agg(per_set[k])} for k in SETS]
+    singles = [r for k in SETS if k != "multi" for r in per_set[k]]
     allm = agg(singles) | {k: v for k, v in agg(per_set["multi"]).items() if v is not None}
     field_detail = defaultdict(lambda: [0, 0])
     for r in singles:
@@ -180,9 +186,10 @@ def main() -> dict:
     ]
     for mode, ms, fb in extra:
         failure_modes.insert(0, {"mode": mode, "key": mode, "count": len(ms), "example": f"{ms[0]['id']}: {ms[0]['text'][:90]}" if ms else "", "fallback": fb})
-    by_set.append({"set": "held-out", "desc": "16 hand-written notes in other wording (abbreviations, Hinglish, CT/typhidot…); not used for tuning", "n": len(hres),
+    by_set.append({"set": "held-out v1", "desc": "16 hand-written notes (abbreviations, Hinglish, CT/typhidot…); held out at first, then used to tune the parser in the previous pass", "n": len(hres),
                    **{k: heldout.get(k) for k in cols}})
-    out = {"n": len(data) + len(hres), "n_synthetic": len(data), "heldout": heldout,
+    cmp_ = compare(data)
+    out = {"n": len(data) + len(hres), "n_synthetic": len(data), "heldout": heldout, "comparison": cmp_,
            "first_run": {"Package top-1": 0.923, "Missing-info recall": 0.688, "Missing-info precision": 0.57, "Patient split (exact)": 0.844,
                          "note": "Scores on the synthetic set before the parser fixes this run made (filler/stutter removal, negation, Hinglish 'mein', duration words)."}, "engine": "/".join(sorted(engines)) + (" parser" if engines == {"offline"} else ""),
            "generated_ist": dt.datetime.now(IST).strftime("%d %b %Y, %H:%M IST"),
@@ -193,10 +200,131 @@ def main() -> dict:
     return out
 
 
+# ---------------------------------------------------------------------------
+# Rules vs AI, held-out first
+# ---------------------------------------------------------------------------
+
+class AIStop(Exception):
+    pass
+
+
+def _structure(text: str, use_ai: bool) -> dict:
+    if not use_ai:
+        return drafts.structure(text)[0]
+    try:
+        return llm.structure(text)["fields"]
+    except Exception as e:  # noqa: BLE001
+        raise AIStop(str(e)) from None
+
+
+def _singles(cases: list[dict], use_ai: bool) -> dict:
+    rs = []
+    tp = fn = fp = 0
+    for c in cases:
+        t = c["truth"]
+        f = _structure(c["text"], use_ai)
+        codes = [x["code"] for x in engine.suggest(f, c["text"], t.get("sex"))]
+        flds = {"age": engine.fv(f, "age") == t["age"] if t.get("age") else None, "sex": engine.fv(f, "sex") == t["sex"] if t.get("sex") else None,
+                "diagnosis": _dx_ok(f, t.get("dx_kw"))}
+        flds = {k: v for k, v in flds.items() if v is not None}
+        rs.append({"top1": bool(codes) and codes[0] == t["package"], "top3": t["package"] in codes, "fields": flds})
+        if "missing" in t:
+            items = say_items(f, P.PACKAGES[t["package"]]["say"])
+            flagged = {i["key"] for i in items if not i["done"]}
+            truth_m = set(t["missing"])
+            tp += len(flagged & truth_m); fn += len(truth_m - flagged); fp += len(flagged - truth_m)
+    fl = [ok for r in rs for ok in r["fields"].values()]
+    return {"n": len(rs), "Package top-1": sum(r["top1"] for r in rs) / len(rs), "Package top-3": sum(r["top3"] for r in rs) / len(rs),
+            "Field extraction": sum(fl) / len(fl) if fl else None, "Missing-info recall": tp / (tp + fn) if tp + fn else None,
+            "Missing-info precision": tp / (tp + fp) if (tp + fp) and (tp + fn) else None}
+
+
+def _rounds(cases: list[dict], use_ai: bool) -> dict:
+    exact = assigned = total = 0
+    for c in cases:
+        ward = [{"id": p["id"], "stage": "in_treatment", "patient": {"name": p["name"], "bed": p["bed"]}} for p in c["ward"]]
+        if use_ai:
+            try:
+                segs = rounds.split(c["text"], ward, use_ai=True)
+            except Exception as e:  # noqa: BLE001
+                raise AIStop(str(e)) from None
+            if segs and segs[0].get("engine") != "ai":
+                raise AIStop(segs[0].get("warning") or "AI split fell back to rules")
+        else:
+            segs = rounds.split(c["text"], ward, use_ai=False)
+        got = [s["case_id"] for s in segs]
+        exp = c["truth"] if isinstance(c["truth"], list) else c["truth"]["order"]
+        exact += got == exp
+        assigned += sum(1 for i, e in enumerate(exp) if i < len(got) and got[i] == e)
+        total += len(exp)
+    return {"n_rounds": len(cases), "Patient split (exact)": exact / len(cases), "Patient assignment": assigned / total}
+
+
+def compare(data: list[dict]) -> dict:
+    v2 = json.loads((HERE / "heldout_v2.json").read_text())
+    v1 = json.loads((HERE / "heldout.json").read_text())
+    synth_s = [c for c in data if c["set"] != "multi"]
+    synth_m = [c for c in data if c["set"] == "multi"]
+    groups = [("Held-out v2 (new, never tuned on)", "heldout_v2", v2["singles"], v2["rounds"]),
+              ("Held-out v1 (16 notes; used for tuning in the previous pass)", "heldout_v1", v1, []),
+              ("Synthetic (generated; parser tuned on it)", "synthetic", synth_s, synth_m)]
+    out = {"groups": [], "ai": {"status": "not_run", "reason": "Run with CV_EVAL_AI=1 and a key to fill this column.", "calls": 0},
+           "notes": [
+               "Held-out v2 (24 single-patient notes + 8 rounds in ward shorthand, Hinglish and Telugu-English) was written on 9 Dec 2026 before this "
+               "pass's parser changes and is never used to tune the parser. Caveat: the same team wrote it and the parser, and the rounds styles follow "
+               "the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is "
+               "easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to "
+               "the rounds rules. The single-patient notes were first scored in the run shown here.",
+               "Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.",
+               "Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.",
+               "No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text).",
+           ]}
+    for label, key, singles, multi in groups:
+        r = _singles(singles, False) if singles else {}
+        if multi:
+            r.update(_rounds(multi, False))
+        out["groups"].append({"label": label, "key": key, "n_singles": len(singles), "n_rounds": len(multi), "rules": r, "ai": None})
+    if not os.getenv("CV_EVAL_AI"):
+        return out
+    os.environ.pop("CV_AI_OFF", None)
+    if not llm.enabled():
+        out["ai"] = {"status": "not_run", "reason": "No GEMINI_API_KEY / OPENAI_API_KEY in the environment.", "calls": 0}
+        return out
+    budget = int(os.getenv("CV_EVAL_AI_BUDGET", "400"))
+    planned = sum(len(s) + len(m) for _, _, s, m in groups)
+    cache = llm._cache_load()
+    est_uncached = planned if not cache else max(0, planned - len(cache))
+    if est_uncached > budget:
+        out["ai"] = {"status": "not_run", "reason": f"Would need about {est_uncached} AI calls; budget is {budget}. Not run.", "calls": 0, "planned": planned}
+        return out
+    before = dict(llm.STATS)
+    try:
+        for g, (_, _, singles, multi) in zip(out["groups"], groups):
+            r = _singles(singles, True) if singles else {}
+            if multi:
+                r.update(_rounds(multi, True))
+            g["ai"] = r
+        out["ai"] = {"status": "ok", "model": llm.model_name()}
+    except AIStop as e:
+        for g in out["groups"]:
+            g["ai"] = None
+        why = " (Google AI Studio: the project's prepayment credits are depleted)" if "402" in str(e) else ""
+        out["ai"] = {"status": "stopped", "reason": f"AI call failed: {e}{why}. Stopped at the first failure so no budget is wasted; AI column left empty.",
+                     "model": llm.model_name()}
+    out["ai"].update({"calls": llm.STATS["calls"] - before["calls"], "cache_hits": llm.STATS["cache_hits"] - before["cache_hits"],
+                      "errors": llm.STATS["errors"] - before["errors"], "planned": planned, "budget": budget})
+    os.environ["CV_AI_OFF"] = "1"
+    return out
+
+
 if __name__ == "__main__":
     r = main()
     for m in r["metrics"]:
         print(f"{m['label']:<24} {m['value']:.1%}   {m['detail']}")
+    cm = r["comparison"]
+    print("AI:", cm["ai"])
+    for g in cm["groups"]:
+        print(g["label"], {k: (round(v, 3) if isinstance(v, float) else v) for k, v in g["rules"].items()}, "AI:", g["ai"])
     for s in r["by_set"]:
         print(s["set"], s["n"], {k: (round(v, 3) if isinstance(v, float) else v) for k, v in s.items() if k in r["columns"] and v is not None})
     for f in r["failure_modes"]:

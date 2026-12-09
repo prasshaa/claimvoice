@@ -1,11 +1,11 @@
 {
- "n": 178,
- "n_synthetic": 162,
+ "n": 217,
+ "n_synthetic": 201,
  "heldout": {
   "n": 16,
-  "Package top-1": 0.875,
+  "Package top-1": 0.9375,
   "Package top-3": 0.9375,
-  "Field extraction": 0.6808510638297872,
+  "Field extraction": 0.8936170212765957,
   "misses": [
    {
     "id": "h02",
@@ -13,7 +13,7 @@
     "top3": true,
     "fields": {
      "age": true,
-     "sex": false,
+     "sex": true,
      "diagnosis": false
     },
     "got": [
@@ -27,8 +27,8 @@
     "top1": true,
     "top3": true,
     "fields": {
-     "age": false,
-     "sex": false,
+     "age": true,
+     "sex": true,
      "diagnosis": false
     },
     "got": [
@@ -43,8 +43,8 @@
     "top1": true,
     "top3": true,
     "fields": {
-     "age": false,
-     "sex": false,
+     "age": true,
+     "sex": true,
      "diagnosis": false
     },
     "got": [
@@ -52,22 +52,6 @@
     ],
     "expected": "SG039C",
     "text": "44 F, biliary colic episodes for 6 months, ultrasound gallbladder calculi, no CBD dilatation. Posted for laparoscopic cholecystectomy tomorrow."
-   },
-   {
-    "id": "h07",
-    "top1": false,
-    "top3": true,
-    "fields": {
-     "age": true,
-     "sex": false,
-     "diagnosis": false
-    },
-    "got": [
-     "MG059A",
-     "MG004A"
-    ],
-    "expected": "MG004A",
-    "text": "26 saal ka ladka, paanch din se tez bukhar, badan dard. Dengue NS1 reactive. Platelet 38 thousand aaj. Admit in ward for fluids and monitoring, 3 days."
    },
    {
     "id": "h08",
@@ -98,38 +82,78 @@
     ],
     "expected": "MG001A",
     "text": "33 male, fever 4 days, malaria card negative, NS1 negative, widal negative. Viral fever for observation and IV fluids, general ward 2 days."
-   },
-   {
-    "id": "h15",
-    "top1": true,
-    "top3": true,
-    "fields": {
-     "age": true,
-     "sex": false,
-     "diagnosis": true
-    },
-    "got": [
-     "MG004A",
-     "MG001A"
-    ],
-    "expected": "MG004A",
-    "text": "Teen din se bukhar aur platelet gir rahe hain, 61000 se 32000. Dengue IgM positive. 57 saal ke uncle. Ward."
-   },
-   {
-    "id": "h16",
-    "top1": true,
-    "top3": true,
-    "fields": {
-     "age": false,
-     "sex": false,
-     "diagnosis": true
-    },
-    "got": [
-     "SG017B"
-    ],
-    "expected": "SG017B",
-    "text": "30 F post partum, right iliac fossa pain 2 days, CT abdomen acute appendicitis with periappendiceal collection, plan laparoscopic appendicectomy."
    }
+  ]
+ },
+ "comparison": {
+  "groups": [
+   {
+    "label": "Held-out v2 (new, never tuned on)",
+    "key": "heldout_v2",
+    "n_singles": 24,
+    "n_rounds": 8,
+    "rules": {
+     "n": 24,
+     "Package top-1": 1.0,
+     "Package top-3": 1.0,
+     "Field extraction": 0.9583333333333334,
+     "Missing-info recall": null,
+     "Missing-info precision": null,
+     "n_rounds": 8,
+     "Patient split (exact)": 1.0,
+     "Patient assignment": 1.0
+    },
+    "ai": null
+   },
+   {
+    "label": "Held-out v1 (16 notes; used for tuning in the previous pass)",
+    "key": "heldout_v1",
+    "n_singles": 16,
+    "n_rounds": 0,
+    "rules": {
+     "n": 16,
+     "Package top-1": 0.9375,
+     "Package top-3": 0.9375,
+     "Field extraction": 0.8936170212765957,
+     "Missing-info recall": null,
+     "Missing-info precision": null
+    },
+    "ai": null
+   },
+   {
+    "label": "Synthetic (generated; parser tuned on it)",
+    "key": "synthetic",
+    "n_singles": 169,
+    "n_rounds": 32,
+    "rules": {
+     "n": 169,
+     "Package top-1": 0.9940828402366864,
+     "Package top-3": 1.0,
+     "Field extraction": 1.0,
+     "Missing-info recall": 0.974025974025974,
+     "Missing-info precision": 0.9259259259259259,
+     "n_rounds": 32,
+     "Patient split (exact)": 1.0,
+     "Patient assignment": 1.0
+    },
+    "ai": null
+   }
+  ],
+  "ai": {
+   "status": "stopped",
+   "reason": "AI call failed: HTTPStatusError 402 (Google AI Studio: the project's prepayment credits are depleted). Stopped at the first failure so no budget is wasted; AI column left empty.",
+   "model": "gemini-2.5-flash",
+   "calls": 1,
+   "cache_hits": 0,
+   "errors": 1,
+   "planned": 249,
+   "budget": 400
+  },
+  "notes": [
+   "Held-out v2 (24 single-patient notes + 8 rounds in ward shorthand, Hinglish and Telugu-English) was written on 9 Dec 2026 before this pass's parser changes and is never used to tune the parser. Caveat: the same team wrote it and the parser, and the rounds styles follow the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to the rounds rules. The single-patient notes were first scored in the run shown here.",
+   "Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.",
+   "Synthetic notes come from app/evals/generate.py and the parser was tuned on them, so scores near 100% there say little about real use.",
+   "No real patient data or audio anywhere. These evals test structuring, not speech recognition (Wispr Flow does the speech-to-text)."
   ]
  },
  "first_run": {
@@ -140,13 +164,13 @@
   "note": "Scores on the synthetic set before the parser fixes this run made (filler/stutter removal, negation, Hinglish 'mein', duration words)."
  },
  "engine": "offline parser",
- "generated_ist": "09 Dec 2026, 01:46 IST",
+ "generated_ist": "09 Dec 2026, 09:04 IST",
  "note": "Synthetic dictations generated by app/evals/generate.py (seed 13). They test the structuring logic, not speech recognition: Wispr Flow does the speech-to-text.",
  "metrics": [
   {
    "label": "Package top-1",
-   "value": 0.9923076923076923,
-   "detail": "130 single-patient notes"
+   "value": 0.9940828402366864,
+   "detail": "169 single-patient notes"
   },
   {
    "label": "Package top-3",
@@ -155,17 +179,17 @@
   },
   {
    "label": "Field extraction",
-   "value": 0.9984802431610942,
+   "value": 0.9988439306358381,
    "detail": "age 100%, sex 100%, diagnosis 100%, bp 100%, spo2 100%, los 99%, bed 100%"
   },
   {
    "label": "Missing-info recall",
-   "value": 0.987012987012987,
+   "value": 0.974025974025974,
    "detail": "left-out items flagged (precision 93%)"
   },
   {
    "label": "Patient split (exact)",
-   "value": 0.96875,
+   "value": 1.0,
    "detail": "32 rounds, every patient right"
   },
   {
@@ -227,8 +251,44 @@
    "Package top-1": 0.9807692307692307,
    "Package top-3": 1.0,
    "Field extraction": 1.0,
-   "Missing-info recall": 0.987012987012987,
-   "Missing-info precision": 0.9743589743589743,
+   "Missing-info recall": 0.974025974025974,
+   "Missing-info precision": 0.974025974025974,
+   "Patient split (exact)": null,
+   "Patient assignment": null
+  },
+  {
+   "set": "shorthand",
+   "desc": "Ward shorthand: 58M, k/c/o, x3d, +ve, SpO2 on RA, Imp:",
+   "n": 13,
+   "Package top-1": 1.0,
+   "Package top-3": 1.0,
+   "Field extraction": 1.0,
+   "Missing-info recall": null,
+   "Missing-info precision": null,
+   "Patient split (exact)": null,
+   "Patient assignment": null
+  },
+  {
+   "set": "hinglish_colloquial",
+   "desc": "Colloquial Hinglish: ladki/uncle, bukhar, ulti, pet dard, din se",
+   "n": 13,
+   "Package top-1": 1.0,
+   "Package top-3": 1.0,
+   "Field extraction": 1.0,
+   "Missing-info recall": null,
+   "Missing-info precision": null,
+   "Patient split (exact)": null,
+   "Patient assignment": null
+  },
+  {
+   "set": "telugu",
+   "desc": "Telugu-English: ammayi/abbayi, jwaram, vanthulu, kadupu noppi, rojulu nundi",
+   "n": 13,
+   "Package top-1": 1.0,
+   "Package top-3": 1.0,
+   "Field extraction": 1.0,
+   "Missing-info recall": null,
+   "Missing-info precision": null,
    "Patient split (exact)": null,
    "Patient assignment": null
   },
@@ -241,16 +301,16 @@
    "Field extraction": null,
    "Missing-info recall": null,
    "Missing-info precision": null,
-   "Patient split (exact)": 0.96875,
+   "Patient split (exact)": 1.0,
    "Patient assignment": 1.0
   },
   {
-   "set": "held-out",
-   "desc": "16 hand-written notes in other wording (abbreviations, Hinglish, CT/typhidot…); not used for tuning",
+   "set": "held-out v1",
+   "desc": "16 hand-written notes (abbreviations, Hinglish, CT/typhidot…); held out at first, then used to tune the parser in the previous pass",
    "n": 16,
-   "Package top-1": 0.875,
+   "Package top-1": 0.9375,
    "Package top-3": 0.9375,
-   "Field extraction": 0.6808510638297872,
+   "Field extraction": 0.8936170212765957,
    "Missing-info recall": null,
    "Missing-info precision": null,
    "Patient split (exact)": null,
@@ -261,22 +321,22 @@
   {
    "mode": "Held-out: wrong package on top",
    "key": "Held-out: wrong package on top",
-   "count": 2,
-   "example": "h07: 26 saal ka ladka, paanch din se tez bukhar, badan dard. Dengue NS1 reactive. Platelet 38 t",
+   "count": 1,
+   "example": "h08: 81 year old man, COPD background, now fever and productive cough 4 days, saturation 84 on ",
    "fallback": "Desk confirms the package from the top-3 or the full list before anything is sent; diagnosis-vs-package check warns."
   },
   {
    "mode": "Held-out: diagnosis wording not in the dictionary",
    "key": "Held-out: diagnosis wording not in the dictionary",
-   "count": 5,
+   "count": 4,
    "example": "h02: Ye 19 saal ki ladki hai, kal raat se pet ke right side mein dard, do baar ulti. McBurney t",
    "fallback": "Diagnosis shows as Missing; the doctor says it again in plain words or the desk types it. The AI path (with a key) handles wider wording."
   },
   {
    "mode": "Held-out: age/gender shorthand missed",
    "key": "Held-out: age/gender shorthand missed",
-   "count": 7,
-   "example": "h02: Ye 19 saal ki ladki hai, kal raat se pet ke right side mein dard, do baar ulti. McBurney t",
+   "count": 1,
+   "example": "h12: 33 male, fever 4 days, malaria card negative, NS1 negative, widal negative. Viral fever fo",
    "fallback": "Age and gender come from the registration record and the card when the note doesn't parse; the mismatch check still compares card vs record."
   },
   {
@@ -287,6 +347,13 @@
    "fallback": "Doctor sees an item as not covered when it was said; harmless (one extra tap) but noted so wording can be added to the parser."
   },
   {
+   "mode": "Missing not flagged",
+   "key": "missing_not_flagged",
+   "count": 2,
+   "example": "s024: 'los_days' was not said but looked covered",
+   "fallback": "Payer rules still need the document upload; the desk checklist blocks 'ready to send' until every document is uploaded."
+  },
+  {
    "mode": "Package wrong top1",
    "key": "package_wrong_top1",
    "count": 1,
@@ -294,25 +361,11 @@
    "fallback": "Desk always confirms the package: top-3 shown with reasons; a wrong pick is one click to change, and the payer-rule check flags diagnosis/package mismatch before sending."
   },
   {
-   "mode": "Missing not flagged",
-   "key": "missing_not_flagged",
-   "count": 1,
-   "example": "s030: 'plan' was not said but looked covered",
-   "fallback": "Payer rules still need the document upload; the desk checklist blocks 'ready to send' until every document is uploaded."
-  },
-  {
    "mode": "Los missed",
    "key": "los_missed",
    "count": 1,
    "example": "s093: los: expected 3",
    "fallback": "Expected days default to 3 for per-day packages and are editable; flagged on the form."
-  },
-  {
-   "mode": "Split wrong count",
-   "key": "split_wrong_count",
-   "count": 1,
-   "example": "m006: next_words+noisy: expected 4 parts, got 5",
-   "fallback": "Rounds always shows the split for confirmation; the doctor merges or reassigns before saving."
   },
   {
    "mode": "Package not in top3",
@@ -364,6 +417,13 @@
    "fallback": "Bed category is set by the desk with rates shown; bed-vs-dictation and ICU-without-severity checks warn."
   },
   {
+   "mode": "Split wrong count",
+   "key": "split_wrong_count",
+   "count": 0,
+   "example": "",
+   "fallback": "Rounds always shows the split for confirmation; the doctor merges or reassigns before saving."
+  },
+  {
    "mode": "Ai down",
    "key": "ai_down",
    "count": 0,
@@ -386,17 +446,22 @@
   }
  ],
  "failures": {
+  "missing_not_flagged": [
+   {
+    "id": "s024",
+    "what": "'los_days' was not said but looked covered",
+    "text": "24 year old male. Chest pain since 4 hours, sweating. BP 101/69, pulse 92, SpO2 99. ECG shows ST elevation in V1 to V4. Troponin positive. 2"
+   },
+   {
+    "id": "s030",
+    "what": "'plan' was not said but looked covered",
+    "text": "43 saal ka female patient. 6 ghante se seene mein dard, pasina. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 perce"
+   }
+  ],
   "package_wrong_top1": [
    {
     "id": "s030",
     "what": "expected MC011A2, got ['MC020A', 'MC011A2']",
-    "text": "43 saal ka female patient. 6 ghante se seene mein dard, pasina. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 perce"
-   }
-  ],
-  "missing_not_flagged": [
-   {
-    "id": "s030",
-    "what": "'plan' was not said but looked covered",
     "text": "43 saal ka female patient. 6 ghante se seene mein dard, pasina. ECG mein ST elevation V1 se V4. Troponin positive hai. Echo mein EF 40 perce"
    }
   ],
@@ -437,13 +502,6 @@
     "id": "s093",
     "what": "los: expected 3",
     "text": "23 matlab year old male cough with fever uh since 6 days spo2 haan 95, bp 146/84, pulse 113 chest x ray matlab shows left lower zone consoli"
-   }
-  ],
-  "split_wrong_count": [
-   {
-    "id": "m006",
-    "what": "next_words+noisy: expected 4 parts, got 5",
-    "text": "bed number so 12 arjun naidu 68 year old female cough and breathlessness basically since since 2 uh days with fever sat 81 percent on room a"
    }
   ]
  }

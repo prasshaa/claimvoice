@@ -273,3 +273,9 @@ def test_tpa_final_bill_settlement_c3(cl):
     r = cl.post("/api/cases/c3/send", json={"action": "discharge_auth"}, headers=D).json()
     assert r["stage"] == "claim_approved" and r["case"]["claim"]["patient_payable"] == se["patient"]
     assert cl.get("/api/cases/c3/packet/claim.pdf").content[:4] == b"%PDF"
+
+
+def test_rounds_next_right_after_identity(cl):
+    txt = "Next patient, platelets 40000, no bleeding, this is Ramesh in bed 4. Next. Sugar 300 again, vomiting twice, continue insulin."
+    segs = cl.post("/api/rounds/split", json={"text": txt, "doctor": "rao"}).json()["segments"]
+    assert [s["case_id"] for s in segs] == ["c3", None], [(s["case_id"], s["text"]) for s in segs]
