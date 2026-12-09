@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 
-from . import db
+from . import db, engine
 from . import packages as P
 from .engine import Blocked, checklist, claim_blockers, fields, mismatches, move, open_enhancement, open_query, preauth_blockers, severity_evidence
 from .scheme import CLAIM_REJECTION_REASONS, DEDUCTION_REASONS, PMJAY, PREAUTH_REJECTION_REASONS, STANDARD_QUERIES
@@ -105,6 +105,8 @@ def submit_enhancement(case: dict, outcome: str, role: str, actor: str) -> dict:
     ck = checklist(case, "enhancement")
     if ck["missing"]:
         raise Blocked("Upload the current patient photo: it is mandatory for enhancement.")
+    if not engine.signed(case, "enhancement"):
+        raise Blocked("The doctor has to sign off the enhancement request (name, registration no., PIN) before it is sent.")
     e["status"] = "submitted"; e["submitted_at"] = db.iso()
     db.audit(case["id"], role, actor, f"Enhancement {e['id']} sent (simulated)", e["basis"])
     if outcome == "auto":
@@ -131,6 +133,8 @@ def update_discharge(case: dict, role: str, actor: str) -> dict:
         raise Blocked("Draft the discharge summary first.")
     if d.get("missing"):
         raise Blocked("Discharge summary still needs: " + ", ".join(d["missing"]))
+    if not engine.signed(case, "discharge"):
+        raise Blocked("The doctor has to sign off the discharge summary (name, registration no., PIN) before discharge is updated.")
     miss = [i for i in checklist(case, "claim")["items"] if i["id"] in ("discharge_photo", "mangalkamna", "discharge_consent") and i["status"] != "uploaded"]
     if miss and case["payer"] == "PM-JAY":
         raise Blocked("Discharge pack incomplete: " + miss[0]["label"])

@@ -195,7 +195,23 @@ def build() -> list[dict]:
     c["tms"].append({"at": _ago(days=9), "action": "Claim decision", "outcome": "Part-approved (−₹3,600)", "detail": c["claim"]["reason"], "ref": "SIM-15-C8-02", "workflow": "15"})
     _audit(c, _ago(days=9), "payer", "Simulated CPD", "Stage → Part-paid · review window", "Deducted ₹3,600 (36.4%)")
     out.append(c)
+    for c in out:
+        _seed_signoffs(c)
     return out
+
+
+def _seed_signoffs(c: dict) -> None:
+    """Cases already past a stage were signed by their doctor at the time (demo)."""
+    d = DOCTORS[c["patient"]["doctor_key"]]
+    who = {"name": d["doctor"].split(" (")[0], "reg_no": d["doctor_reg"].replace(" (demo)", ""), "username": "dr." + c["patient"]["doctor_key"]}
+    so = c.setdefault("signoffs", {})
+    t = c["times"]
+    if c.get("preauth") and c["stage"] not in ("registered", "eligible", "preauth_ready"):
+        so["preauth"] = {"kind": "preauth", **who, "at": t.get("preauth_ready") or t.get("preauth_submitted") or t.get("in_treatment")}
+        _audit(c, so["preauth"]["at"], "doctor", who["name"], "Signed off: pre-auth request", f"{who['name']} · Reg. {who['reg_no']} · PIN confirmed")
+    if (c.get("discharge") or {}).get("summary") and c["stage"] not in ("in_treatment",):
+        so["discharge"] = {"kind": "discharge", **who, "at": t.get("discharged")}
+        _audit(c, so["discharge"]["at"], "doctor", who["name"], "Signed off: discharge summary", f"{who['name']} · Reg. {who['reg_no']} · PIN confirmed")
 
 
 def reset() -> None:

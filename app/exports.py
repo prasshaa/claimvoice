@@ -61,6 +61,15 @@ def _docs_table(ck: dict, st) -> Table:
     return t
 
 
+def _signoff_block(case: dict, key: str, label: str, st) -> list:
+    so = (case.get("signoffs") or {}).get(key)
+    if so:
+        return [Paragraph(f"Doctor sign-off · {label}", st["h2"]),
+                _kv([("Signed by", so["name"]), ("Registration no.", so["reg_no"]), ("Signed at", db.ist(so["at"])),
+                     ("Method", "ClaimVoice login + PIN confirmation (demo-grade e-sign, not Aadhaar eSign)")], st)]
+    return [Paragraph(f"Doctor sign-off · {label}", st["h2"]), Paragraph("<b>NOT SIGNED.</b> The treating doctor has not signed this yet; do not submit.", st["b"])]
+
+
 def packet_pdf(case: dict, kind: str) -> bytes:
     st = _styles()
     buf = io.BytesIO()
@@ -81,12 +90,15 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         if enh:
             el.append(Paragraph("Enhancement requests", st["h2"]))
             for e in enh:
+                eso = (case.get("signoffs") or {}).get(f"enhancement:{e['id']}")
                 el.append(_kv([("ID / status", f"{e['id']} · {e['status']}"), ("Reason type", e["reason_label"]), ("Change", e["basis"]),
-                               ("Amount", f"+₹{int(e['amount_delta']):,}"), ("Justification", e["justification"])], st))
+                               ("Amount", f"+₹{int(e['amount_delta']):,}"), ("Justification", e["justification"]),
+                               ("Doctor sign-off", f"{eso['name']} · Reg. {eso['reg_no']} · {db.ist(eso['at'])}" if eso else "Not signed")], st))
                 el.append(Spacer(1, 4))
         qs = [q for q in case.get("queries", []) if q["stage"] == "preauth"]
         for q in qs:
             el += [Paragraph(f"Query {q['id']} ({q['status']})", st["h2"]), _kv([("Query", q["text"]), ("Reply", q.get("reply", ""))], st)]
+        el += _signoff_block(case, "preauth", "pre-auth request", st)
     elif kind == "discharge":
         d = case.get("discharge") or {}
         el += [Paragraph("Discharge summary", st["h2"]), _kv(list((d.get("summary") or {}).items()), st)]
@@ -94,7 +106,8 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         ck = checklist(case, "claim")
         pack = {"items": [i for i in ck["items"] if i["id"] in ("discharge_photo", "mangalkamna", "discharge_consent", "discharge_summary")]}
         el += [Paragraph("Discharge pack", st["h2"]), _docs_table(pack, st)]
-        el += [Spacer(1, 18), Paragraph("Signature of treating doctor: ______________________     Beneficiary signature / thumb: ______________________", st["b"])]
+        el += _signoff_block(case, "discharge", "discharge summary", st)
+        el += [Spacer(1, 14), Paragraph("Beneficiary signature / thumb: ______________________", st["b"])]
     else:
         cl = case.get("claim") or {}
         pk = case.get("package") or {}

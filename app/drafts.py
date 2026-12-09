@@ -55,7 +55,14 @@ def vitals_text(f: dict) -> str:
 # Pre-auth
 # ---------------------------------------------------------------------------
 
+def _unsign(case: dict, key: str) -> None:
+    """Any change to a signed document needs a fresh doctor sign-off."""
+    if (case.get("signoffs") or {}).pop(key, None):
+        case.setdefault("signoff_cleared", []).append({"key": key, "at": db.iso()})
+
+
 def preauth_dictate(case: dict, text: str, item: str | None = None) -> dict:
+    _unsign(case, "preauth")
     f, flags, engine, warning = structure(text)
     prev = case.get("preauth")
     if prev and item:  # targeted fix: merge one item into the existing draft
@@ -225,8 +232,10 @@ def enhancement_dictate(case: dict, text: str, extra_days: int | None = None, be
          "amount_delta": delta, "basis": "; ".join(basis), "justification": just, "problems": problems, "status": "draft"}
     if oe and oe["status"] == "draft":
         case["enhancements"][case["enhancements"].index(oe)] = {**e, "id": oe["id"]}
+        _unsign(case, f"enhancement:{oe['id']}")
         return {**e, "id": oe["id"]}
     case.setdefault("enhancements", []).append(e)
+    _unsign(case, f"enhancement:{e['id']}")
     return e
 
 
@@ -289,6 +298,7 @@ def _doc_ids(case: dict) -> list[dict]:
 def discharge_dictate(case: dict, text: str, dtype: str = "normal", date: str | None = None, surgery_date: str | None = None) -> dict:
     if case["stage"] != "in_treatment":
         raise Blocked("Discharge is updated only for an approved case that is under treatment.")
+    _unsign(case, "discharge")
     oe = open_enhancement(case)
     if oe and oe["status"] == "submitted":
         raise Blocked("An enhancement is still waiting for the payer. Wait for its decision before updating discharge.")

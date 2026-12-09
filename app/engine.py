@@ -396,12 +396,34 @@ def mismatches(case: dict) -> list[dict]:
 # Readiness and next action
 # ---------------------------------------------------------------------------
 
+SIGNOFF_LABEL = {"preauth": "pre-auth request", "enhancement": "enhancement request", "discharge": "discharge summary"}
+
+
+def signoff_key(case: dict, kind: str) -> str | None:
+    """Where a sign-off for this document is stored; None if there is nothing to sign yet."""
+    if kind == "preauth":
+        return "preauth" if case.get("preauth") else None
+    if kind == "enhancement":
+        e = next((x for x in case.get("enhancements", []) if x["status"] == "draft"), None)
+        return f"enhancement:{e['id']}" if e else None
+    if kind == "discharge":
+        return "discharge" if (case.get("discharge") or {}).get("summary") else None
+    return None
+
+
+def signed(case: dict, kind: str) -> dict | None:
+    k = signoff_key(case, kind)
+    return (case.get("signoffs") or {}).get(k) if k else None
+
+
 def preauth_blockers(case: dict) -> list[str]:
     b = []
     if (case.get("eligibility") or {}).get("status") != "verified":
         b.append("Verify the beneficiary against the card")
     if not case.get("preauth"):
         b.append("Doctor's admission dictation is missing")
+    if case.get("preauth") and not signed(case, "preauth"):
+        b.append("Doctor sign-off on the pre-auth (name, registration no., PIN)")
     if not (case.get("package") or {}).get("code"):
         b.append("Choose the package")
     if case["payer"] == "PM-JAY":
@@ -538,5 +560,7 @@ def view(case: dict, full: bool = True) -> dict:
         "stages": [{"key": k, "label": l} for k, l, _ in STAGES if k not in ("cancelled",)],
         "times_ist": {k: db.ist(v) for k, v in case["times"].items()},
         "audit": db.audit_for(case["id"], 200),
+        "signoff": {k: ({**so, "at_ist": db.ist(so["at"])} if (so := signed(case, k)) else None) if signoff_key(case, k) else "n/a"
+                    for k in ("preauth", "enhancement", "discharge")},
     })
     return base

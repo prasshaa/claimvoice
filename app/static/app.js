@@ -5,18 +5,19 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
-const S = { cfg: null, role: localStorage.getItem("cv.role") || "desk", doctor: localStorage.getItem("cv.doctor") || "rao", queueGroup: "all", drafts: {} };
+const S = { cfg: null, user: null, role: "desk", doctor: "rao", queueGroup: "all", drafts: {} };
 
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
-  const user = S.role === "doctor" ? (S.cfg?.doctors[S.doctor]?.doctor || "Doctor").split(" (")[0] : "Swathi (Arogya Mitra)";
   const res = await fetch(path, {
     method: opts.method || (opts.body ? "POST" : "GET"),
-    headers: { "Content-Type": "application/json", "X-CV-Role": S.role, "X-CV-User": user },
+    credentials: "same-origin",
+    headers: { "Content-Type": "application/json" },
     body: opts.body ? JSON.stringify(opts.body) : undefined,
   }).catch(() => { throw new Error("Can't reach the ClaimVoice server. Check the connection and try again."); });
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON */ }
+  if (res.status === 401 && !path.startsWith("/api/login")) { S.user = null; loginPage(); throw new Error("Please log in."); }
   if (!res.ok) {
     const d = data?.detail;
     throw new Error(Array.isArray(d) ? d.map((x) => x.msg).join("; ") : d || `Something went wrong (${res.status}).`);
@@ -82,16 +83,15 @@ function doctorNeed(c) {
 }
 
 /* ---------- shell: role, nav, banner ---------- */
-function setRole(r) {
-  S.role = r; localStorage.setItem("cv.role", r);
-  location.hash = r === "doctor" ? "#/patients" : "#/queue";
-  shell(); render();
+function setUser(u) {
+  S.user = u; S.role = u.role === "doctor" ? "doctor" : "desk"; S.admin = u.role === "admin"; S.doctor = u.doctor_key || "rao";
 }
 function shell() {
   document.body.classList.toggle("doctor", S.role === "doctor");
-  $$(".role button").forEach((b) => b.classList.toggle("on", b.dataset.role === S.role));
-  const dp = $("#doctorPick"); dp.hidden = S.role !== "doctor";
-  dp.innerHTML = Object.entries(S.cfg.doctors).map(([k, d]) => `<option value="${k}" ${k === S.doctor ? "selected" : ""}>${esc(d.doctor.split(" (")[0])}</option>`).join("");
+  document.body.classList.remove("login");
+  $("#who").hidden = false;
+  $("#who").innerHTML = `<span class="chip" title="Logged in as ${esc(S.user.username)}">${esc(S.user.name)} · ${esc({ doctor: "Doctor", desk: "Arogya Mitra desk", admin: "Admin" }[S.user.role])}</span><button class="btn sm ghost" id="logout">Log out</button>`;
+  $("#logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); S.user = null; location.hash = ""; loginPage(); };
   const h = location.hash;
   const links = S.role === "doctor"
     ? [["#/patients", "My patients"], ["#/rounds", "Rounds"]]
@@ -105,8 +105,27 @@ function shell() {
   ai.title = S.cfg.ai ? `Using ${S.cfg.model}; falls back to the offline parser if the AI is down.` : "No OPENAI_API_KEY set: the built-in offline parser structures every dictation.";
   $("#hosp").textContent = S.cfg.hospital.name;
 }
-$$(".role button").forEach((b) => (b.onclick = () => setRole(b.dataset.role)));
-$("#doctorPick").onchange = (e) => { S.doctor = e.target.value; localStorage.setItem("cv.doctor", S.doctor); render(); };
+
+/* ---------- login (demo users) ---------- */
+async function loginPage() {
+  document.body.classList.add("login"); document.body.classList.remove("doctor");
+  $("#nav").innerHTML = ""; $("#who").hidden = true; $("#bottom").hidden = true;
+  let demo = { users: [], password: "", pin: "" };
+  try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
+  const label = { doctor: "Doctor", desk: "Arogya Mitra desk", admin: "Admin" };
+  $("#app").innerHTML = `<div class="login-wrap"><div class="card"><h1>Log in to ClaimVoice</h1>
+    <small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
+    <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao or swathi">
+      <label style="margin-top:8px">Password</label><input id="lp" type="password" autocomplete="current-password">
+      <button class="btn pri big" style="margin-top:12px;width:100%">Log in</button></form>
+    <h3 style="margin-top:16px">Quick demo login</h3><div class="stack">${demo.users.map((u) => `<button class="btn quick" data-u="${esc(u.username)}"><b>${esc(u.name)}</b> <span class="muted">· ${label[u.role]} · ${esc(u.username)}</span></button>`).join("")}</div></div></div>`;
+  const go = async (username, password) => {
+    try { const r = await api("/api/login", { body: { username, password } }); setUser(r.user); location.hash = S.role === "doctor" ? "#/patients" : "#/queue"; await start(); }
+    catch (e) { toast(e.message, true); }
+  };
+  $("#lf").onsubmit = (e) => { e.preventDefault(); go($("#lu").value, $("#lp").value); };
+  $$("[data-u]").forEach((b) => (b.onclick = () => go(b.dataset.u, demo.password)));
+}
 
 /* ---------- router ---------- */
 async function render() {
@@ -126,7 +145,7 @@ async function render() {
     return S.role === "doctor" ? await doctorHome(app) : await deskQueue(app);
   } catch (e) { app.innerHTML = errorCard(e.message); }
 }
-window.addEventListener("hashchange", render);
+window.addEventListener("hashchange", () => { if (S.user) render(); });
 
 /* ======================================================================
    DESK · queue
@@ -303,6 +322,7 @@ function tabPreauth(el, v) {
   el.innerHTML = `${aiNote(pr)}<div class="grid" style="grid-template-columns:minmax(0,1.5fr) minmax(0,1fr)">
   <div>
     <div class="card"><div class="row between"><h2>Pre-auth form <small>(TMS 2.0 layout)</small></h2><a class="btn sm" href="/api/cases/${v.id}/packet/preauth.pdf">Download PDF</a></div>
+      ${signoffLine(v, "preauth")}
       ${v.tms_form.map((s) => `<h3 style="margin-top:12px">${esc(s.title)}</h3><div class="kv">${s.rows.map(([k, x]) => `<div>${esc(k)}</div><div>${x ? esc(x) : OPTIONAL.includes(k) ? `<span class="muted">—</span>` : `<span class="chip warn">Missing</span>`}</div>`).join("")}</div>`).join("")}
     </div>
     <div class="card"><h2>Correct a field</h2><small class="muted">Edits are saved and logged in the audit trail.</small>
@@ -461,7 +481,7 @@ function tabTreatment(el, v) {
   const approvedDays = pk.days;
   el.innerHTML = `<div class="grid g2"><div class="card"><h2>Enhancement</h2>
     <small class="muted">Approved: ${pk.code ? `${esc(pk.code)} · ${esc(S.cfg.bed_labels[pk.bed] || "fixed rate")} · ${approvedDays || "-"} days · ${inr(pk.amount)}` : "—"}. Max ${S.cfg.scheme.enhancement_max_days} extra days per request (demo setting).</small>
-    <div style="margin-top:10px">${enhForm(v, "desk")}</div>
+    <div style="margin-top:10px">${enhForm(v, "desk")}</div>${v.open_enhancement?.status === "draft" ? signoffLine(v, "enhancement") : ""}
     ${(c.enhancements || []).filter((e) => e !== v.open_enhancement).map((e) => enhCard(v, e)).join("")}</div>
     <div class="card"><h2>Daily notes</h2>${notesList(c)}</div></div>`;
   wireEnh(el, v, "desk");
@@ -474,7 +494,8 @@ function dischargeView(v) {
   return `<div class="row between"><h3>Discharge summary <small>(NHA format)</small></h3><a class="btn sm" href="/api/cases/${v.id}/packet/discharge.pdf">PDF</a></div>
     <div class="kv">${Object.entries(d.summary).map(([k, x]) => `<div>${esc(k)}</div><div>${x ? esc(x) : `<span class="chip warn">Missing</span>`}</div>`).join("")}</div>
     ${d.missing.length ? `<div class="note warn" style="margin-top:8px"><b>Still to say:</b> ${d.missing.map(esc).join(", ")}</div>` : ""}
-    ${d.drg?.length ? `<small class="muted">Drugs / implants for the DRG form: ${d.drg.map(esc).join(", ")}</small>` : ""}`;
+    ${d.drg?.length ? `<small class="muted">Drugs / implants for the DRG form: ${d.drg.map(esc).join(", ")}</small>` : ""}
+    ${S.role === "desk" ? signoffLine(v, "discharge") : ""}`;
 }
 function dischargeForm(v, mode) {
   return `${dictBox("dis", { label: "Hospital course and discharge plan", placeholder: "What was done, condition at discharge, discharge medicines, follow-up…", sample: v.id === "c6", rows: 5 })}
@@ -681,16 +702,45 @@ async function doctorCase(app, id, modeArg) {
   $$("[data-m]", app).forEach((b) => (b.onclick = () => (location.hash = `#/p/${id}/${b.dataset.m}`)));
   const el = $("#mode");
   if (!mode) { el.innerHTML = `<div class="card">${empty(v.stage_label, "Nothing for you to do here. The desk handles the claim.")}</div>`; return; }
-  if (mode === "admission") return docAdmission(el, v);
-  if (mode === "query") { el.innerHTML = queryCard(v, q, "doctor"); return wireQueries(el, v, "doctor"); }
-  if (mode === "note") return docNote(el, v);
-  if (mode === "enhancement") { el.innerHTML = `<div class="card"><h2>Extend stay / change bed</h2>${enhForm(v, "doctor")}</div>`; return wireEnh(el, v, "doctor"); }
-  if (mode === "discharge") {
+  if (mode === "admission") docAdmission(el, v);
+  else if (mode === "query") { el.innerHTML = queryCard(v, q, "doctor"); wireQueries(el, v, "doctor"); }
+  else if (mode === "note") docNote(el, v);
+  else if (mode === "enhancement") { el.innerHTML = `<div class="card"><h2>Extend stay / change bed</h2>${enhForm(v, "doctor")}</div>`; wireEnh(el, v, "doctor"); }
+  else if (mode === "discharge") {
     el.innerHTML = `<div class="card"><h2>Discharge</h2>${dischargeForm(v, "doctor")}<div style="margin-top:12px">${dischargeView(v)}</div>
       ${v.case.discharge ? `<div class="note info" style="margin-top:10px">Desk will add the discharge photo, signed feedback form and consent, then update TMS.</div>` : ""}</div>`;
-    return wireDischarge(el, v);
-  }
-  if (mode === "review") return tabReview(el, v);
+    wireDischarge(el, v);
+  } else if (mode === "review") tabReview(el, v);
+  const sk = { admission: "preauth", enhancement: "enhancement", discharge: "discharge" }[mode];
+  if (sk && v.signoff?.[sk] !== "n/a") { el.insertAdjacentHTML("beforeend", signoffCard(v, sk)); wireSignoff(el, v, sk); }
+}
+
+/* --- Doctor sign-off (demo-grade: login + typed name + registration no. + PIN) --- */
+const SO_LABEL = { preauth: "pre-auth request", enhancement: "enhancement request", discharge: "discharge summary" };
+function signoffLine(v, kind) {
+  const so = v.signoff?.[kind];
+  if (!so || so === "n/a") return so === "n/a" ? "" : `<div class="note warn signoff"><b>Waiting for doctor sign-off</b> on the ${SO_LABEL[kind]}. ${esc(v.patient.doctor.split(" (")[0])} signs with name, registration no. and PIN.</div>`;
+  return `<div class="note ok signoff">✔ <b>Signed off</b> by ${esc(so.name)} · Reg. ${esc(so.reg_no)} · ${esc(so.at_ist)}</div>`;
+}
+function signoffCard(v, kind) {
+  const so = v.signoff?.[kind];
+  if (so && so !== "n/a") return `<div class="card">${signoffLine(v, kind)}<small class="muted">Changing the dictation clears the sign-off; you'll be asked to sign again.</small></div>`;
+  const mine = S.user?.doctor_key === v.patient.doctor_key;
+  if (!mine) return `<div class="card">${signoffLine(v, kind)}</div>`;
+  return `<div class="card signcard" id="so_${kind}"><h2>Sign off the ${SO_LABEL[kind]}</h2><small class="muted">You confirm the draft above is what you dictated and clinically correct. Demo-grade e-sign: login + PIN, not Aadhaar eSign.</small>
+    <div class="grid g2" style="margin-top:10px"><div><label>Full name</label><input class="so_name" value="${esc(S.user.name)}" autocomplete="off"></div>
+    <div><label>Registration no.</label><input class="so_reg" placeholder="e.g. ${esc(S.user.reg_no)}" autocomplete="off"></div></div>
+    <div class="row" style="gap:8px;margin-top:10px;align-items:end"><div><label>PIN</label><input class="so_pin" type="password" inputmode="numeric" maxlength="6" style="width:120px" autocomplete="off"></div>
+    <button class="btn pri" data-sign="${kind}">Sign off</button></div></div>`;
+}
+function wireSignoff(el, v, kind) {
+  const b = $(`[data-sign="${kind}"]`, el); if (!b) return;
+  const box = b.closest(".signcard");
+  b.onclick = async () => {
+    const body = { kind, name: $(".so_name", box).value, reg_no: $(".so_reg", box).value, pin: $(".so_pin", box).value };
+    const r = await act(b, () => api(`/api/cases/${v.id}/signoff`, { body }), "Signed off · desk notified");
+    if (r) refreshCase(r);
+  };
 }
 function docAdmission(el, v) {
   const pr = v.case.preauth;
@@ -769,7 +819,7 @@ async function adminPage(app) {
       <div class="field" style="margin-top:8px"><label for="his">Paste the admissions CSV</label><textarea id="his" rows="6" class="mono">${esc(sample)}</textarea></div>
       <button class="btn" id="his_go">Import</button><div id="his_out"></div></div>
   </div>
-  <div class="card"><h2>Demo data</h2><p class="muted">Puts the eight demo patients back at their starting points (timers restart from now). Your uploads and edits are cleared.</p><button class="btn danger" id="reset">Reset demo</button></div>`;
+  <div class="card"><h2>Demo data</h2><p class="muted">Puts the demo patients back at their starting points (timers restart from now). Your uploads and edits are cleared.</p>${S.admin ? `<button class="btn danger" id="reset">Reset demo</button>` : `<small class="muted">Only the admin login can reset the demo.</small>`}</div>`;
   $("#r_go").onclick = async (e) => {
     const body = { name: $("#r_name").value, age: +$("#r_age").value || 0, sex: $("#r_sex").value, bed: $("#r_bed").value, payer: $("#r_payer").value, doctor: $("#r_doc").value, card_hint: $("#r_card").value };
     if (!body.name.trim() || !body.age) return toast("Name and age are needed.", true);
@@ -780,7 +830,7 @@ async function adminPage(app) {
     const r = await act(e.target, () => api("/api/his/import", { body: { csv: $("#his").value } }));
     if (r) $("#his_out").innerHTML = `<div class="note ${r.errors.length ? "warn" : "ok"}" style="margin-top:10px">Imported ${r.created.length}: ${r.created.map((id) => `<a href="#/case/${id}">${id}</a>`).join(", ")}${r.errors.length ? `<br>${r.errors.map(esc).join("<br>")}` : ""}</div>`;
   };
-  $("#reset").onclick = async (e) => { if (!confirm("Reset the demo data?")) return; const r = await act(e.target, () => api("/api/demo/reset", { body: {} }), "Demo reset"); if (r) location.hash = "#/queue"; };
+  $("#reset") && ($("#reset").onclick = async (e) => { if (!confirm("Reset the demo data?")) return; const r = await act(e.target, () => api("/api/demo/reset", { body: {} }), "Demo reset"); if (r) location.hash = "#/queue"; });
 }
 
 function aboutPage(app) {
@@ -801,12 +851,17 @@ function aboutPage(app) {
 }
 
 /* ---------- boot ---------- */
+async function start() {
+  S.cfg = await api("/api/config");
+  if (!location.hash || location.hash === "#/") location.hash = S.role === "doctor" ? "#/patients" : "#/queue";
+  render();
+}
 (async function boot() {
   const app = $("#app");
   app.innerHTML = loading();
-  try { S.cfg = await api("/api/config"); }
-  catch (e) { app.innerHTML = errorCard(e.message); setTimeout(boot, 4000); return; }
-  if (!S.cfg.doctors[S.doctor]) S.doctor = "rao";
-  if (!location.hash) location.hash = S.role === "doctor" ? "#/patients" : "#/queue";
-  render();
+  const r = await fetch("/api/session").catch(() => null);
+  if (!r) { app.innerHTML = errorCard("Can't reach the ClaimVoice server. Check the connection and try again."); setTimeout(boot, 4000); return; }
+  if (r.status === 401) return loginPage();
+  setUser((await r.json()).user);
+  try { await start(); } catch (e) { if (S.user) app.innerHTML = errorCard(e.message); }
 })();

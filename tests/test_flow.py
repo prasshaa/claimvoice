@@ -13,8 +13,10 @@ from fastapi.testclient import TestClient  # noqa: E402
 from app import seed  # noqa: E402
 from app.main import app  # noqa: E402
 
-D = {"X-CV-Role": "desk", "X-CV-User": "Swathi"}
-DR = {"X-CV-Role": "doctor", "X-CV-User": "Dr. Rao"}
+D: dict = {}    # Authorization headers, filled per test by logging in (demo users)
+DR: dict = {}
+DRP: dict = {}
+ADM: dict = {}
 PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG demo bytes").decode()
 
 
@@ -22,7 +24,17 @@ PNG = "data:image/png;base64," + base64.b64encode(b"\x89PNG demo bytes").decode(
 def cl():
     with TestClient(app) as c:
         seed.reset()
+        for h, u in ((D, "swathi"), (DR, "dr.rao"), (DRP, "dr.prasad"), (ADM, "admin")):
+            r = c.post("/api/login", json={"username": u, "password": "demo123"})
+            assert r.status_code == 200, r.text
+            h.clear(); h["Authorization"] = "Bearer " + r.json()["token"]
         yield c
+
+
+def sign(cl, cid, kind, hdr=None, pin="1234"):
+    from app import auth
+    u = auth.lookup((hdr or DR)["Authorization"][7:])
+    return cl.post(f"/api/cases/{cid}/signoff", json={"kind": kind, "name": u["name"], "reg_no": u["reg_no"], "pin": pin}, headers=hdr or DR)
 
 
 def up(cl, cid, did):
@@ -64,11 +76,18 @@ def test_full_pmjay_path_c1(cl):
         if d["status"] not in ("done", "uploaded"):
             up(cl, "c1", d["id"])
     r = cl.post("/api/cases/c1/ready", headers=D)
+    assert r.status_code == 409 and "sign-off" in r.json()["detail"]
+    assert sign(cl, "c1", "preauth", pin="0000").status_code == 403
+    assert sign(cl, "c1", "preauth", DRP).status_code == 403          # not the treating doctor
+    assert sign(cl, "c1", "preauth").status_code == 200
+    r = cl.post("/api/cases/c1/ready", headers=D)
     assert r.status_code == 200, r.text
     r = cl.post("/api/cases/c1/send", json={"action": "preauth", "outcome": "approve"}, headers=D).json()
     assert r["stage"] == "in_treatment"
     # pdf + fhir
-    assert cl.get("/api/cases/c1/packet/preauth.pdf").content[:4] == b"%PDF"
+    pdf = cl.get("/api/cases/c1/packet/preauth.pdf").content
+    assert pdf[:4] == b"%PDF"
+    assert any(a["action"] == "Signed off: pre-auth request" for a in cl.get("/api/audit?case=c1").json())
     b = cl.get("/api/cases/c1/fhir/preauth.json").json()
     assert b["protocol_headers"]["x-hcx-workflow_id"].startswith("12") or "12" in str(b["protocol_headers"])
 
@@ -89,6 +108,8 @@ def test_enhancement_c2(cl):
     bad = cl.post("/api/cases/c2/send", json={"action": "enhancement", "outcome": "approve"}, headers=D)
     assert bad.status_code == 409  # needs enhancement photo
     up(cl, "c2", "enh_photo")
+    assert cl.post("/api/cases/c2/send", json={"action": "enhancement", "outcome": "approve"}, headers=D).status_code == 409  # not signed
+    assert sign(cl, "c2", "enhancement").status_code == 200
     r = cl.post("/api/cases/c2/send", json={"action": "enhancement", "outcome": "approve"}, headers=D).json()
     assert r["package"]["days"] == 6
 
@@ -103,6 +124,9 @@ def test_discharge_and_claim_c6(cl):
     assert r["case"]["discharge"]["summary"]
     for d in ("discharge_photo", "mangalkamna", "discharge_consent"):
         up(cl, "c6", d)
+    r = cl.post("/api/cases/c6/send", json={"action": "discharge"}, headers=D)
+    assert r.status_code == 409 and "sign off" in r.json()["detail"]
+    assert sign(cl, "c6", "discharge", DRP).status_code == 200
     r = cl.post("/api/cases/c6/send", json={"action": "discharge"}, headers=D)
     assert r.status_code == 200, r.text
     c = r.json()
@@ -141,7 +165,7 @@ def test_register_and_eligibility(cl):
 def test_audit(cl):
     cl.post("/api/cases/c2/notes", json={"text": "SpO2 93, afebrile"}, headers=DR)
     a = cl.get("/api/audit?case=c2").json()
-    assert a[0]["action"] == "Daily note dictated" and a[0]["actor"] == "Dr. Rao"
+    assert a[0]["action"] == "Daily note dictated" and a[0]["actor"] == "Dr. Ananya Rao"
 
 
 def test_evals_endpoint(cl):
@@ -196,3 +220,24 @@ def test_rounds_undo_last_save(cl):
     assert len(after["notes"]) == len(before["notes"]) and after.get("discharge_planned") == before.get("discharge_planned")
     assert any(a["action"] == "Rounds save undone" for a in cl.get("/api/audit?case=c2").json())
     assert cl.post("/api/rounds/undo", headers=DR).status_code == 404
+
+
+def test_login_roles(cl):
+    from fastapi.testclient import TestClient as TC
+    with TC(app) as anon:
+        assert anon.get("/api/cases").status_code == 401
+        assert anon.post("/api/login", json={"username": "swathi", "password": "nope"}).status_code == 401
+        assert anon.get("/api/demo-users").status_code == 200
+    assert cl.get("/api/session", headers=DR).json()["user"]["role"] == "doctor"
+    assert cl.post("/api/cases/c1/send", json={"action": "preauth"}, headers=DR).status_code == 403   # doctors don't submit
+    assert cl.post("/api/cases/c1/signoff", json={"kind": "preauth", "name": "x", "reg_no": "y", "pin": "1"}, headers=D).status_code == 403
+    assert cl.post("/api/demo/reset", headers=D).status_code == 403
+    assert cl.post("/api/demo/reset", headers=ADM).status_code == 200
+
+
+def test_redictation_clears_signoff(cl):
+    cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0]}, headers=DR)
+    assert sign(cl, "c1", "preauth").status_code == 200
+    assert cl.get("/api/cases/c1").json()["case"]["signoffs"].get("preauth")
+    cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0] + " Estimate 60000."}, headers=DR)
+    assert not cl.get("/api/cases/c1").json()["case"]["signoffs"].get("preauth")

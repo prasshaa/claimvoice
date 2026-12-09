@@ -74,3 +74,13 @@ table.resp thead{display:none}table.resp tr{display:block;border-bottom:1px soli
 [hidden]{display:none!important}
 .grid>.card,.grid>div>.card:first-child{margin-top:0}.grid+.card,.card+.grid,.grid+.grid{margin-top:14px}
 details summary{cursor:pointer}
+
+/* hardening pass: login, sign-off, rounds legend */
+.who { display: flex; align-items: center; gap: 6px; }
+body.login .top-right #ai { display: none; }
+.login-wrap { max-width: 460px; margin: 32px auto; }
+.login-wrap input { width: 100%; }
+.btn.quick { justify-content: flex-start; text-align: left; width: 100%; }
+.signcard input { width: 100%; }
+.note.signoff { margin-top: 8px; }
+.legend .chip { margin: 0 2px; }

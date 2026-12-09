@@ -10,12 +10,12 @@ import os
 import re
 from pathlib import Path
 
-from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import bis, db, drafts, engine, exports, llm, rounds, seed, simulate
+from . import auth, bis, db, drafts, engine, exports, llm, rounds, seed, simulate
 from . import packages as P
 from .checks import say_items
 from .engine import Blocked
@@ -37,9 +37,29 @@ def _blocked(_: Request, e: Blocked):
     return JSONResponse({"detail": str(e)}, status_code=409)
 
 
-def who(role: str | None, user: str | None) -> tuple[str, str]:
-    role = role if role in ("doctor", "desk") else "desk"
-    return role, (user or ("Doctor" if role == "doctor" else "Insurance desk"))[:60]
+OPEN_API = {"/api/login", "/api/logout", "/api/session", "/api/demo-users"}
+
+
+@app.middleware("http")
+async def _session(request: Request, call_next):
+    tok = request.cookies.get(auth.COOKIE)
+    h = request.headers.get("authorization", "")
+    if h.lower().startswith("bearer "):
+        tok = h[7:].strip()
+    request.state.user = auth.lookup(tok)
+    request.state.token = tok
+    if request.url.path.startswith("/api/") and request.url.path not in OPEN_API and not request.state.user:
+        return JSONResponse({"detail": "Please log in."}, status_code=401)
+    return await call_next(request)
+
+
+def who(request: Request, *roles: str) -> tuple[str, str]:
+    """(role, display name) of the logged-in user; 403 if their role isn't allowed here."""
+    u = request.state.user
+    if roles and u["role"] not in roles and u["role"] != "admin":
+        names = {"doctor": "a doctor", "desk": "the Arogya Mitra desk", "admin": "an admin"}
+        raise HTTPException(403, f"Only {' or '.join(names[r] for r in roles)} can do this. You're logged in as {u['name']}.")
+    return u["role"], u["name"]
 
 
 def load(cid: str) -> dict:
@@ -120,8 +140,8 @@ def _register(body: RegisterIn, role: str, user: str, source: str) -> dict:
 
 
 @app.post("/api/cases")
-def register(body: RegisterIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def register(body: RegisterIn, request: Request):
+    role, user = who(request, "desk")
     if not body.name.strip():
         raise HTTPException(400, "Name is required")
     return engine.view(_register(body, role, user, "manual"))
@@ -132,9 +152,9 @@ class ImportIn(BaseModel):
 
 
 @app.post("/api/his/import")
-def his_import(body: ImportIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+def his_import(body: ImportIn, request: Request):
     """SIMULATED HIS hand-off: a CSV export of today's admissions (name, age, sex, bed, doctor, payer, card)."""
-    role, user = who(x_cv_role, x_cv_user)
+    role, user = who(request, "desk")
     rows = list(csv.DictReader(io.StringIO(body.csv.strip())))
     if not rows:
         raise HTTPException(400, "No rows found. Expected a header: name,age,sex,bed,doctor,payer,card")
@@ -149,9 +169,78 @@ def his_import(body: ImportIn, x_cv_role: str | None = Header(None), x_cv_user: 
 
 
 @app.post("/api/demo/reset")
-def reset():
+def reset(request: Request):
+    role, user = who(request, "admin")
     seed.reset()
+    db.audit(None, role, user, "Demo data reset", "")
     return {"ok": True}
+
+
+# ---------------------------------------------------------------------------
+# Login (demo-grade) and doctor sign-off
+# ---------------------------------------------------------------------------
+
+class LoginIn(BaseModel):
+    username: str
+    password: str
+
+
+@app.post("/api/login")
+def login(body: LoginIn, response: Response):
+    r = auth.login(body.username, body.password)
+    if not r:
+        raise HTTPException(401, "Wrong username or password.")
+    tok, user = r
+    response.set_cookie(auth.COOKIE, tok, httponly=True, samesite="lax", max_age=12 * 3600)
+    db.audit(None, user["role"], user["name"], "Logged in", user["username"])
+    return {"user": user, "token": tok}
+
+
+@app.post("/api/logout")
+def logout(request: Request, response: Response):
+    auth.logout(request.state.token)
+    response.delete_cookie(auth.COOKIE)
+    return {"ok": True}
+
+
+@app.get("/api/session")
+def session(request: Request):
+    if not request.state.user:
+        raise HTTPException(401, "Please log in.")
+    return {"user": request.state.user}
+
+
+@app.get("/api/demo-users")
+def demo_users():
+    return {"password": auth.DEMO_PASSWORD, "pin": auth.DEMO_PIN, "users": [auth.public(u) for u in auth.USERS]}
+
+
+class SignoffIn(BaseModel):
+    kind: str  # preauth | enhancement | discharge
+    name: str
+    reg_no: str
+    pin: str
+
+
+@app.post("/api/cases/{cid}/signoff")
+def signoff(cid: str, body: SignoffIn, request: Request):
+    role, user = who(request, "doctor")
+    u = request.state.user
+    c = load(cid)
+    err = auth.check_signoff(u["username"], body.name, body.reg_no, body.pin)
+    if not err and u.get("doctor_key") != c["patient"].get("doctor_key"):
+        err = f"Only the treating doctor ({c['patient']['doctor'].split(' (')[0]}) can sign off this patient."
+    if err:
+        db.audit(cid, role, user, "Sign-off refused", f"{body.kind}: {err}")
+        raise HTTPException(403 if ("PIN" in err or "Only" in err) else 400, err)
+    key = engine.signoff_key(c, body.kind)
+    if not key:
+        raise Blocked({"preauth": "Dictate the admission note first.", "enhancement": "There is no enhancement draft to sign.",
+                       "discharge": "Draft the discharge summary first."}.get(body.kind, "Unknown sign-off type."))
+    so = {"kind": body.kind, "name": body.name.strip(), "reg_no": body.reg_no.strip(), "at": db.iso(), "username": u["username"]}
+    c.setdefault("signoffs", {})[key] = so
+    db.audit(cid, role, user, f"Signed off: {engine.SIGNOFF_LABEL[body.kind]}", f"{so['name']} · Reg. {so['reg_no']} · PIN confirmed")
+    return save(c)
 
 
 @app.get("/api/audit")
@@ -174,8 +263,8 @@ class EligIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/eligibility")
-def eligibility(cid: str, body: EligIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def eligibility(cid: str, body: EligIn, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     if c["payer"] != "PM-JAY":
         card = {"card_id": body.card_id, "name": c["patient"]["name"], "age": c["patient"]["age"], "sex": c["patient"]["sex"], "active": True, "wallet": 0, "abha": ""}
@@ -204,8 +293,8 @@ class FixIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/fix")
-def fix(cid: str, body: FixIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def fix(cid: str, body: FixIn, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     if body.action == "use_card_name":
         card = (c.get("eligibility") or {}).get("card") or {}
@@ -245,8 +334,8 @@ def guide(cid: str, body: DictIn):
 
 
 @app.post("/api/cases/{cid}/preauth")
-def preauth(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def preauth(cid: str, body: DictIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "The dictation is empty. Speak or type the admission note first.")
     c = load(cid)
@@ -267,8 +356,8 @@ class EditIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/preauth/edit")
-def preauth_edit(cid: str, body: EditIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def preauth_edit(cid: str, body: EditIn, request: Request):
+    role, user = who(request)
     c = load(cid)
     pr = c.get("preauth")
     if not pr:
@@ -283,6 +372,8 @@ def preauth_edit(cid: str, body: EditIn, x_cv_role: str | None = Header(None), x
     from .checks import run_checks
     res = run_checks(pr["fields"], p["say"] if p else None, pr["text"], [x for x in pr["flags"] if x["type"] == "suggestion"])
     pr.update(res); pr["say"] = say_items(res["fields"], p["say"] if p else None)
+    if (c.get("signoffs") or {}).pop("preauth", None):
+        db.audit(cid, role, user, "Sign-off cleared", "Pre-auth edited after the doctor signed: needs a fresh sign-off")
     db.audit(cid, role, user, f"Edited {body.field}", f"{old!r} → {val!r}")
     return save(c)
 
@@ -293,8 +384,8 @@ class ApplyIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/preauth/apply")
-def preauth_apply(cid: str, body: ApplyIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def preauth_apply(cid: str, body: ApplyIn, request: Request):
+    role, user = who(request)
     c = load(cid)
     pr = c["preauth"]
     pr["text"] = re.sub(re.escape(body.original), body.suggestion, pr["text"], flags=re.I)
@@ -314,8 +405,8 @@ class PackageIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/package")
-def package(cid: str, body: PackageIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def package(cid: str, body: PackageIn, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     if c["stage"] not in ("registered", "eligible", "preauth_ready", "preauth_query"):
         raise Blocked("The package is locked once pre-auth is approved. Use an enhancement to add a procedure or change the bed.")
@@ -327,8 +418,8 @@ def package(cid: str, body: PackageIn, x_cv_role: str | None = Header(None), x_c
 
 
 @app.post("/api/cases/{cid}/ready")
-def ready(cid: str, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def ready(cid: str, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     b = engine.preauth_blockers(c)
     if b:
@@ -348,8 +439,8 @@ class DocIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/documents/{did}")
-def upload(cid: str, did: str, body: DocIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def upload(cid: str, did: str, body: DocIn, request: Request):
+    role, user = who(request)
     c = load(cid)
     raw = body.data.split(",", 1)[1] if body.data.startswith("data:") else body.data
     try:
@@ -368,8 +459,8 @@ def upload(cid: str, did: str, body: DocIn, x_cv_role: str | None = Header(None)
 
 
 @app.delete("/api/cases/{cid}/documents/{did}")
-def remove_doc(cid: str, did: str, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def remove_doc(cid: str, did: str, request: Request):
+    role, user = who(request)
     c = load(cid)
     d = c["documents"].pop(did, None)
     if d and d.get("file"):
@@ -402,8 +493,8 @@ def doc_file(cid: str, did: str):
 # ---------------------------------------------------------------------------
 
 @app.post("/api/cases/{cid}/notes")
-def note(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def note(cid: str, body: DictIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "The note is empty")
     c = load(cid)
@@ -424,8 +515,8 @@ class EnhIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/enhancement")
-def enhancement(cid: str, body: EnhIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def enhancement(cid: str, body: EnhIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "Say why the patient needs more days, a bed change or another procedure.")
     c = load(cid)
@@ -443,8 +534,8 @@ class DischargeIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/discharge")
-def discharge(cid: str, body: DischargeIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def discharge(cid: str, body: DischargeIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "Dictate the hospital course first.")
     c = load(cid)
@@ -459,8 +550,8 @@ def discharge(cid: str, body: DischargeIn, x_cv_role: str | None = Header(None),
 # ---------------------------------------------------------------------------
 
 @app.post("/api/cases/{cid}/query/reply")
-def query_reply(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def query_reply(cid: str, body: DictIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "Dictate the answer first.")
     c = load(cid)
@@ -481,8 +572,8 @@ class ClaimIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/claim")
-def claim(cid: str, body: ClaimIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def claim(cid: str, body: ClaimIn, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     cl = c.setdefault("claim", {})
     for k, v in body.model_dump().items():
@@ -493,8 +584,8 @@ def claim(cid: str, body: ClaimIn, x_cv_role: str | None = Header(None), x_cv_us
 
 
 @app.post("/api/cases/{cid}/review")
-def review(cid: str, body: DictIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def review(cid: str, body: DictIn, request: Request):
+    role, user = who(request)
     if not body.text.strip():
         raise HTTPException(400, "Dictate the grounds for review first.")
     c = load(cid)
@@ -514,8 +605,8 @@ class SendIn(BaseModel):
 
 
 @app.post("/api/cases/{cid}/send")
-def send(cid: str, body: SendIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def send(cid: str, body: SendIn, request: Request):
+    role, user = who(request, "desk")
     c = load(cid)
     fn = {"preauth": simulate.submit_preauth, "query_reply": simulate.send_query_reply, "enhancement": simulate.submit_enhancement,
           "claim": simulate.submit_claim, "review": simulate.submit_review}
@@ -562,8 +653,8 @@ class RoundsSaveIn(BaseModel):
 
 
 @app.post("/api/rounds/save")
-def rounds_save(body: RoundsSaveIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def rounds_save(body: RoundsSaveIn, request: Request):
+    role, user = who(request)
     if not body.segments:
         raise HTTPException(400, "Nothing to save.")
     results, before = [], {}
@@ -609,8 +700,8 @@ def rounds_last():
 
 
 @app.post("/api/rounds/undo")
-def rounds_undo(x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
-    role, user = who(x_cv_role, x_cv_user)
+def rounds_undo(request: Request):
+    role, user = who(request)
     raw = db.meta("rounds:last_save")
     if not raw:
         raise HTTPException(404, "There is no rounds save to undo.")
