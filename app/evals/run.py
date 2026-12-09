@@ -308,10 +308,12 @@ def compare(data: list[dict]) -> dict:
     except AIStop as e:
         for g in out["groups"]:
             g["ai"] = None
-        why = " (Google AI Studio: the project's prepayment credits are depleted)" if "402" in str(e) else ""
+        why = (" (Google AI Studio: the project's prepayment credits are depleted)" if "402" in str(e) else
+               " (Vertex AI: the Vertex AI API is not enabled on the project and the service account may not enable it)" if "403" in str(e) and os.getenv("CV_LLM_PROVIDER") == "vertex" else "")
         out["ai"] = {"status": "stopped", "reason": f"AI call failed: {e}{why}. Stopped at the first failure so no budget is wasted; AI column left empty.",
                      "model": llm.model_name()}
-    out["ai"].update({"calls": llm.STATS["calls"] - before["calls"], "cache_hits": llm.STATS["cache_hits"] - before["cache_hits"],
+    out["ai"].update({"cost_note": "Estimated cost: no successful AI call, so ₹0 billed. A full run (~250 calls, ~1.5k tokens in and ~0.5k out each) on gemini-2.5-flash-lite is roughly US$0.1 (under ₹10) at list prices, which I did not re-verify.",
+                      "calls": llm.STATS["calls"] - before["calls"], "cache_hits": llm.STATS["cache_hits"] - before["cache_hits"],
                       "errors": llm.STATS["errors"] - before["errors"], "planned": planned, "budget": budget})
     os.environ["CV_AI_OFF"] = "1"
     return out

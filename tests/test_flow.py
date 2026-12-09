@@ -279,3 +279,39 @@ def test_rounds_next_right_after_identity(cl):
     txt = "Next patient, platelets 40000, no bleeding, this is Ramesh in bed 4. Next. Sugar 300 again, vomiting twice, continue insulin."
     segs = cl.post("/api/rounds/split", json={"text": txt, "doctor": "rao"}).json()["segments"]
     assert [s["case_id"] for s in segs] == ["c3", None], [(s["case_id"], s["text"]) for s in segs]
+
+
+def test_vertex_provider_request_and_fallback(cl, monkeypatch):
+    """Vertex path: JSON-mode generateContent, token never in errors, 404 on the main model falls back to the second model."""
+    import json as _j
+    from app import llm
+    monkeypatch.setenv("CV_LLM_PROVIDER", "vertex")
+    monkeypatch.setenv("GCP_SA_KEY_JSON", '"type": "service_account", "project_id": "p-test", "private_key": "SECRET-KEY-MATERIAL", "client_email": "a@b.c"')
+    monkeypatch.setenv("CV_LLM_CACHE", os.path.join(os.environ["DATA_DIR"], "vx.json"))
+    monkeypatch.setattr(llm, "_vertex_token", lambda info: "TOKEN-XYZ")
+    assert llm.enabled() and llm.model_name() == "gemini-2.5-flash-lite" and llm.config()["project"] == "p-test"
+    seen = []
+
+    class R:
+        def __init__(self, code): self.status_code = code
+        def raise_for_status(self):
+            if self.status_code >= 400:
+                import httpx
+                raise httpx.HTTPStatusError("x", request=None, response=self)
+        def json(self): return {"candidates": [{"content": {"parts": [{"text": '{"ok": true}'}]}}], "usageMetadata": {"promptTokenCount": 10, "candidatesTokenCount": 3}}
+
+    def fake_post(url, json=None, headers=None, timeout=None):
+        seen.append((url, json))
+        assert headers["Authorization"] == "Bearer TOKEN-XYZ"
+        return R(404 if "gemini-2.5-flash-lite" in url else 200)
+    monkeypatch.setattr(llm.httpx, "post", fake_post)
+    assert llm.chat_json("sys", "usr") == {"ok": True}
+    assert "us-central1-aiplatform.googleapis.com/v1/projects/p-test/locations/us-central1/publishers/google/models/gemini-2.5-flash-lite:generateContent" in seen[0][0]
+    assert "gemini-2.0-flash-lite" in seen[1][0] and "thinkingConfig" not in seen[1][1]["generationConfig"]
+    assert seen[0][1]["generationConfig"]["thinkingConfig"] == {"thinkingBudget": 0}
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: R(403))
+    try:
+        llm.chat_json("sys", "other")
+        assert False
+    except RuntimeError as e:
+        assert "403" in str(e) and "TOKEN" not in str(e) and "SECRET" not in str(e)

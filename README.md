@@ -39,6 +39,7 @@ GEMINI_API_KEY=... docker compose up --build     # uses gemini-2.5-flash via
 # or any OpenAI-compatible provider: OPENAI_API_KEY=... [OPENAI_BASE_URL=...] [OPENAI_MODEL=...]
 ```
 
+- **Vertex AI** (billed to a Google Cloud project, e.g. free-trial credit): `CV_LLM_PROVIDER=vertex` plus a service-account key in `GCP_SA_KEY_JSON` (or the file named by `GOOGLE_APPLICATION_CREDENTIALS`); optional `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` (`us-central1` or `global`) and `CV_VERTEX_MODEL` (default `gemini-2.5-flash-lite`, falls back to `gemini-2.0-flash-lite` if the model is missing). The project needs the Vertex AI API enabled and the service account the *Vertex AI User* role. Works in the app and in the evals; on any error the app falls back to the offline parser.
 - `GEMINI_MODEL=gemini-2.5-flash-lite` for the cheaper model. The key is read from the environment only; it is never logged or written to disk.
 - The AI structures notes and **splits rounds with the ward list as context** (names said after the findings, no "next", pronouns, going back to a patient). JSON mode, temperature 0, thinking off, 20 s timeout.
 - Every response is cached on disk (`DATA_DIR/llm_cache.json`; evals use `app/evals/llm_cache.json`), so identical prompts never call twice. `CV_AI_OFF=1` forces the offline path; `CV_LLM_CACHE_ONLY=1` never calls the API.
@@ -142,7 +143,7 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Held-out v1 (16 notes; used for tuning in the previous pass) (16 notes) | 93.8% / not run | 93.8% / not run | 89.4% / not run | — / not run | — / not run | — / not run |
 | Synthetic (generated; parser tuned on it) (169 notes, 32 rounds) | 99.4% / not run | 100.0% / not run | 100.0% / not run | 97.4% / not run | 100.0% / not run | 100.0% / not run |
 
-**AI column:** AI call failed: HTTPStatusError 402 (Google AI Studio: the project's prepayment credits are depleted). Stopped at the first failure so no budget is wasted; AI column left empty. Gemini calls in this run: 1.
+**AI column:** AI call failed: HTTPStatusError 403 (Vertex AI: the Vertex AI API is not enabled on the project and the service account may not enable it). Stopped at the first failure so no budget is wasted; AI column left empty. AI calls in this run: 1 (rejected, nothing billed). Estimated cost: no successful AI call, so ₹0 billed. A full run (~250 calls, ~1.5k tokens in and ~0.5k out each) on gemini-2.5-flash-lite is roughly US$0.1 (under ₹10) at list prices, which I did not re-verify.
 
 - Held-out v2 (24 single-patient notes + 8 rounds in ward shorthand, Hinglish and Telugu-English) was written on 9 Dec 2026 before this pass's parser changes and is never used to tune the parser. Caveat: the same team wrote it and the parser, and the rounds styles follow the brief (name said after the findings, no 'next', pronouns, returning to a patient, unnamed findings, bed/name conflict), so it is easier than real ward speech. On its first run 7 of 8 rounds were right; the bed/name-conflict case passes after a later general fix to the rounds rules. The single-patient notes were first scored in the run shown here.
 - Held-out v1 (16 notes) was held out in the first build, then its misses were used to fix the parser, so it is no longer a clean held-out set.
@@ -200,6 +201,6 @@ State machine: registered → verified → pre-auth ready → pre-auth sent → 
 - No live integrations (TMS, NHCX gateway, BIS, HIS): all hand-offs are files or simulated calls.
 - Only 13 packages; Telangana-style rules; no package-master import UI.
 - Login and sign-off are demo-grade (fixed users, PIN); no hospital SSO, Aadhaar eSign or password management.
-- The AI comparison column is empty: the Gemini key's Google AI Studio project returned **402 "prepayment credits are depleted"**, so the AI path could not be evaluated in this pass (the run stopped after 1 call). Top up or switch the key, then run `CV_EVAL_AI=1 python -m app.evals.run`.
+- The AI comparison column is empty. Gemini API key: Google AI Studio returned 402 (prepayment credits depleted). Vertex AI route: the service account's project (`gen-lang-client-0940266428`) has the Vertex AI API **disabled** and the service account lacks permission to enable it (403). Needed: someone with project owner rights enables `aiplatform.googleapis.com` and grants the service account *Vertex AI User*; then run `CV_EVAL_AI=1 CV_LLM_PROVIDER=vertex python -m app.evals.run` (~249 calls, cached).
 - TPA flow covers one query round, final bill and discharge authorisation; no reimbursement claims, no insurer-specific forms beyond the IRDAI standard layout.
 - Earlier prototype video (old UI): https://youtu.be/FY8UTGbQN-k

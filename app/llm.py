@@ -1,7 +1,10 @@
 """Optional LLM path via any OpenAI-compatible Chat Completions API (OpenAI, or Google Gemini's
 OpenAI-compatible endpoint).
 
-Config (first match wins):
+Config: CV_LLM_PROVIDER=vertex|gemini|openai picks one explicitly; otherwise first match wins:
+  CV_LLM_PROVIDER=vertex  Vertex AI (billed to the Google Cloud project): service-account JSON in GCP_SA_KEY_JSON or the file at
+                  GOOGLE_APPLICATION_CREDENTIALS; GOOGLE_CLOUD_PROJECT (default: the key's project), GOOGLE_CLOUD_LOCATION
+                  (default us-central1, or "global"), CV_VERTEX_MODEL (default gemini-2.5-flash-lite, falls back to gemini-2.0-flash-lite)
   OPENAI_API_KEY  [+ OPENAI_BASE_URL, OPENAI_MODEL]          any OpenAI-compatible provider
   GEMINI_API_KEY  [+ GEMINI_MODEL, default gemini-2.5-flash] Gemini via
                   https://generativelanguage.googleapis.com/v1beta/openai/
@@ -26,9 +29,49 @@ _lock = threading.Lock()
 STATS = {"calls": 0, "cache_hits": 0, "errors": 0}
 
 
+def _sa_info() -> dict | None:
+    """Service-account key from env JSON (also tolerates a copy without the outer braces) or a key file. Never logged."""
+    raw = os.getenv("GCP_SA_KEY_JSON", "").strip()
+    try:
+        if raw:
+            return json.loads(raw if raw.startswith("{") else "{" + raw.strip(",") + "}", strict=False)
+        path = os.getenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+        if path and Path(path).is_file():
+            return json.loads(Path(path).read_text())
+    except (ValueError, OSError):
+        return None
+    return None
+
+
+_tok = {"v": None, "exp": 0.0, "sig": None}
+
+
+def _vertex_token(info: dict) -> str:
+    sig = info.get("client_email")
+    if _tok["v"] and _tok["sig"] == sig and time.time() < _tok["exp"] - 120:
+        return _tok["v"]
+    from google.auth.transport.requests import Request
+    from google.oauth2 import service_account
+    cr = service_account.Credentials.from_service_account_info(info, scopes=["https://www.googleapis.com/auth/cloud-platform"])
+    cr.refresh(Request())
+    _tok.update(v=cr.token, exp=cr.expiry.timestamp() if cr.expiry else time.time() + 1800, sig=sig)
+    return cr.token
+
+
+def _vertex_config() -> dict | None:
+    info = _sa_info()
+    if not info or not info.get("private_key"):
+        return None
+    return {"info": info, "project": os.getenv("GOOGLE_CLOUD_PROJECT") or info.get("project_id"),
+            "location": os.getenv("GOOGLE_CLOUD_LOCATION", "us-central1"), "provider": "vertex",
+            "model": os.getenv("CV_VERTEX_MODEL", "gemini-2.5-flash-lite"), "fallback_model": "gemini-2.0-flash-lite"}
+
+
 def config() -> dict | None:
     if os.getenv("CV_AI_OFF"):
         return None
+    if os.getenv("CV_LLM_PROVIDER", "").lower() == "vertex":
+        return _vertex_config()
     if os.getenv("OPENAI_API_KEY", "").strip():
         return {"key": os.environ["OPENAI_API_KEY"].strip(), "base": os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1"),
                 "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini"), "provider": "openai-compatible"}
@@ -69,6 +112,41 @@ def _cache_save(c: dict) -> None:
     tmp.replace(p)
 
 
+def _vertex_call(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
+    """Vertex AI generateContent (JSON mime type, thinking off). Raises RuntimeError(type + status) only."""
+    loc, proj = cfg["location"], cfg["project"]
+    host = "aiplatform.googleapis.com" if loc == "global" else f"{loc}-aiplatform.googleapis.com"
+    body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": [{"role": "user", "parts": [{"text": user}]}],
+            "generationConfig": {"temperature": 0, "maxOutputTokens": max_tokens, "responseMimeType": "application/json"}}
+    models = [cfg["model"]] + ([cfg["fallback_model"]] if cfg["model"] != cfg["fallback_model"] else [])
+    status = None
+    for i, model in enumerate(models):
+        STATS["calls"] += 1
+        try:
+            gc = dict(body["generationConfig"])
+            if "2.5" in model:
+                gc["thinkingConfig"] = {"thinkingBudget": 0}
+            r = httpx.post(f"https://{host}/v1/projects/{proj}/locations/{loc}/publishers/google/models/{model}:generateContent",
+                           json={**body, "generationConfig": gc}, timeout=float(os.getenv("CV_AI_TIMEOUT", "30")),
+                           headers={"Authorization": f"Bearer {_vertex_token(cfg['info'])}"})
+            if r.status_code == 404 and i + 1 < len(models):
+                continue  # model not available here: try the fallback model
+            r.raise_for_status()
+            cand = r.json()["candidates"][0]
+            um = r.json().get("usageMetadata") or {}
+            STATS["in_tokens"] = STATS.get("in_tokens", 0) + int(um.get("promptTokenCount") or 0)
+            STATS["out_tokens"] = STATS.get("out_tokens", 0) + int(um.get("candidatesTokenCount") or 0)
+            txt = "".join(p.get("text", "") for p in cand["content"]["parts"]).strip()
+            if txt.startswith("```"):
+                txt = txt.strip("`").removeprefix("json").strip()
+            return json.loads(txt)
+        except Exception as e:  # never leak the key
+            STATS["errors"] += 1
+            status = getattr(getattr(e, "response", None), "status_code", None)
+            raise RuntimeError(f"{type(e).__name__}{f' {status}' if status else ''}") from None
+    raise RuntimeError(f"AI failed {status}")
+
+
 def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
     """One JSON-mode completion, cached by (model, system, user). Raises on any failure."""
     cfg = config()
@@ -82,6 +160,11 @@ def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
             return cache[key]
     if os.getenv("CV_LLM_CACHE_ONLY"):
         raise RuntimeError("cache miss (cache-only mode)")
+    if cfg["provider"] == "vertex":
+        data = _vertex_call(cfg, system, user, max_tokens)
+        with _lock:
+            cache = _cache_load(); cache[key] = data; _cache_save(cache)
+        return data
     body = {"model": cfg["model"], "temperature": 0, "max_tokens": max_tokens,
             "messages": [{"role": "system", "content": system}, {"role": "user", "content": user}],
             "response_format": {"type": "json_object"}}
