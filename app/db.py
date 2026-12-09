@@ -71,6 +71,7 @@ def all_cases() -> list[dict]:
 
 
 def put(case: dict) -> dict:
+    case["_rev"] = int(case.get("_rev") or 0) + 1  # lets "undo" refuse if someone changed the case since
     with _lock:
         db().execute("INSERT OR REPLACE INTO cases (id, doc, updated) VALUES (?,?,?)", (case["id"], json.dumps(case), iso()))
         db().commit()
@@ -91,6 +92,11 @@ def audit_for(cid: str | None = None, limit: int = 300) -> list[dict]:
         else:
             rows = db().execute("SELECT case_id, at, role, actor, action, detail FROM audit ORDER BY at DESC, seq DESC LIMIT ?", (limit,)).fetchall()
     return [{"case_id": r[0], "at": r[1], "at_ist": ist(r[1]), "role": r[2], "actor": r[3], "action": r[4], "detail": r[5]} for r in rows]
+
+
+def meta_del(k: str) -> None:
+    with _lock:
+        db().execute("DELETE FROM meta WHERE k=?", (k,)); db().commit()
 
 
 def meta(k: str, v: str | None = None) -> str | None:

@@ -72,7 +72,7 @@ def healthz():
 
 @app.get("/api/config")
 def config():
-    return {"ai": llm.enabled(), "model": os.getenv("OPENAI_MODEL", "gpt-4o-mini") if llm.enabled() else None,
+    return {"ai": llm.enabled(), "model": llm.model_name(),
             "scheme": {k: PMJAY[k] for k in ("name", "state", "max_preauth_queries", "max_claim_queries", "enhancement_max_days", "post_discharge_med_days", "review_threshold_pct")}
             | {"deadlines": {k: v["label"] for k, v in PMJAY["deadlines"].items()}, "private": {k: v["label"] for k, v in PRIVATE["deadlines"].items()}},
             "packages": P.public_list(), "bed_labels": P.BED_LABELS, "bed_rates": P.BED_RATES, "standard_queries": STANDARD_QUERIES,
@@ -564,11 +564,14 @@ class RoundsSaveIn(BaseModel):
 @app.post("/api/rounds/save")
 def rounds_save(body: RoundsSaveIn, x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
     role, user = who(x_cv_role, x_cv_user)
-    results = []
+    if not body.segments:
+        raise HTTPException(400, "Nothing to save.")
+    results, before = [], {}
     for s in body.segments:
         c = db.get(s.case_id)
         if not c or not s.text.strip():
             continue
+        before.setdefault(c["id"], json.loads(json.dumps(c)))  # snapshot for "Undo last save"
         try:
             c["dictations"].append({"at": db.iso(), "kind": f"rounds:{s.intent}", "text": s.text.strip(), "role": role})
             if s.intent == "admission":
@@ -590,7 +593,38 @@ def rounds_save(body: RoundsSaveIn, x_cv_role: str | None = Header(None), x_cv_u
         except Blocked as e:
             db.put(c)
             results.append({"case_id": c["id"], "patient": c["patient"]["name"], "ok": False, "done": str(e)})
-    return {"results": results}
+    revs = {cid: db.get(cid)["_rev"] for cid in before}
+    db.meta("rounds:last_save", json.dumps({"at": db.iso(), "role": role, "user": user, "before": before, "revs": revs,
+                                            "patients": [r["patient"] for r in results]}))
+    return {"results": results, "undo": {"available": True, "patients": sorted({r["patient"] for r in results})}}
+
+
+@app.get("/api/rounds/last")
+def rounds_last():
+    raw = db.meta("rounds:last_save")
+    if not raw:
+        return {"available": False}
+    d = json.loads(raw)
+    return {"available": True, "at_ist": db.ist(d["at"]), "user": d["user"], "patients": sorted(set(d["patients"]))}
+
+
+@app.post("/api/rounds/undo")
+def rounds_undo(x_cv_role: str | None = Header(None), x_cv_user: str | None = Header(None)):
+    role, user = who(x_cv_role, x_cv_user)
+    raw = db.meta("rounds:last_save")
+    if not raw:
+        raise HTTPException(404, "There is no rounds save to undo.")
+    d = json.loads(raw)
+    changed = [db.get(cid)["patient"]["name"] for cid, rev in d["revs"].items() if (db.get(cid) or {}).get("_rev") != rev]
+    if changed:
+        raise HTTPException(409, "Can't undo: " + ", ".join(changed) + " changed after the rounds save. Fix those by hand.")
+    for cid, snap in d["before"].items():
+        cur = db.get(cid)
+        snap["_rev"] = cur["_rev"]
+        db.put(snap)
+        db.audit(cid, role, user, "Rounds save undone", f"Reverted notes, drafts and stage from the save at {db.ist(d['at'])} by {d['user']}")
+    db.meta_del("rounds:last_save")
+    return {"undone": sorted({s["patient"]["name"] for s in d["before"].values()})}
 
 
 # ---------------------------------------------------------------------------

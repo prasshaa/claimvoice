@@ -4,7 +4,8 @@ import os
 import tempfile
 
 os.environ["DATA_DIR"] = tempfile.mkdtemp()
-os.environ.pop("OPENAI_API_KEY", None)
+for _k in ("OPENAI_API_KEY", "GEMINI_API_KEY", "OPENAI_BASE_URL"):  # tests never call a real AI
+    os.environ.pop(_k, None)
 
 import pytest  # noqa: E402
 from fastapi.testclient import TestClient  # noqa: E402
@@ -151,7 +152,47 @@ def test_evals_endpoint(cl):
 def test_ai_down_falls_back_to_offline(cl, monkeypatch):
     monkeypatch.setenv("OPENAI_API_KEY", "sk-invalid")
     monkeypatch.setenv("OPENAI_BASE_URL", "http://127.0.0.1:9")  # nothing listens here
+    monkeypatch.setenv("CV_LLM_CACHE", os.path.join(os.environ["DATA_DIR"], "nocache.json"))
     r = cl.post("/api/cases/c1/preauth", json={"text": seed.ROUNDS_SAMPLE.split("Next,")[0]}, headers=DR).json()
     pr = r["case"]["preauth"]
     assert pr["engine"] == "offline" and pr["warning"] and "AI unavailable" in pr["warning"]
     assert r["package"]["code"] == "MG059A"
+
+
+def test_rounds_never_attach_unnamed(cl):
+    txt = "Bed 12, Lakshmi Devi, sugar 320, ketones positive. Next. Sugar 300 again, vomiting twice, continue insulin."
+    segs = cl.post("/api/rounds/split", json={"text": txt, "doctor": "rao"}).json()["segments"]
+    assert [s["case_id"] for s in segs] == ["c1", None], segs
+    assert segs[1]["confidence"] == "low" and "pick" in segs[1]["why"].lower()
+
+
+def test_rounds_name_after_findings_and_return(cl):
+    txt = ("Next patient, platelets 40000, no bleeding, this is Ramesh Kumar. "
+           "Bed 9 Venkat Rao, stepped down to ward. Going back to Ramesh, NS1 positive.")
+    segs = cl.post("/api/rounds/split", json={"text": txt, "doctor": "rao"}).json()["segments"]
+    assert [s["case_id"] for s in segs] == ["c3", "c2", "c3"], [(s["case_id"], s["text"]) for s in segs]
+    assert segs[2]["confidence"] == "low"  # duplicate patient: flagged, doctor decides merge or keep
+
+
+def test_rounds_ai_path_scored_deterministically(cl, monkeypatch):
+    from app import llm
+    monkeypatch.setenv("OPENAI_API_KEY", "sk-test")
+    fake = {"parts": [{"text": "Sugar 300, ketones positive, this is Lakshmi in bed 12", "patient_id": "c1"},
+                      {"text": "His platelets are 40000", "patient_id": "c3"}]}
+    monkeypatch.setattr(llm, "chat_json", lambda *a, **k: fake)
+    segs = cl.post("/api/rounds/split", json={"text": "x", "doctor": "rao"}).json()["segments"]
+    assert segs[0]["engine"] == "ai" and segs[0]["case_id"] == "c1" and segs[0]["confidence"] == "high"
+    assert segs[1]["case_id"] == "c3" and segs[1]["confidence"] == "low"  # pronoun only: pre-filled but flagged
+
+
+def test_rounds_undo_last_save(cl):
+    before = cl.get("/api/cases/c2").json()["case"]
+    out = cl.post("/api/rounds/save", json={"segments": [{"case_id": "c2", "text": "Stable, plan discharge tomorrow.", "intent": "discharge"}]}, headers=DR).json()
+    assert out["undo"]["available"]
+    assert len(cl.get("/api/cases/c2").json()["case"]["notes"]) == len(before["notes"]) + 1
+    r = cl.post("/api/rounds/undo", headers=DR)
+    assert r.status_code == 200, r.text
+    after = cl.get("/api/cases/c2").json()["case"]
+    assert len(after["notes"]) == len(before["notes"]) and after.get("discharge_planned") == before.get("discharge_planned")
+    assert any(a["action"] == "Rounds save undone" for a in cl.get("/api/audit?case=c2").json())
+    assert cl.post("/api/rounds/undo", headers=DR).status_code == 404

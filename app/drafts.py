@@ -18,20 +18,21 @@ log = logging.getLogger("claimvoice")
 
 
 def structure(text: str) -> tuple[dict, list, str, str | None]:
-    """AI path when OPENAI_API_KEY is set, offline parser otherwise or when the AI call fails."""
+    """AI path when a key is configured, offline parser otherwise or when the AI call fails."""
     base = parser.parse(text)
     if llm.enabled():
         try:
             r = llm.structure(text)
             f = r["fields"]
-            for k in ("age", "sex"):  # not in the LLM schema; keep the parser's
-                f.setdefault(k, base["fields"].get(k, {"value": None, "confidence": "low"}))
+            for k, v in base["fields"].items():  # fill anything the AI left empty from the rules parser
+                if (f.get(k) or {}).get("value") in (None, "", [], {}) and v.get("value") not in (None, "", [], {}):
+                    f[k] = {**v, "source": (v.get("source") or "") + " (rules)"}
             if isinstance((f.get("labs") or {}).get("value"), dict) and base["fields"]["labs"]["value"]:
                 f["labs"]["value"] = {**base["fields"]["labs"]["value"], **f["labs"]["value"]}
-            return f, r["flags"], "ai", None
-        except Exception as e:  # network, quota, schema: never break the flow
+            return f, r["flags"] + [x for x in base["flags"] if x["original"] not in {y["original"] for y in r["flags"]}], "ai", None
+        except Exception as e:  # network, quota, bad JSON: never break the flow
             log.warning("AI structuring failed, using offline parser: %s", e)
-            return base["fields"], base["flags"], "offline", f"AI unavailable ({type(e).__name__}); used the offline parser"
+            return base["fields"], base["flags"], "offline", f"AI unavailable ({e}); used the offline parser"
     return base["fields"], base["flags"], "offline", None
 
 

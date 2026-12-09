@@ -583,13 +583,15 @@ async function doctorHome(app) {
 async function roundsPage(app) {
   const cases = await api(`/api/cases?doctor=${S.doctor}`);
   const open = cases.filter((c) => ["Pre-auth", "Query to answer", "In treatment", "Waiting on payer"].includes(c.group));
-  app.innerHTML = `<h1>Rounds</h1><small>Dictate every patient in one go: say the bed or name, then the findings. Say “next” between patients. ClaimVoice splits it, you confirm.</small>
+  app.innerHTML = `<h1>Rounds</h1><small>Dictate every patient in one go: say the bed or name and the findings, in any order. Saying “next” helps but isn't required. ClaimVoice splits it, you confirm.</small><div id="lastsave"></div>
     <div class="card" style="margin-top:12px">
       <div class="note" style="margin-bottom:10px"><b>Your ward:</b> ${open.map((c) => `${esc(c.patient.bed.split("/").pop().trim())} ${esc(c.patient.name)}`).join(" · ") || "no open patients"}</div>
       ${dictBox("rounds", { label: "Round dictation", placeholder: "Bed 12, Lakshmi Devi… Next, bed 9, Venkat Rao…", sample: S.doctor === "rao", rows: 9 })}
       <button class="btn pri big" id="split">Split by patient</button></div>
     <div id="segs"></div>`;
   wireDict(app, { rounds: S.cfg.samples.rounds });
+  const last = await api("/api/rounds/last");
+  if (last.available) { $("#lastsave").innerHTML = `<div class="note row between" style="margin-top:10px"><span>Last rounds save: ${esc(last.patients.join(", "))} · ${esc(last.at_ist)} by ${esc(last.user)}</span><button class="btn sm" id="undo">↶ Undo last save</button></div>`; wireUndo(); }
   $("#split").onclick = async (e) => {
     const txt = $("#rounds").value;
     const r = await act(e.target, () => api("/api/rounds/split", { body: { text: txt, doctor: S.doctor } }));
@@ -597,24 +599,63 @@ async function roundsPage(app) {
   };
 }
 const INTENTS = { admission: "Admission note → pre-auth draft", note: "Daily note", enhancement: "Daily note + enhancement draft", discharge: "Daily note + plan discharge", query_reply: "Answer open query" };
+const CONF_TIP = { high: "Bed number and name agree", medium: "Only the bed number or only the name was heard", low: "Neither heard, they conflict, or this patient already has a part" };
 function showSegments(r) {
-  const box = $("#segs");
-  if (!r.segments.length) { box.innerHTML = `<div class="card">${empty("Couldn't find any patients", "Start each patient with the bed number or name.")}</div>`; return; }
-  box.innerHTML = `<h2 style="margin-top:16px">Check the split · ${r.segments.length} patients</h2><small class="muted">Fix the patient or what to do, edit the words if needed, then save all.</small>
-    <div style="margin-top:10px">${r.segments.map((s, i) => `<div class="seg ${s.confidence !== "high" || !s.case_id ? "low" : ""}" data-i="${i}">
-      <div class="grid g2"><div><label>Patient</label><select class="sp"><option value="">— Not matched: pick —</option>${r.patients.map((p) => `<option value="${p.id}" ${p.id === s.case_id ? "selected" : ""}>${esc(p.name)} · ${esc(p.bed)}</option>`).join("")}</select></div>
+  S.split = { segs: r.segments.map((x) => ({ ...x })), patients: r.patients };
+  renderSegments();
+}
+function readSegs() {
+  $$(".seg", $("#segs")).forEach((el, i) => { const s = S.split.segs[i]; if (!s) return; s.case_id = $(".sp", el).value || null; s.intent = $(".si", el).value; s.text = $(".st", el).value; });
+}
+function renderSegments() {
+  const box = $("#segs"), { segs, patients } = S.split;
+  if (!segs.length) { box.innerHTML = `<div class="card">${empty("Couldn't find any patients", "Say the bed number or name for each patient.")}</div>`; return; }
+  const eng = segs[0].engine === "ai" ? "AI split (ward list as context)" : "Rules split (offline)";
+  box.innerHTML = `<h2 style="margin-top:16px">Check the split · ${segs.length} part${segs.length > 1 ? "s" : ""}</h2>
+    <small class="muted">${eng}. Fix the patient or what to do, edit the words, merge or split parts, then save all.</small>
+    ${segs[0].warning ? `<div class="note warn" style="margin-top:8px">${esc(segs[0].warning)}</div>` : ""}
+    <div class="note legend" style="margin-top:8px"><b>Confidence:</b> <span class="chip ok">high</span> bed and name agree · <span class="chip warn">medium</span> only one heard · <span class="chip bad">low</span> none heard, a conflict or a duplicate</div>
+    <div style="margin-top:10px">${segs.map((s, i) => `<div class="seg ${s.confidence !== "high" || !s.case_id ? "low" : ""}" data-i="${i}">
+      <div class="grid g2"><div><label>Move to patient</label><select class="sp"><option value="">— Unassigned: pick the patient —</option>${patients.map((p) => `<option value="${p.id}" ${p.id === s.case_id ? "selected" : ""}>${esc(p.name)} · ${esc(p.bed)}</option>`).join("")}</select></div>
       <div><label>What to do</label><select class="si">${Object.entries(INTENTS).map(([k, l]) => `<option value="${k}" ${k === s.intent ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
-      <small class="muted"><span class="chip ${s.confidence === "high" ? "ok" : "warn"}">${esc(s.confidence)} confidence</span> ${esc(s.why)}${s.summary?.vitals || s.summary?.labs ? `<br>Heard: ${esc([s.summary.vitals, s.summary.labs].filter(Boolean).join(" · "))}` : ""}</small>
-      <textarea class="st dict" rows="3" style="margin-top:8px;min-height:80px">${esc(s.text)}</textarea></div>`).join("")}</div>
-    <button class="btn pri big" id="saveall" style="margin-top:12px">Save all ${r.segments.length}</button><div id="saved"></div>`;
+      <small class="muted"><span class="chip ${s.confidence === "high" ? "ok" : s.confidence === "medium" ? "warn" : "bad"}" title="${esc(CONF_TIP[s.confidence] || "")}">${esc(s.confidence)} confidence</span> ${esc(s.why)}${s.summary?.vitals || s.summary?.labs ? `<br>Heard: ${esc([s.summary.vitals, s.summary.labs].filter(Boolean).join(" · "))}` : ""}</small>
+      <textarea class="st dict" rows="3" style="margin-top:8px;min-height:80px">${esc(s.text)}</textarea>
+      <div class="row" style="gap:6px;margin-top:6px">${i > 0 ? `<button class="btn sm" data-merge="${i}" title="Join this part onto the one above">⤒ Merge with previous</button>` : ""}<button class="btn sm" data-splitat="${i}" title="Put the cursor in the text where the next patient starts">✂ Split here</button></div></div>`).join("")}</div>
+    <button class="btn pri big" id="saveall" style="margin-top:12px">Save all ${segs.length}</button><div id="saved"></div>`;
+  $$("[data-merge]", box).forEach((b) => b.onclick = () => {
+    readSegs(); const i = +b.dataset.merge, cur = S.split.segs[i], prev = S.split.segs[i - 1];
+    prev.text = `${prev.text.replace(/[.\s]+$/, "")}. ${cur.text}`; S.split.segs.splice(i, 1); renderSegments(); toast("Merged with the part above");
+  });
+  $$("[data-splitat]", box).forEach((b) => {
+    const ta = () => $(".st", b.closest(".seg"));
+    b.onmousedown = () => { b.dataset.pos = ta().selectionStart; };
+    b.onclick = () => {
+      const t = ta(), pos = +(b.dataset.pos ?? t.selectionStart); readSegs();
+      const i = +b.dataset.splitat, s = S.split.segs[i], a = s.text.slice(0, pos).trim(), z = s.text.slice(pos).trim();
+      if (!a || !z) return toast("Click in the text where the next patient starts, then press Split here.", true);
+      S.split.segs.splice(i, 1, { ...s, text: a }, { ...s, text: z, case_id: null, confidence: "low", why: "Split by hand: pick the patient", summary: null });
+      renderSegments();
+    };
+  });
   $("#saveall").onclick = async (e) => {
-    const segs = $$(".seg", box).map((el) => ({ case_id: $(".sp", el).value, intent: $(".si", el).value, text: $(".st", el).value }));
-    if (segs.some((s) => !s.case_id)) return toast("Pick the patient for every part first.", true);
-    const out = await act(e.target, () => api("/api/rounds/save", { body: { segments: segs } }), (x) => `Saved ${x.results.filter((y) => y.ok).length} of ${x.results.length}`);
+    readSegs();
+    const segs2 = S.split.segs.map(({ case_id, intent, text }) => ({ case_id, intent, text }));
+    if (segs2.some((s) => !s.case_id)) return toast("Pick the patient for every part first. Unassigned parts are never saved to anyone.", true);
+    const out = await act(e.target, () => api("/api/rounds/save", { body: { segments: segs2 } }), (x) => `Saved ${x.results.filter((y) => y.ok).length} of ${x.results.length}`);
     if (!out) return;
     clearDraft("rounds");
-    $("#saved").innerHTML = `<div class="card" style="margin-top:12px"><h2>Done</h2><ul class="list">${out.results.map((x) => `<li><span class="chip ${x.ok ? "ok" : "bad"}">${x.ok ? "Saved" : "Blocked"}</span> <a href="#/p/${x.case_id}"><b>${esc(x.patient)}</b></a> · ${esc(x.done)}</li>`).join("")}</ul><small class="muted">The desk sees every update in its queue right away.</small></div>`;
+    $("#saved").innerHTML = `<div class="card" style="margin-top:12px"><h2>Done</h2><ul class="list">${out.results.map((x) => `<li><span class="chip ${x.ok ? "ok" : "bad"}">${x.ok ? "Saved" : "Blocked"}</span> <a href="#/p/${x.case_id}"><b>${esc(x.patient)}</b></a> · ${esc(x.done)}</li>`).join("")}</ul>
+      <div class="row between" style="margin-top:8px"><small class="muted">The desk sees every update in its queue right away.</small><button class="btn" id="undo">↶ Undo last save</button></div></div>`;
+    wireUndo();
     e.target.disabled = true;
+  };
+}
+function wireUndo() {
+  const b = $("#undo"); if (!b) return;
+  b.onclick = async () => {
+    if (!confirm("Undo the last rounds save? Its notes, drafts and stage changes are reverted for every patient in it.")) return;
+    const r = await act(b, () => api("/api/rounds/undo", { method: "POST" }), (x) => `Undone for ${x.undone.join(", ")}`);
+    if (r) { b.disabled = true; b.textContent = "Undone (audited)"; }
   };
 }
 
