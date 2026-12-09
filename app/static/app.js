@@ -102,7 +102,7 @@ function shell() {
   const ai = $("#ai");
   ai.className = "chip " + (S.cfg.ai ? "ok" : "");
   ai.innerHTML = `<span class="dot"></span>${S.cfg.ai ? "AI structuring on" : "Offline parser"}`;
-  ai.title = S.cfg.ai ? `Using ${S.cfg.model}; falls back to the offline parser if the AI is down.` : "No OPENAI_API_KEY set: the built-in offline parser structures every dictation.";
+  ai.title = S.cfg.ai ? `Using ${S.cfg.model}; falls back to the offline parser if the AI is down.` : "No AI key set (GEMINI_API_KEY or OPENAI_API_KEY): the built-in offline parser structures every dictation and splits rounds.";
   $("#hosp").textContent = S.cfg.hospital.name;
 }
 
@@ -922,7 +922,9 @@ function aboutPage(app) {
     ["Packages and rates", "Real HBP 2022 codes and rates for 13 packages (3 fully modelled). Real deployments load the state's full master."],
     ["Deadlines", "Real NHA / IRDAI rules (48 h pre-auth, 2 h query reply, max 2 queries, claim day 15/45, review 15 days; private 1 h / 3 h). Enhancement day limit is a demo setting."],
     ["Speech to text", "Done by Wispr Flow (or any dictation tool) typing into the boxes. ClaimVoice structures the text."],
-    ["AI", S.cfg.ai ? "AI structuring is on, with the offline parser as fallback." : "No API key set, so the offline parser does all structuring. Set OPENAI_API_KEY to switch AI on; it falls back to offline if the AI fails."],
+    ["AI", S.cfg.ai ? `AI structuring and rounds splitting are on (${S.cfg.model}), with the offline parser as fallback.` : "No AI key set, so the offline parser does all structuring and rounds splitting. Set GEMINI_API_KEY (Gemini via its OpenAI-compatible API) or OPENAI_API_KEY to switch AI on; it falls back to offline if the AI fails."],
+    ["Login and sign-off", "Demo-grade: fixed demo users and passwords, a 4-digit PIN for doctor sign-off. Not Aadhaar eSign, no password reset or lockout."],
+    ["Private insurers / TPA", "Cashless request, query, final bill and discharge authorisation are simulated; the IRDAI-format PDF and email drafts are real files you can download or copy. Nothing is emailed."],
   ];
   app.innerHTML = `<h1>What's real and what's simulated</h1><div class="card" style="margin-top:12px"><table class="resp"><tbody>${rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>
   <div class="card"><h2>Scheme rules in use</h2><ul class="list">${Object.values(S.cfg.scheme.deadlines).map((d) => `<li>${esc(d)}</li>`).join("")}${Object.values(S.cfg.scheme.private).map((d) => `<li>Private: ${esc(d)}</li>`).join("")}</ul></div>`;

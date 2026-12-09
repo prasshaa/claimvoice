@@ -5,3 +5,6 @@ __pycache__/
 .pytest_cache/
 .DS_Store
 data/
+
+# AI response caches (no keys inside, but app data)
+data/llm_cache.json
