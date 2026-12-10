@@ -27,9 +27,14 @@ STAGES = [
     ("deducted", "Part-paid · review window", "Review"),
     ("claim_rejected", "Claim rejected · review window", "Review"),
     ("review_submitted", "Review requested · waiting", "Waiting on payer"),
+    ("review_upheld", "Review upheld · arbitration possible", "Review"),
+    ("arbitration", "Arbitration filed · waiting", "Waiting on payer"),
+    ("reimbursement", "Reimbursement pack with the patient", "Review"),
     ("paid", "Paid", "Done"),
-    ("cancelled", "Registration auto-cancelled", "Done"),
+    ("closed", "Closed · decision stands", "Done"),
+    ("cancelled", "Cancelled", "Done"),
 ]
+HIDDEN_STAGES = ("cancelled", "review_upheld", "arbitration", "reimbursement", "closed")
 STAGE_LABEL = {k: l for k, l, _ in STAGES}
 PRIVATE_LABEL = {"preauth_ready": "Cashless request ready to send", "preauth_submitted": "Cashless request sent · insurer decides in 1 h",
                  "preauth_query": "TPA query to answer", "in_treatment": "Cashless approved · in treatment", "discharged": "Discharge ready · send final bill",
@@ -38,6 +43,9 @@ PRIVATE_LABEL = {"preauth_ready": "Cashless request ready to send", "preauth_sub
 
 
 def stage_label(case: dict) -> str:
+    if case["stage"] == "cancelled" and case.get("cancel"):
+        return {"registration": "Registration cancelled", "preauth": "Pre-auth cancelled", "cashless": "Cashless request cancelled",
+                "auto": "Registration auto-cancelled (48 h)"}.get(case["cancel"]["kind"], "Cancelled")
     return (PRIVATE_LABEL.get(case["stage"]) if case["payer"] != "PM-JAY" else None) or STAGE_LABEL[case["stage"]]
 STAGE_GROUP = {k: g for k, _, g in STAGES}
 ORDER = [k for k, _, _ in STAGES]
@@ -46,17 +54,21 @@ TRANSITIONS = {
     "registered": {"eligible", "cancelled"},
     "eligible": {"preauth_ready", "cancelled"},
     "preauth_ready": {"preauth_submitted", "eligible", "cancelled"},
-    "preauth_submitted": {"in_treatment", "preauth_query", "preauth_rejected"},
-    "preauth_query": {"preauth_submitted", "preauth_rejected"},
-    "in_treatment": {"discharged", "in_treatment"},
-    "preauth_rejected": {"review_submitted", "paid"},
+    "preauth_submitted": {"in_treatment", "preauth_query", "preauth_rejected", "cancelled"},
+    "preauth_query": {"preauth_submitted", "preauth_rejected", "cancelled"},
+    "in_treatment": {"discharged", "in_treatment", "cancelled"},
+    "preauth_rejected": {"review_submitted", "paid", "reimbursement", "closed"},
     "discharged": {"claim_submitted"},
     "claim_submitted": {"claim_approved", "claim_query", "deducted", "claim_rejected"},
     "claim_query": {"claim_submitted", "claim_rejected"},
     "claim_approved": {"paid"},
-    "deducted": {"review_submitted", "paid"},
-    "claim_rejected": {"review_submitted"},
-    "review_submitted": {"paid", "claim_approved"},
+    "deducted": {"review_submitted", "paid", "closed"},
+    "claim_rejected": {"review_submitted", "closed"},
+    "review_submitted": {"paid", "claim_approved", "review_upheld"},
+    "review_upheld": {"arbitration", "closed"},
+    "arbitration": {"claim_approved", "closed"},
+    "reimbursement": {"paid", "closed"},
+    "closed": set(),
     "paid": set(),
     "cancelled": set(),
 }
@@ -128,6 +140,8 @@ def timers(case: dict) -> list[dict]:
         if st in ("deducted", "claim_rejected", "preauth_rejected"):
             out.append(_timer("review", "Review request window", t.get(st), d["review_request"]["seconds"], "hospital"))
     else:
+        if st == "reimbursement":
+            out.append(_timer("reimbursement_file", "Patient files the reimbursement claim (30 days, policy-specific)", t.get("reimbursement"), 30 * 24 * 3600, "patient"))
         d = PRIVATE["deadlines"]
         if st == "preauth_submitted":
             out.append(_timer("payer_preauth", "Insurer decision (1 h)", t.get("preauth_submitted"), d["payer_preauth_decision"]["seconds"], "payer"))
@@ -144,6 +158,14 @@ def open_query(case: dict) -> dict | None:
 
 def open_enhancement(case: dict) -> dict | None:
     return next((e for e in case.get("enhancements", []) if e["status"] in ("draft", "submitted")), None)
+
+
+def discharge_pack_ids(case: dict) -> tuple[str, ...]:
+    return tuple(d["id"] for d in P.discharge_docs((case.get("discharge") or {}).get("type", "normal")))
+
+
+def open_resubmission(case: dict) -> dict | None:
+    return next((r for r in case.get("resubmissions", []) if r["status"] in ("draft", "submitted")), None)
 
 
 # ---------------------------------------------------------------------------
@@ -285,7 +307,15 @@ def doc_list(case: dict, stage: str) -> list[dict]:
         if (case.get("package") or {}).get("bed") in ("hdu", "icu", "icu_vent"):
             items += P.SCHEME_DOCS["icu"]
     elif stage == "claim":
-        items = (p["claim_docs"] if p else []) + [d for q in more if q for d in q["claim_docs"]] + P.SCHEME_DOCS["discharge"] + P.SCHEME_DOCS["claim"]
+        items = (p["claim_docs"] if p else []) + [d for q in more if q for d in q["claim_docs"]] + P.discharge_docs((case.get("discharge") or {}).get("type", "normal")) + P.SCHEME_DOCS["claim"]
+        for ses in case.get("sessions", []):   # separate surgery: its own operative notes / photos / reports
+            for c in ses["codes"]:
+                for d in (P.get(c) or {})["claim_docs"]:
+                    if d["kind"] != "auto" and d["id"] not in ("all_investigations",):
+                        items.append({**d, "id": f"{d['id']}__{ses['id']}", "label": f"{d['label']} · {ses['id']} ({c})"})
+        for i, im in enumerate(case.get("implants", []), 1):
+            items += [P.D(f"implant_sticker_{i}", f"Implant sticker / barcode: {im['name']}", "photo", src="TMS manual v12 (implants)"),
+                      P.D(f"implant_invoice_{i}", f"Implant purchase invoice: {im['name']}", "invoice", src="TMS manual v12 (implants)")]
     elif stage == "enhancement":
         items = list(P.SCHEME_DOCS["enhancement"])
     seen, out = set(), []
@@ -375,6 +405,20 @@ def mismatches(case: dict) -> list[dict]:
                   and c["stage"] not in ("paid", "cancelled")]
         if others:
             out.append({"level": "warn", "code": "duplicate", "msg": f"Another open case uses the same card ({others[0]['id']}). Duplicate claims are a fraud trigger."})
+    # same person registered twice: same name + age + gender in another open case (card or no card)
+    if not any(m["code"] == "duplicate" for m in out):
+        nm = " ".join(pt["name"].lower().split())
+        twin = [c for c in db.all_cases() if c["id"] != case["id"] and c["stage"] not in ("paid", "cancelled", "closed")
+                and " ".join(c["patient"]["name"].lower().split()) == nm and c["patient"].get("age") == pt.get("age") and c["patient"].get("sex") == pt.get("sex")]
+        if twin:
+            out.append({"level": "warn", "code": "duplicate", "msg": f"{pt['name']} ({pt.get('age')}/{pt.get('sex')}) is already registered in case {twin[0]['id']} ({STAGE_LABEL[twin[0]['stage']]}). "
+                        "Use that case instead of a second registration, or cancel one of them."})
+    if case["payer"] != "PM-JAY" and case["stage"] in ("registered", "eligible", "preauth_ready", "preauth_submitted", "preauth_query"):
+        t = case.get("tpa") or {}
+        hrs = t.get("stay_hours")
+        if hrs is not None and int(hrs) < 24 and not t.get("day_care"):
+            out.append({"level": "warn", "code": "stay_24h", "msg": f"Planned stay is {int(hrs)} h. Insurers pay cashless only for 24 h of hospitalisation, "
+                        "except listed day-care procedures. Mark it as a day-care procedure or the claim can be repudiated."})
     # diagnosis vs package
     pk = P.get((case.get("package") or {}).get("code"))
     dx = (fv(f, "diagnosis") or "").lower()
@@ -409,7 +453,7 @@ def mismatches(case: dict) -> list[dict]:
 # Readiness and next action
 # ---------------------------------------------------------------------------
 
-SIGNOFF_LABEL = {"preauth": "pre-auth request", "enhancement": "enhancement request", "discharge": "discharge summary"}
+SIGNOFF_LABEL = {"preauth": "pre-auth request", "enhancement": "enhancement request", "discharge": "discharge summary", "resubmission": "pre-auth resubmission"}
 
 
 def signoff_key(case: dict, kind: str) -> str | None:
@@ -421,6 +465,9 @@ def signoff_key(case: dict, kind: str) -> str | None:
         return f"enhancement:{e['id']}" if e else None
     if kind == "discharge":
         return "discharge" if (case.get("discharge") or {}).get("summary") else None
+    if kind == "resubmission":
+        r = open_resubmission(case)
+        return f"resubmission:{r['id']}" if r and r["status"] == "draft" else None
     return None
 
 
@@ -500,7 +547,9 @@ def next_action(case: dict, role: str = "desk") -> str:
         return "Waiting for payer decision"
     if st in ("preauth_query", "claim_query"):
         q = open_query(case)
-        return f"Reply to query ({q['n']} of {q['max']})" if q else "Reply to query"
+        tq = next((x for x in timers(case) if x["key"].endswith("query_reply")), None)
+        late = " · OVERDUE: the payer can reject for no / late reply" if tq and tq["state"] == "overdue" else ""
+        return (f"Reply to query ({q['n']} of {q['max']})" if q else "Reply to query") + late
     if st == "in_treatment":
         e = open_enhancement(case)
         if e and e["status"] == "draft":
@@ -510,7 +559,7 @@ def next_action(case: dict, role: str = "desk") -> str:
         if mismatches(case) and any(m["code"] == "stay_exceeds" for m in mismatches(case)):
             return "Raise enhancement before discharge"
         if case.get("discharge"):
-            m = [d for d in checklist(case, "claim")["missing"] if d["id"] in ("discharge_photo", "mangalkamna", "discharge_consent")]
+            m = [d for d in checklist(case, "claim")["missing"] if d["id"] in discharge_pack_ids(case)]
             return f"Discharge pack: add {m[0]['label'].split(' (')[0].split(',')[0]}" if m else "Update discharge in TMS"
         if case.get("discharge_planned"):
             return "Doctor planned discharge: draft the summary"
@@ -530,19 +579,42 @@ def next_action(case: dict, role: str = "desk") -> str:
             return f"Collect the patient's share ₹{int(cl['patient_payable']):,} at discharge"
         return "Waiting for the insurer's settlement" if private else "Waiting for payment"
     if st == "preauth_rejected" and private:
-        return "Cashless denied: patient pays, reimbursement claim (or ask for review)"
+        return "Cashless denied: patient pays; prepare the reimbursement pack (or ask for review)"
     if st == "preauth_submitted" and private:
         return "Waiting for the insurer (1 h)"
     if st in ("deducted", "claim_rejected", "preauth_rejected"):
         return "Draft review request" if not case.get("review") else "Send review request"
     if st == "review_submitted":
         return "Waiting for review decision"
+    if st == "review_upheld":
+        return "Review upheld: file arbitration or close the case"
+    if st == "arbitration":
+        return "Waiting for the arbitration decision"
+    if st == "reimbursement":
+        return "Patient files the reimbursement claim with the insurer (pack handed over)"
+    if st == "cancelled":
+        return "Cancelled · no action"
+    if st == "closed":
+        return "Closed · no action"
     return "No action"
+
+
+def implants_total(case: dict) -> int:
+    return sum(int(i["amount"]) for i in case.get("implants", []))
+
+
+def sessions_total(case: dict) -> int:
+    return sum(int(x["total"]) for x in case.get("sessions", []) if x["status"] == "approved")
+
+
+def package_total(case: dict) -> int:
+    """Package amount incl. add-on implants (100%, outside the 100/50/25 ladder) and approved later surgical sessions."""
+    return int((case.get("package") or {}).get("amount") or 0) + implants_total(case) + sessions_total(case)
 
 
 def money_at_risk(case: dict) -> int:
     pk = case.get("package") or {}
-    amt = int(pk.get("amount") or 0) + sum(int(e.get("amount_delta") or 0) for e in case.get("enhancements", []) if e["status"] == "approved")
+    amt = package_total(case) + sum(int(e.get("amount_delta") or 0) for e in case.get("enhancements", []) if e["status"] == "approved")
     if case["payer"] != "PM-JAY":
         amt = int((case.get("claim") or {}).get("bill_amount") or fv(fields(case), "estimated_cost") or 0)
     return amt
@@ -581,10 +653,11 @@ def view(case: dict, full: bool = True) -> dict:
         "case": case, "mismatches": mismatches(case), "bed_checks": bed_checks(case),
         "checklists": {s: checklist(case, s) for s in ("preauth", "enhancement", "claim")},
         "preauth_blockers": preauth_blockers(case), "claim_blockers": claim_blockers(case),
-        "stages": [{"key": k, "label": l} for k, l, _ in STAGES if k not in ("cancelled",)],
+        "stages": [{"key": k, "label": l} for k, l, _ in STAGES if k not in HIDDEN_STAGES],
         "times_ist": {k: db.ist(v) for k, v in case["times"].items()},
         "audit": db.audit_for(case["id"], 200),
         "signoff": {k: ({**so, "at_ist": db.ist(so["at"])} if (so := signed(case, k)) else None) if signoff_key(case, k) else "n/a"
-                    for k in ("preauth", "enhancement", "discharge")},
+                    for k in ("preauth", "enhancement", "discharge", "resubmission")},
+        "discharge_pack": list(discharge_pack_ids(case)),
     })
     return base

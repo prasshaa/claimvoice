@@ -375,7 +375,7 @@ def test_private_tpa_end_to_end_new_patient(cl):
     # discharge, final bill, discharge authorisation
     cl.post(f"/api/cases/{cid}/discharge", json={"text": "Post-op day 2, wound healthy, tolerating diet, afebrile. Condition at discharge stable. "
                                                          "Discharge on paracetamol and pantoprazole. Follow up after 1 week for suture removal.",
-                                                "surgery_date": __import__("app.db", fromlist=["x"]).iso()[:10]}, headers=DRP)
+                                                "surgery_date": __import__("app.db", fromlist=["x"]).now().astimezone(__import__("app.db", fromlist=["x"]).IST).date().isoformat()}, headers=DRP)
     assert sign(cl, cid, "discharge", DRP).status_code == 200
     bill = {"items": {"room": 18000, "nursing": 4000, "ot": 20000, "surgeon": 25000, "consult": 3000, "investigations": 8000, "medicines": 12000},
             "days": 3, "room_rate": 6000, "non_payable": [{"item": "Admission kit", "amount": 500}]}
@@ -384,7 +384,8 @@ def test_private_tpa_end_to_end_new_patient(cl):
     assert se["insurer"] + se["patient"] == se["total"]
     r = cl.post(f"/api/cases/{cid}/send", json={"action": "discharge"}, headers=D)
     assert r.status_code == 200, r.text
-    assert cl.post(f"/api/cases/{cid}/send", json={"action": "claim"}, headers=D).json()["stage"] == "claim_submitted"
+    rr = cl.post(f"/api/cases/{cid}/send", json={"action": "claim"}, headers=D)
+    assert rr.json().get("stage") == "claim_submitted", rr.text
     assert cl.post(f"/api/cases/{cid}/tpa/terms", json={"copay_pct": 0}, headers=D).status_code == 409
     r = cl.post(f"/api/cases/{cid}/send", json={"action": "discharge_auth"}, headers=D).json()
     assert r["stage"] == "claim_approved" and r["case"]["claim"]["patient_payable"] == se["patient"]

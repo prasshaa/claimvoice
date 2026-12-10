@@ -70,7 +70,9 @@ Reset first: log in as `admin` → **Admit / import → Reset demo**.
 4. **Desk, private TPA** (`swathi`): Anjali Sharma → *Cashless · TPA* → **Draft email reply** to the TPA query → *Queries* → send the reply (approve). Ramesh Kumar → *Cashless · TPA* → edit the final bill → **Save** (deductions and patient share) → *Discharge & claim* (as `dr.rao` sign the discharge summary first) → update discharge → **Send final bill** → **Simulate discharge authorisation** → record the patient's share (mode + receipt) → **Simulate insurer settlement**. Policy terms can be edited on the same tab before the final bill goes out.
 5. **Admin** (`admin`): *Admit / import* (single patient or HIS CSV), *Evals* (rules vs AI vs hybrid), *What's simulated*, *Reset demo*.
 
-Automated: `pip install pytest && pytest -q` (28 API tests, offline); `python scripts/e2e_screenshots.py http://localhost:3000` clicks the whole story in a browser (Playwright) and saves the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough.
+6. **Off the happy path** (`swathi`, *More actions* tab on any case; the new demo cards `PMJAY-TS-9000-0001…0016` give you 16 more beneficiaries): cancel a registration (before pre-auth) or a pre-auth (until discharge); request an **SHA exception** for a medical + surgical pair (simulated decision, approval covers only the requested codes); add an **implant** (sticker + invoice added to the claim documents, capped at the demo ceiling) or a **separate, later surgery**; **resubmit** a changed package while the patient is in treatment (the doctor re-signs with the PIN); on a discharge pick *LAMA / DAMA / death / referred* (each needs its own stage, date and documents); after a claim rejection or upheld review file **arbitration**; on a private case denied cashless, build the **reimbursement pack** (private TPA). Leave a registered PM-JAY case untouched for 48 h (or shift the clock as `scripts/gap_audit.py` does) and it is auto-cancelled with an audit entry.
+
+Automated: `pip install pytest && pytest -q` (39 API tests, offline); `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough.
 
 ## The demo ward (one coherent story)
 
@@ -110,7 +112,8 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 8. **Claim**: bill details, late-claim justification after day 15, claim blockers, outcome; **Review** request drafted and routed to CPD or CRC.
 9. **Hand-offs**: pre-auth / discharge / claim **PDF packets** and **NHCX FHIR bundles** (workflow 12/13/15) per case; simulated TMS log.
 10. **Private insurer / TPA cashless, end to end**: register with the policy card → policy check → **policy terms** from the schedule (TPA, sum insured, balance, room-rent limit, room taken, co-pay) → IRDAI-format *Request for cashless hospitalisation* PDF filled from the dictation (the estimate is frozen when sent) → insurer decision within 1 h (initial approval / query / denial) → **email-ready reply** to TPA queries (copy or download; ClaimVoice never sends email) → **interim enhancement** raises the authorised amount → discharge → final-bill breakup with **non-payables, proportionate room-rent deduction and co-pay**, and the **amount the patient pays at discharge** → final bill sent, insurer's **3 h discharge authorisation** → desk records the **patient's share collected** (mode + receipt) → **insurer settlement** to the hospital (simulated UTR; balance sum insured reduced). A denied cashless request shows the reimbursement route. Every insurer step is simulated and labelled.
-11. **Audit trail** of every login, dictation, sign-off, edit, upload, submission and undo with role and person.
+11. **Off the happy path** (*More actions* tab): cancel registration / pre-auth (TMS 2.2 / 2.4) and the 48 h auto-cancel; resubmission during treatment (doctor re-signs); SHA exception for medical + surgical; add-on implants; separate staged surgeries; DRG items listed; LAMA / DAMA / death / referred discharge packs; arbitration after an upheld review; private cashless: day-care flag, 24-hour stay rule, reimbursement pack after a denial. All payer, SHA and arbitration decisions are **simulated** and labelled.
+12. **Audit trail** of every login, dictation, sign-off, edit, upload, submission and undo with role and person.
 
 ### Screenshots (taken from the running app with `scripts/e2e_screenshots.py`, 9 Dec 2026)
 
@@ -139,7 +142,16 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 |---|---|
 | Admit / HIS import / reset demo ![](docs/screenshots/a01_admin_admit_import.png) | What's simulated ![](docs/screenshots/a02_whats_simulated.png) |
 
-**Walkthrough video (86 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
+| Gap-audit additions (desk, `scripts/e2e_gap_screenshots.py`) | |
+|---|---|
+| Cancel registration ![](docs/screenshots/g01_cancel_registration.png) | SHA exception requested ![](docs/screenshots/g02_exception_requested.png) |
+| Exception approved (simulated) ![](docs/screenshots/g03_exception_approved.png) | Implants, staged surgery, DRG ![](docs/screenshots/g04_implants_staged_drg.png) |
+| Resubmission waiting for the doctor ![](docs/screenshots/g05_resubmission_waiting_signature.png) | Doctor signs the resubmission ![](docs/screenshots/g06_doctor_signs_resubmission.png) |
+| Death discharge: stage, date, documents ![](docs/screenshots/g07_discharge_death.png) | Resubmission approved (simulated) ![](docs/screenshots/g08_resubmission_approved.png) |
+| Private: 24-hour stay rule ![](docs/screenshots/g09_private_24h_rule.png) | Reimbursement pack after denial ![](docs/screenshots/g10_reimbursement_pack.png) |
+| Arbitration filed ![](docs/screenshots/g11_arbitration_filed.png) | |
+
+**Walkthrough video (111 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
 
 ## What's real and what's simulated
 
@@ -157,7 +169,21 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | AI structuring and rounds split | Optional hybrid assist (Gemini or any OpenAI-compatible API). Off without a key; the rules parser runs first either way and is the fallback; the missing-info checklist always comes from the rules. |
 | Login, roles, sign-off | **Demo-grade**: fixed demo users, cookie sessions, PIN-confirmed sign-off. Not Aadhaar eSign or hospital SSO. |
 | Private insurer / TPA | **Simulated** insurer decisions, enhancement approvals, discharge authorisations and settlements (UTR numbers start with `SIM-`). The IRDAI-format cashless request PDF and the email reply drafts are real files to download or copy; **nothing is sent**. Policy terms are typed by the desk or default to invented demo values. Patient-share collection is a record only; ClaimVoice takes no money. |
-| Multiple packages | **Real rule** (HBP 2.2: 100/50/25% for surgical packages in one OT session; no medical + surgical; one medical package). Only the 13 demo packages; add-on implant packages and SHA exception requests are not modelled. |
+| Multiple packages | **Real rules** (HBP 2.2 / TMS 2.8: 100/50/25% for surgical packages in one OT session; no medical + surgical unless the SHA approves an exception; one medical package; add-on implants at 100% outside the ladder). Only the 13 demo packages and 10 demo implants (ceilings are demo values). The **SHA exception decision, staged-surgery approvals, resubmission decisions and arbitration** are **simulated**. Each separate surgery getting its own 100/50/25 ladder is a labelled assumption. |
+
+## Gap audit (10-11 Dec 2026)
+
+An independent audit of 70 items (doctor, desk, admin; PM-JAY and private TPA; deadlines, rejection, resubmission, second query, transfer / death / LAMA, package change, enhancement, day-care, duplicate patient, wrong patient on rounds, offline / AI down) was run against the running app. Full table with evidence: [docs/GAP_AUDIT.md](docs/GAP_AUDIT.md) (`docs/gap_audit.json`).
+
+| Status | Before | After |
+|---|---|---|
+| Working | 33 | 49 |
+| Simulated (labelled) | 7 | 11 |
+| Partial | 11 | 1 |
+| Missing | 10 | 0 |
+| Out of scope | 9 | 9 |
+
+The one Partial: romanised Telugu-English notes offline (rules only) still miss some fields such as age; the AI assist covers them (hybrid 97.6% of fields vs rules 54.8% on the held-out set). I did not tune the parser on held-out data.
 
 ## Evals (honest)
 
@@ -236,8 +262,8 @@ State machine: registered → verified → pre-auth ready → pre-auth sent → 
 ## Not done yet
 
 - No live integrations (TMS, NHCX gateway, BIS, HIS, insurer/TPA portals): all hand-offs are files or simulated calls.
-- Only 13 packages; Telangana-style rules; no package-master import UI; add-on implant packages and SHA exception requests for medical + surgical are not modelled.
+- Only 13 packages and 10 demo implants; Telangana-style rules; no package-master import UI. Out of scope: new-born registration, eRUPI vouchers, cyclic procedures, patient-liability / hybrid cases, other states' variants, real speech-to-text.
 - Login and sign-off are demo-grade (fixed users, PIN); no hospital SSO, Aadhaar eSign or password management.
 - AI evals ran on a free-tier Gemini API key (`gemini-3.1-flash-lite`). Vertex AI is still refused with 403 (paid billing account required); nothing was upgraded.
-- TPA flow: insurer-specific forms beyond the IRDAI standard layout and the reimbursement claim itself (after a cashless denial) are described, not built.
+- TPA flow: insurer-specific forms beyond the IRDAI standard layout and the actual insurer reimbursement settlement are not built (the reimbursement document pack and its timer are; the grievance / Ombudsman route is guidance only).
 - Earlier prototype video (old UI): https://youtu.be/FY8UTGbQN-k

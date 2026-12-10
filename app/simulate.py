@@ -151,12 +151,14 @@ def update_discharge(case: dict, role: str, actor: str) -> dict:
         raise Blocked("Discharge summary still needs: " + ", ".join(d["missing"]))
     if not engine.signed(case, "discharge"):
         raise Blocked("The doctor has to sign off the discharge summary (name, registration no., PIN) before discharge is updated.")
-    miss = [i for i in checklist(case, "claim")["items"] if i["id"] in ("discharge_photo", "mangalkamna", "discharge_consent") and i["status"] != "uploaded"]
+    miss = [i for i in checklist(case, "claim")["items"] if i["id"] in engine.discharge_pack_ids(case) and i["status"] != "uploaded"]
     if miss and case["payer"] == "PM-JAY":
         raise Blocked("Discharge pack incomplete: " + miss[0]["label"])
     oe = open_enhancement(case)
     if oe and oe["status"] == "draft":
         oe["status"] = "withdrawn"
+    if engine.open_resubmission(case):
+        raise Blocked("A pre-auth resubmission is still open. Send it or withdraw it before updating discharge.")
     move(case, "discharged", role, actor, f"Discharge updated ({d['type']})")
     return _log(case, "Discharge update", "Recorded", d["summary"].get("Discharge type", ""), role, actor, "15" if case["payer"] == "PM-JAY" else "private")
 
@@ -175,7 +177,7 @@ def submit_claim(case: dict, outcome: str, role: str, actor: str) -> dict:
         move(case, "claim_submitted", role, actor, f"Final bill ₹{se['total']:,} sent; asking insurer for ₹{se['insurer']:,} (simulated)")
         return _log(case, "Final bill + discharge summary", "Sent · waiting for discharge authorisation (3 h)",
                     f"Bill ₹{se['total']:,} · insurer share ₹{se['insurer']:,} · patient share ₹{se['patient']:,}", role, actor, "private")
-    cl["claimed"] = int(case["package"]["amount"]) if case["payer"] == "PM-JAY" else int(cl["bill_amount"])
+    cl["claimed"] = engine.package_total(case) if case["payer"] == "PM-JAY" else int(cl["bill_amount"])
     cl["submitted_ref"] = _ref(case, "15")
     move(case, "claim_submitted", role, actor, f"Claim ₹{cl['claimed']:,} submitted (simulated)")
     _log(case, "Claim submission", "Received", f"₹{cl['claimed']:,}", role, actor, "15")
@@ -233,12 +235,12 @@ def submit_review(case: dict, outcome: str, role: str, actor: str) -> dict:
     _log(case, "Review request", "Sent", rv["route"], role, actor, "15")
     if outcome in ("auto", "approve"):
         cl = case.setdefault("claim", {})
-        cl["approved"] = int(cl.get("claimed") or case["package"]["amount"])
+        cl["approved"] = int(cl.get("claimed") or engine.package_total(case))
         rv["status"] = "allowed"
         move(case, "claim_approved", "payer", "Simulated CRC/CPD", "Review allowed")
         return _log(case, "Review decision", "Allowed", f"₹{rv['amount']:,} released", role, actor, "15")
     rv["status"] = "upheld"
-    move(case, "paid", "payer", "Simulated CRC/CPD", "Original decision upheld")
+    move(case, "review_upheld", "payer", "Simulated CRC/CPD", "Original decision upheld")
     return _log(case, "Review decision", "Upheld", "Original decision stands", role, actor, "15")
 
 

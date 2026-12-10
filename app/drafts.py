@@ -11,7 +11,7 @@ import re
 from . import db, llm, parser
 from . import packages as P
 from .checks import FIELD_LABELS, run_checks, say_items
-from .engine import Blocked, bed_from_room, fields, fv, open_enhancement, severity_evidence, suggest
+from .engine import Blocked, bed_from_room, fields, fv, open_enhancement, package_total, severity_evidence, suggest
 from .scheme import DISCHARGE_TYPES, ENHANCEMENT_REASONS, PMJAY, STANDARD_QUERIES
 
 log = logging.getLogger("claimvoice")
@@ -163,7 +163,7 @@ def preauth_dictate(case: dict, text: str, item: str | None = None) -> dict:
     return case["preauth"]
 
 
-def set_package(case: dict, code: str, bed: str | None, days: int | None, extra: list[str] | None = None) -> dict:
+def set_package(case: dict, code: str, bed: str | None, days: int | None, extra: list[str] | None = None, allow_mixed: bool | None = None) -> dict:
     p = P.get(code)
     if not p:
         raise Blocked("Unknown package code")
@@ -176,7 +176,10 @@ def set_package(case: dict, code: str, bed: str | None, days: int | None, extra:
         extra = [x["code"] for x in (case.get("package") or {}).get("lines", [])[1:] if x["code"] != code] if (case.get("package") or {}).get("lines") else []
     primary = {"code": code, "amount": amt["total"], "basis": amt["basis"]}
     try:
-        combo = P.combine(primary, extra, case.get("payer", "PM-JAY"))
+        if allow_mixed is None:   # an SHA exception (approved) lets a medical and a surgical package be booked together
+            ex = case.get("exception") or {}
+            allow_mixed = ex.get("status") == "approved" and {code, *(extra or [])} <= set(ex.get("codes", []))
+        combo = P.combine(primary, extra, case.get("payer", "PM-JAY"), allow_mixed, days, bed)
     except ValueError as e:
         raise Blocked(str(e)) from None
     case["package"] = {"code": code, "bed": bed, "days": int(days) if days else None, "amount": combo["total"], "basis": amt["basis"], "confirmed": True}
@@ -222,6 +225,10 @@ def tms_preauth(case: dict) -> list[dict]:
             ("Package amount", f"₹{int(pk.get('amount') or 0):,}"), ("Basis", pk.get("basis", "")),
             *([("Procedures (multiple packages)", "; ".join(f"{x['code']} {x['name']}: ₹{x['rate']:,} × {x['share']}% = ₹{x['payable']:,}"
                                                             for x in pk["lines"]))] if pk.get("lines") else []),
+            *([("Add-on implants (100%, outside the ladder)", "; ".join(f"{i['name']} × {i['qty']} = ₹{i['amount']:,}" for i in case["implants"]))] if case.get("implants") else []),
+            *([("Separate surgeries", "; ".join(f"{x['id']} {db.ist(x['date'])[:11]}: {', '.join(x['codes'])} = ₹{x['total']:,} ({x['status']})" for x in case["sessions"]))] if case.get("sessions") else []),
+            *([("SHA exception (medical + surgical)", f"{case['exception']['id']} {case['exception']['status']} · {', '.join(case['exception']['codes'])} · {case['exception']['justification']}")] if case.get("exception") else []),
+            ("Total incl. add-ons", f"₹{package_total(case):,}"),
             ("Expected stay", f"{pk.get('days') or fv(f, 'los_days') or '-'} days"),
             ("Hospital estimate (dictated)", f"₹{fv(f, 'estimated_cost'):,}" if fv(f, "estimated_cost") else "")]},
     ]
@@ -376,9 +383,26 @@ def _doc_ids(case: dict) -> list[dict]:
 # Discharge (NHA format sections)
 # ---------------------------------------------------------------------------
 
-def discharge_dictate(case: dict, text: str, dtype: str = "normal", date: str | None = None, surgery_date: str | None = None) -> dict:
+STAGE_WORDS = [("before", r"before (?:the )?(?:surgery|operation|procedure)|pre[- ]?op(?:erative)?\b|prior to (?:the )?(?:surgery|operation)|surgery se pehle|before ot"),
+               ("after", r"after (?:the )?(?:surgery|operation|procedure)|post[- ]?op(?:erative)?\b|surgery ke baad|following surgery"),
+               ("during", r"during (?:the )?(?:surgery|operation|procedure)|intra[- ]?op(?:erative)?\b|on the table|in (?:the )?(?:ot|theatre|operation theatre)")]
+STAGE_LABELS = {"before": "Before surgery", "during": "During surgery", "after": "After surgery", "medical": "Medical management (no surgery planned)"}
+
+
+def infer_stage(text: str) -> str | None:
+    low = text.lower()
+    for k, rx in STAGE_WORDS:
+        if re.search(rx, low):
+            return k
+    return None
+
+
+def discharge_dictate(case: dict, text: str, dtype: str = "normal", date: str | None = None, surgery_date: str | None = None,
+                      stage: str | None = None, event_date: str | None = None, destination: str | None = None) -> dict:
     if case["stage"] != "in_treatment":
         raise Blocked("Discharge is updated only for an approved case that is under treatment.")
+    if dtype not in {d["id"] for d in DISCHARGE_TYPES}:
+        raise Blocked("Unknown discharge type.")
     _unsign(case, "discharge")
     oe = open_enhancement(case)
     if oe and oe["status"] == "submitted":
@@ -391,31 +415,58 @@ def discharge_dictate(case: dict, text: str, dtype: str = "normal", date: str | 
     fol = re.search(r"(follow[ -]?up[^.]*)", low)
     pk = case.get("package") or {}
     p = P.get(pk.get("code")) or {}
-    meds_days = PMJAY["post_discharge_med_days"] if case["payer"] == "PM-JAY" else None
+    surgical = p.get("type") == "S"
+    meds_days = PMJAY["post_discharge_med_days"] if case["payer"] == "PM-JAY" and dtype in ("normal", "dama", "referred") else None
+    leaving = dtype in ("lama", "dama", "death")   # TMS manual 2.3: these need the stage of treatment and the event date
+    if leaving:
+        stage = stage if stage in STAGE_LABELS else infer_stage(text)
+        if not stage and not surgical:
+            stage = "medical"
+    if dtype == "referred" and not destination:
+        m = re.search(r"(?:referred|shift(?:ed)?|transferred?|sent) to ([A-Z][\w .&'-]{3,60}?)(?:[,.;]| for | as | in view)", text)
+        destination = m.group(1).strip() if m else None
+    dlabel = next((d["label"] for d in DISCHARGE_TYPES if d["id"] == dtype), dtype)
     summary = {
         "Patient": f"{case['patient']['name']}, {case['patient'].get('age')} / {case['patient'].get('sex')}",
         "PM-JAY ID / policy": (case.get("eligibility") or {}).get("card", {}).get("card_id") or case["patient"].get("policy", ""),
         "Admission date": db.ist(case.get("admitted_at") or case["times"].get("registered")),
         "Discharge date": db.ist(date or db.iso()),
-        "Discharge type": next((d["label"] for d in DISCHARGE_TYPES if d["id"] == dtype), dtype),
+        "Discharge type": dlabel,
+    }
+    if leaving:
+        summary["Stage of treatment"] = STAGE_LABELS.get(stage or "", "")
+        summary[{"lama": "LAMA date", "dama": "DAMA date", "death": "Date and time of death"}[dtype]] = db.ist(event_date or date or db.iso()) if (event_date or dtype != "death") else ""
+    if dtype == "referred":
+        summary["Referred to"] = destination or ""
+    summary.update({
         "Final diagnosis": fv(r["fields"], "diagnosis") or fv(f0, "diagnosis") or "",
         "Package": f"{pk.get('code', '')} {p.get('name', '')}".strip(),
         "Procedure / treatment given": fv(r["fields"], "procedure") or fv(f0, "procedure") or "",
-        "Course in hospital": text.strip(),
+        ("Clinical death summary" if dtype == "death" else "Course in hospital"): text.strip(),
         "Investigations": labs_text(r["fields"]) or labs_text(f0),
-        "Condition at discharge": cond.group(0).strip() if cond else "",
-        "Discharge medicines": (meds.group(1).strip() if meds else "") + (f" · supplied for {meds_days} days after discharge (PM-JAY)" if meds_days else ""),
-        "Follow-up": fol.group(1).strip() if fol else "",
-        "Treating doctor": f"{case['patient']['doctor']} · Reg. {case['patient'].get('doctor_reg', '')}",
-    }
-    missing = [k for k in ("Condition at discharge", "Discharge medicines", "Follow-up", "Final diagnosis") if not summary[k] or summary[k].startswith(" ·")]
-    if p.get("type") == "S" and not (surgery_date or case.get("surgery_at")):
+    })
+    if dtype != "death":
+        summary["Condition at discharge"] = cond.group(0).strip() if cond else ""
+        summary["Discharge medicines"] = (meds.group(1).strip() if meds else "") + (f" · supplied for {meds_days} days after discharge (PM-JAY)" if meds_days else "")
+        summary["Follow-up"] = fol.group(1).strip() if fol else ""
+    summary["Treating doctor"] = f"{case['patient']['doctor']} · Reg. {case['patient'].get('doctor_reg', '')}"
+    need = ["Final diagnosis"] if dtype in ("death", "lama") else ["Condition at discharge", "Discharge medicines", "Follow-up", "Final diagnosis"]
+    missing = [k for k in need if not summary[k] or summary[k].startswith(" ·")]
+    if leaving and not stage:
+        missing.append("Stage of treatment (before / during / after surgery)")
+    if dtype == "death" and not event_date:
+        missing.append("Date and time of death")
+    if dtype == "referred" and not destination:
+        missing.append("Destination hospital")
+    need_surgery_date = surgical and not (leaving and stage == "before") and not (dtype == "death" and stage == "before")
+    if need_surgery_date and not (surgery_date or case.get("surgery_at")):
         missing.append("Surgery date")
     case["discharge"] = {"type": dtype, "date": date or db.iso(), "summary": summary, "missing": missing, "text": text.strip(),
-                         "meds_days": meds_days, "drafted_at": db.iso()}
+                         "meds_days": meds_days, "drafted_at": db.iso(), "stage": stage, "event_date": event_date, "destination": destination,
+                         "pack": [d["label"] for d in P.discharge_docs(dtype)]}
     if surgery_date:
         case["surgery_at"] = surgery_date
-    # DRG form items (drugs, implants, consumables) from what was dictated / on record
+    # DRG form items (drugs, implants, consumables) from what was dictated / on record; the desk can add priced lines (POST /drg)
     drg = [m for m in (fv(r["fields"], "medications") or fv(f0, "medications") or [])]
     if p.get("implant"):
         drg.append(p["implant"])
@@ -431,7 +482,7 @@ def review_dictate(case: dict, text: str) -> dict:
     cl = case.get("claim") or {}
     if case["stage"] not in ("deducted", "claim_rejected", "preauth_rejected"):
         raise Blocked("A review request is possible only after a deduction or rejection.")
-    claimed = int(cl.get("claimed") or (case.get("package") or {}).get("amount") or 0)
+    claimed = int(cl.get("claimed") or package_total(case))
     approved = int(cl.get("approved") or 0)
     rejected = case["stage"] in ("claim_rejected", "preauth_rejected")
     pct = 100 if rejected else (round((claimed - approved) * 100 / claimed, 1) if claimed else 0)

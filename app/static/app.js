@@ -189,18 +189,19 @@ async function deskQueue(app) {
    DESK · case workspace
    ====================================================================== */
 const MAIN_STEPS = [["registered", "Registered"], ["eligible", "Verified"], ["preauth_submitted", "Pre-auth"], ["in_treatment", "Treatment"], ["discharged", "Discharged"], ["claim_submitted", "Claim"], ["paid", "Paid"]];
-const STEP_OF = { registered: 0, eligible: 1, preauth_ready: 1, preauth_submitted: 2, preauth_query: 2, preauth_rejected: 2, in_treatment: 3, discharged: 4, claim_submitted: 5, claim_query: 5, claim_approved: 5, deducted: 5, claim_rejected: 5, review_submitted: 5, paid: 6, cancelled: 0 };
+const STEP_OF = { registered: 0, eligible: 1, preauth_ready: 1, preauth_submitted: 2, preauth_query: 2, preauth_rejected: 2, in_treatment: 3, discharged: 4, claim_submitted: 5, claim_query: 5, claim_approved: 5, deducted: 5, claim_rejected: 5, review_submitted: 5, review_upheld: 5, arbitration: 5, reimbursement: 2, closed: 5, paid: 6, cancelled: 0 };
 
 async function deskCase(app, id, tab) {
   const v = await api(`/api/cases/${id}`);
   S.v = v;
+  if (!S.implants) S.implants = await api("/api/implants").catch(() => []);
   const c = v.case, cur = STEP_OF[v.stage];
   const card = c.eligibility?.card;
   const openQ = v.open_query, enh = v.open_enhancement;
   const tabs = [["overview", "Overview", v.mismatches.filter((m) => m.level === "block").length], ["preauth", c.payer === "PM-JAY" ? "Pre-auth" : "Cashless request", 0],
     ...(c.payer !== "PM-JAY" ? [["cashless", "Cashless · TPA", ["discharged", "claim_submitted"].includes(v.stage) || openQ ? 1 : 0]] : []), ["documents", "Documents", 0],
     ["queries", "Queries", openQ ? 1 : 0], ["treatment", "Treatment & enhancement", enh && enh.status === "draft" ? 1 : 0], ["discharge", "Discharge & claim", 0],
-    ["review", "Review", ["deducted", "claim_rejected", "preauth_rejected"].includes(v.stage) ? 1 : 0], ["handoffs", "Hand-offs", 0], ["audit", "Audit trail", 0]];
+    ["review", "Review", ["deducted", "claim_rejected", "preauth_rejected"].includes(v.stage) ? 1 : 0], ["special", "More actions", (v.case.exception?.status === "requested" ? 1 : 0) + (["review_upheld", "arbitration"].includes(v.stage) ? 1 : 0) + ((v.case.resubmissions || []).some((r) => r.status === "draft") ? 1 : 0)], ["handoffs", "Hand-offs", 0], ["audit", "Audit trail", 0]];
   app.innerHTML = `
   <a href="#/queue" class="btn ghost sm" style="padding-left:0">← Desk queue</a>
   <div class="card">
@@ -215,7 +216,7 @@ async function deskCase(app, id, tab) {
   </div>
   <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#/case/${id}/${k}" class="${k === tab ? "on" : ""}">${l}${n ? `<span class="chip ${k === "overview" ? "bad" : "warn"}">${n}</span>` : ""}</a>`).join("")}</nav>
   <section id="tab"></section>`;
-  const T = { overview: tabOverview, preauth: tabPreauth, documents: tabDocuments, queries: tabQueries, treatment: tabTreatment, discharge: tabDischarge, review: tabReview, handoffs: tabHandoffs, audit: tabAudit, cashless: tabCashless }[tab] || tabOverview;
+  const T = { overview: tabOverview, preauth: tabPreauth, documents: tabDocuments, queries: tabQueries, treatment: tabTreatment, discharge: tabDischarge, review: tabReview, special: tabSpecial, handoffs: tabHandoffs, audit: tabAudit, cashless: tabCashless }[tab] || tabOverview;
   T($("#tab"), v);
 }
 async function refreshCase(v2) {
@@ -512,22 +513,31 @@ function dischargeView(v) {
     ${S.role === "desk" ? signoffLine(v, "discharge") : ""}`;
 }
 function dischargeForm(v, mode) {
-  return `${dictBox("dis", { label: "Hospital course and discharge plan", placeholder: "What was done, condition at discharge, discharge medicines, follow-up…", sample: v.id === "c6", rows: 5 })}
-    <div class="grid g3"><div class="field"><label for="dis_type">Discharge type</label><select id="dis_type">${S.cfg.discharge_types.map((t) => `<option value="${t.id}">${esc(t.label)}</option>`).join("")}</select></div>
-    <div class="field"><label for="dis_surg">Surgery date (surgical packages)</label><input id="dis_surg" type="date"></div></div>
+  const d = v.case.discharge || {};
+  const evt = d.event_date ? new Date(d.event_date).toLocaleString("sv-SE", { timeZone: "Asia/Kolkata" }).replace(" ", "T").slice(0, 16) : "";
+  const opt = (val, label, cur) => `<option value="${val}" ${cur === val ? "selected" : ""}>${label}</option>`;
+  return `${dictBox("dis", { label: "Hospital course and discharge plan", placeholder: "What was done, condition at discharge, discharge medicines, follow-up…", sample: v.id === "c6", rows: 5, value: d.text || "" })}
+    <div class="grid g3"><div class="field"><label for="dis_type">Discharge type</label><select id="dis_type">${S.cfg.discharge_types.map((t) => opt(t.id, esc(t.label), d.type || "normal")).join("")}</select></div>
+    <div class="field"><label for="dis_surg">Surgery date (surgical packages)</label><input id="dis_surg" type="date" value="${esc((v.case.surgery_at || "").slice(0, 10))}"></div></div>
+    <div class="grid g3" id="dis_more" hidden><div class="field"><label for="dis_stage">Stage of treatment</label><select id="dis_stage">${opt("", "Say it in the notes, or pick", d.stage || "")}${opt("before", "Before surgery", d.stage)}${opt("during", "During surgery", d.stage)}${opt("after", "After surgery", d.stage)}${opt("medical", "Medical management", d.stage)}</select></div>
+    <div class="field"><label for="dis_evt">Date and time of the event</label><input id="dis_evt" type="datetime-local" value="${esc(evt)}"></div><div class="field" id="dis_destw" hidden><label for="dis_dest">Referred to (hospital)</label><input id="dis_dest" value="${esc(d.destination || "")}"></div></div>
+    <small class="muted" id="dis_hint"></small>
     <button class="btn ${v.case.discharge ? "" : "pri"}" id="dis_go">${v.case.discharge ? "Redraft summary" : "Draft discharge summary"}</button>`;
 }
+const DIS_HINT = { lama: "LAMA: stage of treatment and LAMA date; the pack needs the in-treatment photo, no Mangalkamna.", dama: "DAMA: stage, date, photo, Mangalkamna and feedback.", death: "Death: stage, date and time, clinical death summary (your dictation), death certificate and mortality audit report.", referred: "Referral: destination hospital and a referral letter." };
 function wireDischarge(el, v) {
   wireDict(el, { dis: S.cfg.samples.discharge });
+  const ty = $("#dis_type", el);
+  if (ty) { const sync = () => { $("#dis_more", el).hidden = !["lama", "dama", "death", "referred"].includes(ty.value); $("#dis_destw", el).hidden = ty.value !== "referred"; $("#dis_hint", el).textContent = DIS_HINT[ty.value] || ""; $("#dis_stage", el).closest(".field").hidden = ty.value === "referred"; $("#dis_evt", el).closest(".field").hidden = ty.value === "referred"; }; ty.onchange = sync; sync(); }
   $("#dis_go", el) && ($("#dis_go", el).onclick = async (e) => {
-    const s = $("#dis_surg").value;
-    const r = await act(e.target, () => api(`/api/cases/${v.id}/discharge`, { body: { text: $("#dis").value, type: $("#dis_type").value, surgery_date: s ? new Date(s + "T10:00:00+05:30").toISOString() : null } }), "Discharge summary drafted");
+    const s = $("#dis_surg").value, ev = $("#dis_evt").value;
+    const r = await act(e.target, () => api(`/api/cases/${v.id}/discharge`, { body: { text: $("#dis").value, type: $("#dis_type").value, surgery_date: s ? new Date(s + "T10:00:00+05:30").toISOString() : null, stage: $("#dis_stage").value || null, event_date: ev ? new Date(ev + ":00+05:30").toISOString() : null, destination: $("#dis_dest").value || null } }), "Discharge summary drafted");
     if (r) { clearDraft("dis"); refreshCase(r); }
   });
 }
 function tabDischarge(el, v) {
   const c = v.case, cl = c.claim || {}, st = v.stage;
-  const disItems = v.checklists.claim.items.filter((d) => ["discharge_photo", "mangalkamna", "discharge_consent"].includes(d.id));
+  const disItems = v.checklists.claim.items.filter((d) => (v.discharge_pack || []).includes(d.id));
   const tl = v.timers.find((t) => t.key.startsWith("claim"));
   el.innerHTML = `<div class="grid g2">
   <div class="card"><h2>1 · Discharge</h2>
@@ -576,6 +586,8 @@ async function tabCashless(el, v) {
       <div class="kv"><div>Insurer / TPA</div><div>${esc(T.insurer)} · ${esc(T.tpa_name)}</div><div>Policy</div><div class="mono">${esc(T.policy_no)}</div>
       <div>Sum insured</div><div>${inr(T.sum_insured)} (balance ${inr(T.balance_si)})</div><div>Room-rent limit</div><div>${inr(T.room_limit)}/day · room taken: ${esc(T.room_type)} ${inr(T.room_rate)}/day ${T.room_rate > T.room_limit ? `<span class="chip warn">above limit</span>` : ""}</div>
       <div>Co-pay</div><div>${T.copay_pct}%</div></div>
+      ${["claim_submitted", "claim_approved", "paid"].includes(st) ? "" : `<div class="row" style="margin-top:8px;gap:12px;align-items:center"><label style="margin:0"><input type="checkbox" id="tm_dc" ${T.day_care ? "checked" : ""}> Day-care procedure (no 24 h stay needed)</label><label style="margin:0">Planned stay (hours) <input type="number" id="tm_sh" min="0" style="width:80px" value="${T.stay_hours ?? ""}"></label><button class="btn sm" id="tm_dcsave">Save</button></div>
+      <small class="muted">Insurers pay cashless only for 24 h of hospitalisation, except listed day-care procedures. Under 24 h without the day-care box ticked raises a check on the Overview tab.</small>`}
       ${["claim_submitted", "claim_approved", "paid"].includes(st) ? "" : `<details style="margin-top:8px"><summary><small>Edit policy terms (from the policy schedule / TPA card)</small></summary>
         <div class="grid g3" style="margin-top:6px">${[["tpa_name", "TPA name", "text"], ["policy_no", "Policy no.", "text"], ["sum_insured", "Sum insured ₹", "number"], ["balance_si", "Balance sum insured ₹", "number"], ["room_limit", "Room-rent limit ₹/day", "number"], ["room_type", "Room taken", "text"], ["room_rate", "Room rate ₹/day", "number"], ["copay_pct", "Co-pay %", "number"], ["email", "TPA email", "text"]].map(([k, l, ty]) => `<div class="field"><label>${l}</label><input data-term="${k}" type="${ty}" value="${esc(T[k] ?? "")}"></div>`).join("")}</div>
         <button class="btn sm pri" id="tm_save">Save policy terms</button></details>`}
@@ -625,6 +637,7 @@ async function tabCashless(el, v) {
   $("#fb_save", el) && ($("#fb_save", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/bill`, { body: readBill() }), (x) => `Saved · patient pays ${inr(x.settlement.patient)}`); if (r) refreshCase(r); });
   $("#fb_send", el) && ($("#fb_send", el).onclick = (e) => send(e.target, "claim"));
   $("#fb_auth", el) && ($("#fb_auth", el).onclick = (e) => send(e.target, "discharge_auth"));
+  $("#tm_dcsave", el) && ($("#tm_dcsave", el).onclick = async (e) => { const sh = $("#tm_sh").value; const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/terms`, { body: { day_care: $("#tm_dc").checked, stay_hours: sh === "" ? null : +sh } }), "Saved"); if (r) refreshCase(r); });
   $("#tm_save", el) && ($("#tm_save", el).onclick = async (e) => { const body = Object.fromEntries($$("[data-term]", el).map((i) => [i.dataset.term, i.type === "number" ? (i.value === "" ? null : +i.value) : i.value]));
     const r = await act(e.target, () => api(`/api/cases/${v.id}/tpa/terms`, { body }), "Policy terms saved"); if (r) refreshCase(r); });
   $("#fb_paid", el) && ($("#fb_paid", el).onclick = (e) => send(e.target, "payment"));
@@ -657,6 +670,81 @@ function tabReview(el, v) {
   wireDict(el, { rev: S.cfg.samples.review });
   $("#rev_go", el) && ($("#rev_go", el).onclick = async (e) => { const r = await act(e.target, () => api(`/api/cases/${v.id}/review`, { body: { text: $("#rev").value } }), "Review request drafted"); if (r) { clearDraft("rev"); refreshCase(r); } });
   $("#rev_send", el) && ($("#rev_send", el).onclick = (e) => send(e.target, "review", "rev_out"));
+}
+
+
+/* --- More actions: cancel, SHA exception, implants, staged surgery, resubmission, DRG, arbitration, reimbursement --- */
+const SPECIAL_STAGES = { pre: ["registered", "eligible", "preauth_ready"], live: ["preauth_submitted", "preauth_query", "in_treatment"] };
+function pkgOptions(type, sel = "") {
+  return `<option value="">—</option>` + S.cfg.packages.filter((p) => !type || p.type === type).map((p) => `<option value="${p.code}" ${p.code === sel ? "selected" : ""}>${esc(p.code)} · ${esc(p.name)}${p.amount ? " · " + inr(p.amount) : " · per day"}</option>`).join("");
+}
+function tabSpecial(el, v) {
+  const c = v.case, st = v.stage, pm = c.payer === "PM-JAY", pk = c.package || {};
+  const ex = c.exception, rs = (c.resubmissions || []).slice(-1)[0], openRs = rs && rs.status === "draft" ? rs : null;
+  const surgical = (pk.lines || [pk]).some((x) => S.cfg.packages.find((p) => p.code === x.code)?.type === "S");
+  const card = (title, body, tag = "") => `<div class="card"><div class="row between"><h2>${title}</h2>${tag}</div>${body}</div>`;
+  const rsn = (id, ph) => `<div class="field"><label for="${id}">Reason (kept in the audit trail)</label><input id="${id}" placeholder="${esc(ph)}"></div>`;
+  const parts = [];
+  if (c.cancel) parts.push(card("Cancelled", `<div class="note bad"><b>${esc(v.stage_label)}</b> · ${esc(c.cancel.reason)}<br><small>${esc(c.cancel.by)} · ${esc(fmtIst(c.cancel.at))}${c.cancel.ref ? " · " + esc(c.cancel.ref) + " (SIMULATED)" : ""}</small></div>`));
+  if (SPECIAL_STAGES.pre.includes(st)) parts.push(card("Cancel registration", `<small class="muted">Allowed until pre-auth is initiated (TMS manual 2.2). ${pm ? "A registration with no pre-auth within 48 h is cancelled automatically." : ""}</small>${rsn("sp_cr", "e.g. patient left before admission")}<button class="btn" id="sp_cancel_reg">Cancel registration</button>`));
+  if (SPECIAL_STAGES.live.includes(st)) parts.push(card(pm ? "Cancel pre-auth" : "Cancel cashless request", `<small class="muted">Allowed until discharge is updated (TMS manual 2.4). Open enhancements, resubmissions and queries are withdrawn.</small>${rsn("sp_cp", "e.g. patient shifted to another hospital")}<button class="btn" id="sp_cancel_pre">${pm ? "Cancel pre-auth" : "Cancel cashless request"}</button> <small class="sim">SIMULATED TMS/insurer reference</small>`));
+  if (pm && [...SPECIAL_STAGES.pre, "preauth_query", "in_treatment"].includes(st)) {
+    parts.push(card("Medical + surgical together · SHA exception", `<small class="muted">PM-JAY does not pay a medical and a surgical package together (HBP 2.2). In a genuine exception the hospital asks the State Health Agency first, with the clinical reason.</small>
+      ${ex ? `<div class="note ${ex.status === "approved" ? "ok" : ex.status === "rejected" ? "bad" : "info"}" style="margin:8px 0"><b>${esc(ex.id)} · ${esc(ex.status)}</b> · ${esc(ex.codes.join(" + "))}<br><small>${esc(ex.justification)}${ex.decision_note ? `<br>${esc(ex.decision_note)}` : ""}</small></div>` : ""}
+      ${!ex || ex.status !== "requested" ? `<div class="grid g3"><div class="field"><label for="sp_xm">Medical package</label><select id="sp_xm">${pkgOptions("M")}</select></div><div class="field"><label for="sp_xs">Surgical package</label><select id="sp_xs">${pkgOptions("S")}</select></div><div class="field"><label for="sp_xd">Medical days</label><input id="sp_xd" type="number" min="1" value="2"></div></div>
+        <div class="field"><label for="sp_xj">Doctor's justification (why both are needed)</label><textarea id="sp_xj" class="dict" rows="2" placeholder="e.g. DKA needing insulin infusion and acute appendicitis needing surgery in the same stay"></textarea></div>
+        <button class="btn pri" id="sp_xreq">Send exception request to the SHA</button> <small class="sim">SIMULATED</small>` : `<div class="row" style="margin-top:8px">${outcomeSelect("sp_xo", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_xdec">Record SHA decision</button></div><small class="sim">SIMULATED State Health Agency decision</small>`}
+      ${ex?.status === "approved" && st === "in_treatment" ? `<div class="note info" style="margin-top:8px">Approved: use <b>Resubmission</b> below with these packages. Before approval of pre-auth the package is set for you.</div>` : ""}`));
+  }
+  if (pm && !["claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "review_submitted", "paid", "closed", "cancelled", "preauth_rejected"].includes(st) && pk.code) {
+    parts.push(card("Add-on implants", `<small class="muted">Billed with a surgical package at 100%, outside the 100/50/25 ladder. Each needs the sticker/barcode photo and the purchase invoice. Ceilings are demo values.</small>
+      ${(c.implants || []).length ? `<table><tbody>${c.implants.map((i) => `<tr><td>${esc(i.name)} × ${i.qty}<br><small class="muted">${esc(i.status)}${i.capped ? " · capped at ceiling" : ""} · barcode ${esc(i.barcode || "—")} · invoice ${esc(i.invoice_no || "—")}</small></td><td class="r">${inr(i.amount)}</td><td><button class="btn sm" data-imrm="${i.id}">Remove</button></td></tr>`).join("")}</tbody></table>` : ""}
+      ${surgical ? `<div class="grid g3"><div class="field"><label for="sp_im">Implant</label><select id="sp_im">${(S.implants || []).map((i) => `<option value="${i.id}">${esc(i.name)} · ceiling ${inr(i.ceiling)}</option>`).join("")}</select></div><div class="field"><label for="sp_iq">Qty</label><input id="sp_iq" type="number" min="1" max="4" value="1"></div><div class="field"><label for="sp_ip">Price each (₹)</label><input id="sp_ip" type="number" placeholder="ceiling"></div>
+        <div class="field"><label for="sp_ib">Barcode / sticker no.</label><input id="sp_ib"></div><div class="field"><label for="sp_ii">Invoice no.</label><input id="sp_ii"></div></div><button class="btn pri" id="sp_imadd">Add implant</button>` : `<div class="note warn">Implants are billed with a surgical package. This case has a medical package.</div>`}`));
+  }
+  if (pm && st === "in_treatment") {
+    parts.push(card("Separate surgeries (staged)", `<small class="muted">Procedures in one OT session go in the package (100% / 50% / 25%). A <b>later, separate surgery</b> is added here with its own date and clinical justification; default (labelled assumption): it gets its own 100/50/25 ladder and a payer decision.</small>
+      ${(c.sessions || []).length ? `<table><tbody>${c.sessions.map((s) => `<tr><td><b>${esc(s.id)}</b> · ${esc(fmtIst(s.date).slice(0, 11))} · ${esc(s.codes.join(", "))}<br><small class="muted">${esc(s.justification)} · ${esc(s.ref)} (SIMULATED)</small></td><td><span class="chip ${s.status === "approved" ? "ok" : "bad"}">${esc(s.status)}</span></td><td class="r">${inr(s.total)}</td></tr>`).join("")}</tbody></table>` : ""}
+      ${surgical ? `<div class="grid g3"><div class="field"><label for="sp_s1">Surgical package</label><select id="sp_s1">${pkgOptions("S")}</select></div><div class="field"><label for="sp_s2">Another in the same session (optional)</label><select id="sp_s2">${pkgOptions("S")}</select></div><div class="field"><label for="sp_sd">Surgery date</label><input id="sp_sd" type="date"></div></div>
+        <div class="field"><label for="sp_sj">Justification</label><textarea id="sp_sj" class="dict" rows="2" placeholder="e.g. staged cholecystectomy after cardiac stabilisation"></textarea></div><div class="row">${outcomeSelect("sp_so", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_sadd">Add the later surgery</button></div><small class="sim">SIMULATED payer decision</small>` : `<div class="note warn">Staged surgeries need a surgical package.</div>`}`));
+    parts.push(card("Resubmission · change the approved package", `<small class="muted">Pre-auth can be resubmitted while the patient is under treatment (TMS 2.6): the doctor re-signs, the payer decides again. Use an enhancement only for extra days, a bed change or one more procedure.</small>
+      ${rs ? `<div class="note ${rs.status === "approved" ? "ok" : rs.status === "draft" ? "info" : "bad"}" style="margin:8px 0"><b>${esc(rs.id)} · ${esc(rs.status)}</b> · ${esc(rs.from.code || "")} → ${esc(rs.proposed.code)} · ${rs.delta >= 0 ? "+" : "−"}${inr(Math.abs(rs.delta))}<br><small>${esc(rs.reason)}${rs.ref ? " · " + esc(rs.ref) + " (SIMULATED)" : ""}</small></div>` : ""}
+      ${openRs ? `${signoffLine(v, "resubmission")}<div class="row" style="margin-top:8px">${outcomeSelect("sp_ro", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_rsend" ${v.signoff?.resubmission && v.signoff.resubmission !== "n/a" ? "" : "disabled"}>Send resubmission</button><button class="btn" id="sp_rwd">Withdraw</button></div><small class="sim">SIMULATED payer decision</small>`
+      : `<div class="grid g3"><div class="field"><label for="sp_r1">New main package</label><select id="sp_r1">${pkgOptions("", pk.code)}</select></div><div class="field"><label for="sp_r2">Another procedure (optional)</label><select id="sp_r2">${pkgOptions("S")}</select></div><div class="field"><label for="sp_rd">Days (medical)</label><input id="sp_rd" type="number" min="1" value="${esc(pk.days || 3)}"></div></div>
+        ${rsn("sp_rr", "why the package must change, in the doctor's words")}<button class="btn pri" id="sp_rgo">Draft resubmission for doctor sign-off</button>`}`));
+  }
+  if (pm && ["in_treatment", "discharged"].includes(st)) {
+    const rows = (c.drg_items || []).concat([{ kind: "drug", item: "", qty: 1, amount: 0 }]);
+    parts.push(card("DRG form · drugs, diagnostics, implants, consumables", `<small class="muted">TMS 2.10: the items used, with quantity and amount. They are listed on the discharge and claim packets; payment stays at the package rate (plus approved implants).</small>
+      <table><thead><tr><th>Type</th><th>Item</th><th>Qty</th><th>₹</th></tr></thead><tbody id="sp_drg">${rows.map((r) => `<tr><td><select>${["drug", "diagnostic", "implant", "consumable"].map((k) => `<option ${k === r.kind ? "selected" : ""}>${k}</option>`).join("")}</select></td><td><input value="${esc(r.item)}"></td><td><input type="number" min="1" value="${r.qty}" style="width:70px"></td><td><input type="number" min="0" value="${r.amount}" style="width:100px"></td></tr>`).join("")}</tbody></table>
+      <div class="row" style="margin-top:8px"><button class="btn" id="sp_drgrow">+ Row</button><button class="btn pri" id="sp_drgsave">Save DRG form</button>${c.drg_total ? `<small class="muted">Listed ${inr(c.drg_total)}</small>` : ""}</div>`));
+  }
+  if (pm && st === "review_upheld") parts.push(card("Arbitration", `<div class="note warn">The review decision stands. The next step in the manual is arbitration for rejected claims (TMS 1.3). Deadlines are not published; ClaimVoice does not model one.</div>
+      <div class="field"><label for="sp_ag">Grounds for arbitration</label><textarea id="sp_ag" class="dict" rows="3"></textarea></div><button class="btn pri" id="sp_arb">File arbitration</button> <button class="btn" id="sp_close">Accept and close the case</button> <small class="sim">SIMULATED</small>`));
+  if (pm && st === "arbitration") parts.push(card("Arbitration filed", `<div class="note info"><b>${esc(c.arbitration.id)}</b> · ${esc(c.arbitration.grounds)}<br><small>${esc(c.arbitration.ref)} (SIMULATED)</small></div><div class="row" style="margin-top:8px">${outcomeSelect("sp_ao", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_adec">Record the panel's decision</button></div><small class="sim">SIMULATED</small>`));
+  if (!pm && st === "preauth_rejected") parts.push(card("Cashless denied · reimbursement", `<div class="note warn">The patient pays the hospital now and claims from the insurer. A denial of cashless is not a denial of the claim. Hand over the pack below.</div><button class="btn pri" id="sp_reimb">Prepare the reimbursement pack</button>`));
+  if (!pm && st === "reimbursement") parts.push(card("Reimbursement pack with the patient", `<ul class="list">${c.reimbursement.docs.map((d) => `<li>☐ ${esc(d.label)}</li>`).join("")}</ul><small class="muted">${esc(c.reimbursement.note)}</small><div class="row" style="margin-top:8px"><a class="btn pri" href="/api/cases/${v.id}/packet/reimbursement.pdf">Download pack (PDF)</a><button class="btn" id="sp_close">Close the case</button></div>`));
+  if (pm && ["claim_rejected", "deducted"].includes(st)) parts.push(card("Accept the decision", `<small class="muted">If no review will be raised, close the case with the reason.</small>${rsn("sp_cr2", "e.g. deduction accepted")}<button class="btn" id="sp_close2">Close the case</button>`));
+  el.innerHTML = parts.length ? `<div class="stack">${parts.join("")}</div>` : `<div class="card">${empty("Nothing special at this stage", "Cancellations, resubmission, exceptions, implants and staged surgeries appear here when they apply.")}</div>`;
+  const go = (id, fn, msg) => { const b = $("#" + id, el); if (b) b.onclick = async (e) => { const r = await act(e.target, fn, msg); if (r) refreshCase(r); }; };
+  const B = (p, body, method) => api(`/api/cases/${v.id}${p}`, { body: body || {}, method });
+  go("sp_cancel_reg", () => B("/cancel", { reason: $("#sp_cr").value }), "Registration cancelled");
+  go("sp_cancel_pre", () => B("/preauth/cancel", { reason: $("#sp_cp").value }), "Cancelled");
+  go("sp_xreq", () => B("/exception", { codes: [$("#sp_xm").value, $("#sp_xs").value].filter(Boolean), justification: $("#sp_xj").value, days: +$("#sp_xd").value || 2 }), "Exception request sent (simulated)");
+  go("sp_xdec", () => B("/exception/decide", { outcome: $("#sp_xo").value }), "SHA decision recorded (simulated)");
+  go("sp_imadd", () => B("/implants", { item_id: $("#sp_im").value, qty: +$("#sp_iq").value || 1, unit_price: +$("#sp_ip").value || null, barcode: $("#sp_ib").value, invoice_no: $("#sp_ii").value }), "Implant added");
+  $$("[data-imrm]", el).forEach((b) => (b.onclick = async () => { const r = await act(b, () => B(`/implants/${b.dataset.imrm}`, null, "DELETE"), "Implant removed"); if (r) refreshCase(r); }));
+  go("sp_sadd", () => B("/sessions", { codes: [$("#sp_s1").value, $("#sp_s2").value].filter(Boolean), surgery_date: $("#sp_sd").value, justification: $("#sp_sj").value, outcome: $("#sp_so").value }), "Later surgery recorded (simulated payer)");
+  go("sp_rgo", () => B("/resubmit", { reason: $("#sp_rr").value, codes: [$("#sp_r1").value, $("#sp_r2").value].filter(Boolean), days: +$("#sp_rd").value || null }), "Resubmission drafted · waiting for the doctor's sign-off");
+  go("sp_rsend", () => B("/send", { action: "resubmission", outcome: $("#sp_ro").value }), "Resubmission sent (simulated)");
+  go("sp_rwd", () => B("/resubmit", null, "DELETE"), "Withdrawn");
+  go("sp_arb", () => B("/arbitration", { grounds: $("#sp_ag").value }), "Arbitration filed (simulated)");
+  go("sp_adec", () => B("/arbitration/decide", { outcome: $("#sp_ao").value }), "Decision recorded (simulated)");
+  go("sp_reimb", () => B("/reimbursement"), "Reimbursement pack ready");
+  go("sp_close", () => B("/close", { reason: "Decision accepted" }), "Case closed");
+  go("sp_close2", () => B("/close", { reason: $("#sp_cr2").value }), "Case closed");
+  $("#sp_drgrow", el) && ($("#sp_drgrow", el).onclick = () => $("#sp_drg", el).insertAdjacentHTML("beforeend", `<tr><td><select><option>drug</option><option>diagnostic</option><option>implant</option><option>consumable</option></select></td><td><input></td><td><input type="number" min="1" value="1" style="width:70px"></td><td><input type="number" min="0" value="0" style="width:100px"></td></tr>`));
+  go("sp_drgsave", () => B("/drg", { items: $$("#sp_drg tr", el).map((tr) => { const i = $$("input,select", tr); return { kind: i[0].value, item: i[1].value, qty: +i[2].value || 1, amount: +i[3].value || 0 }; }).filter((x) => x.item.trim()) }), "DRG form saved");
 }
 
 /* --- Hand-offs tab --- */
@@ -787,6 +875,7 @@ async function doctorCase(app, id, modeArg) {
   if (q) modes.push(["query", "Answer query"]);
   if (st === "in_treatment") modes.push(["note", "Daily note"], ["enhancement", "Extend stay"], ["discharge", "Discharge"]);
   if (["deducted", "claim_rejected", "preauth_rejected"].includes(st)) modes.push(["review", "Review grounds"]);
+  if ((c.resubmissions || []).some((r) => r.status === "draft")) modes.unshift(["resub", "Sign resubmission"]);
   const mode = modes.find((m) => m[0] === modeArg) ? modeArg : modes[0]?.[0];
   app.innerHTML = `<a href="#/patients" class="btn ghost sm" style="padding-left:0">← My patients</a>
     <div class="card"><div class="row between"><h1 style="margin:0">${esc(c.patient.name)}</h1><small>${esc(c.patient.bed)}</small></div>
@@ -805,15 +894,16 @@ async function doctorCase(app, id, modeArg) {
   else if (mode === "enhancement") { el.innerHTML = `<div class="card"><h2>Extend stay / change bed</h2>${enhForm(v, "doctor")}</div>`; wireEnh(el, v, "doctor"); }
   else if (mode === "discharge") {
     el.innerHTML = `<div class="card"><h2>Discharge</h2>${dischargeForm(v, "doctor")}<div style="margin-top:12px">${dischargeView(v)}</div>
-      ${v.case.discharge ? `<div class="note info" style="margin-top:10px">Desk will add the discharge photo, signed feedback form and consent, then update TMS.</div>` : ""}</div>`;
+      ${v.case.discharge ? `<div class="note info" style="margin-top:10px">Desk will add: ${esc((v.case.discharge.pack || []).map((x) => x.split(" (")[0].split(",")[0]).join("; "))}, then update TMS.</div>` : ""}</div>`;
     wireDischarge(el, v);
   } else if (mode === "review") tabReview(el, v);
-  const sk = { admission: "preauth", enhancement: "enhancement", discharge: "discharge" }[mode];
+  else if (mode === "resub") { const r = c.resubmissions.find((x) => x.status === "draft"); el.innerHTML = `<div class="card"><h2>Resubmission ${esc(r.id)} · change the approved package</h2><div class="kv"><div>From</div><div>${esc(r.from.code)} ${inr(r.from.amount)}</div><div>To</div><div>${esc(r.proposed.code)} ${inr(r.proposed.amount)} (${r.delta >= 0 ? "+" : "−"}${inr(Math.abs(r.delta))})</div><div>Reason</div><div>${esc(r.reason)}</div></div></div>`; }
+  const sk = { admission: "preauth", enhancement: "enhancement", discharge: "discharge", resub: "resubmission" }[mode];
   if (sk && v.signoff?.[sk] !== "n/a") { el.insertAdjacentHTML("beforeend", signoffCard(v, sk)); wireSignoff(el, v, sk); }
 }
 
 /* --- Doctor sign-off (demo-grade: login + typed name + registration no. + PIN) --- */
-const SO_LABEL = { preauth: "pre-auth request", enhancement: "enhancement request", discharge: "discharge summary" };
+const SO_LABEL = { preauth: "pre-auth request", enhancement: "enhancement request", discharge: "discharge summary", resubmission: "pre-auth resubmission" };
 function signoffLine(v, kind) {
   const so = v.signoff?.[kind];
   if (!so || so === "n/a") return so === "n/a" ? "" : `<div class="note warn signoff"><b>Waiting for doctor sign-off</b> on the ${SO_LABEL[kind]}. ${esc(v.patient.doctor.split(" (")[0])} signs with name, registration no. and PIN.</div>`;
@@ -955,7 +1045,10 @@ function aboutPage(app) {
     ["AI", S.cfg.ai ? `Hybrid: the rules parser structures every note; ${S.cfg.model} assists with diagnosis wording, Hindi/Telugu words and values the rules missed (only when the words are in the dictation), and splits rounds. The what-to-say checklist always comes from the rules. Offline parser is the fallback.` : "No AI key set, so the offline parser does all structuring and rounds splitting. Set GEMINI_API_KEY or CV_GEMINI_KEY_FILE (Gemini) or OPENAI_API_KEY to switch the AI assist on; it falls back to offline if the AI fails."],
     ["Login and sign-off", "Demo-grade: fixed demo users and passwords, a 4-digit PIN for doctor sign-off. Not Aadhaar eSign, no password reset or lockout."],
     ["Private insurers / TPA", "Policy check, insurer decisions, enhancement approvals, discharge authorisation and settlement (SIM- UTR) are simulated; policy terms are typed by the desk or demo defaults; the patient-share entry is a record only, ClaimVoice takes no money. The IRDAI-format PDF and email drafts are real files you can download or copy. Nothing is emailed."],
-    ["Multiple packages", "Real HBP 2.2 rule (surgical packages in one OT session at 100% / 50% / 25%; no medical + surgical; one medical package), applied to the 13 demo packages only. Add-on implant packages and SHA exception requests are not modelled."],
+    ["Multiple packages", "Real HBP 2.2 rule (surgical packages in one OT session at 100% / 50% / 25%; no medical + surgical; one medical package), applied to the 13 demo packages only."],
+    ["SHA exception, resubmission, staged surgery, implants, arbitration", "The workflows are built and audited, but every decision (State Health Agency, payer, arbitration panel) is simulated with SIM- references. Implant ceilings are demo values; giving each later surgery its own 100/50/25 ladder is a labelled assumption; arbitration deadlines are not modelled."],
+    ["Cancellations and the 48 h rule", "Registration cancel (TMS 2.2) and pre-auth cancel (TMS 2.4) follow the manual; the TMS / insurer reference is simulated. The 48 h auto-cancel is applied when a case or the queue is opened."],
+    ["Reimbursement pack", "A checklist and PDF for the patient after a cashless denial. The 30-day filing window is a policy-specific default, not a rule."]
   ];
   app.innerHTML = `<h1>What's real and what's simulated</h1><div class="card" style="margin-top:12px"><table class="resp"><tbody>${rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>
   <div class="card"><h2>Scheme rules in use</h2><ul class="list">${Object.values(S.cfg.scheme.deadlines).map((d) => `<li>${esc(d)}</li>`).join("")}${Object.values(S.cfg.scheme.private).map((d) => `<li>Private: ${esc(d)}</li>`).join("")}</ul></div>`;

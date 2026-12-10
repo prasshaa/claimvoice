@@ -214,6 +214,22 @@ SCHEME_DOCS = {
 }
 
 
+def discharge_docs(dtype: str) -> list[dict]:
+    """Discharge pack per discharge type (TMS manual 2.3: normal / LAMA / DAMA / death; transfer is a referral letter + photo)."""
+    base = {d["id"]: d for d in SCHEME_DOCS["discharge"]}
+    photo, mk, cons = base["discharge_photo"], base["mangalkamna"], base["discharge_consent"]
+    if dtype == "lama":
+        return [{**photo, "label": "Photo of the patient under treatment, with doctor / Arogya Mitra (LAMA)"}, cons]
+    if dtype == "dama":
+        return [photo, mk, cons]
+    if dtype == "death":
+        return [D("death_cert", "Death certificate", "form", src="TMS manual v12 (death)"),
+                D("mortality_audit", "Mortality audit report (clinical death summary is in the discharge summary)", "report", src="TMS manual v12 (death)")]
+    if dtype == "referred":
+        return [photo, D("referral_letter", "Referral letter to the higher centre (destination hospital, reason)", "form", src="Practice: no separate TMS type"), cons]
+    return SCHEME_DOCS["discharge"]
+
+
 def get(code: str | None) -> dict | None:
     return PACKAGES.get(code or "")
 
@@ -233,7 +249,7 @@ MULTI_RULE = ("PM-JAY / HBP 2.2: in one OT session the costliest surgical packag
               "and one medical package is booked per admission.")
 
 
-def combine(primary: dict, extra_codes: list[str], payer: str = "PM-JAY") -> dict:
+def combine(primary: dict, extra_codes: list[str], payer: str = "PM-JAY", allow_mixed: bool = False, days: int | None = None, bed: str | None = None) -> dict:
     """Primary package (already priced) plus extra procedures. Returns {lines, total, rule}; raises ValueError on a rule break."""
     codes = [primary["code"]] + [c for c in extra_codes if c and c != primary["code"]]
     if len(codes) != len(set(codes)):
@@ -242,14 +258,18 @@ def combine(primary: dict, extra_codes: list[str], payer: str = "PM-JAY") -> dic
         if c not in PACKAGES:
             raise ValueError(f"Unknown package code {c}")
     types = {PACKAGES[c]["type"] for c in codes}
-    if len(codes) > 1 and types == {"M", "S"}:
+    if len(codes) > 1 and types == {"M", "S"} and not allow_mixed:
         raise ValueError("PM-JAY does not allow medical and surgical packages together (HBP 2.2). Book the surgical package(s) only; "
-                         "an exceptional combination needs an SHA request outside ClaimVoice.")
-    if len(codes) > 1 and types == {"M"}:
+                         "for an exceptional combination raise an exception request to the State Health Agency (Package tab) and wait for its decision.")
+    if len(codes) > 1 and types == {"M"} and not allow_mixed:
         raise ValueError("One medical package per admission under PM-JAY: pick the main condition and mention the others in the notes.")
     lines = [{"code": primary["code"], "name": PACKAGES[primary["code"]]["name"], "rate": primary["amount"], "basis": primary["basis"]}]
-    lines += [{"code": c, "name": PACKAGES[c]["name"], "rate": PACKAGES[c]["amount"], "basis": f"Fixed package rate ₹{PACKAGES[c]['amount']:,}"}
-              for c in codes[1:]]
+    for c in codes[1:]:
+        if PACKAGES[c]["per_day"]:   # a medical package booked next to a surgical one (SHA exception): priced per day in the ward
+            a = amount_for(c, bed if bed in BED_RATES else "ward", days)
+            lines.append({"code": c, "name": PACKAGES[c]["name"], "rate": a["total"], "basis": a["basis"]})
+        else:
+            lines.append({"code": c, "name": PACKAGES[c]["name"], "rate": PACKAGES[c]["amount"], "basis": f"Fixed package rate ₹{PACKAGES[c]['amount']:,}"})
     if payer == "PM-JAY" and len(lines) > 1:
         lines.sort(key=lambda x: -x["rate"])
         for i, ln in enumerate(lines):

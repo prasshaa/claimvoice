@@ -73,6 +73,7 @@ SHORTHAND = [
     (r"\b(\d{1,3})\s*y/?o\b", r"\1 year old"),
     (r"\bk/?c/?o\b", " known case of "), (r"\bh/o\b", " history of "), (r"\bc/o\b", " complaints of "),
     (r"\bs/o\b", " suggestive of "), (r"\bo/e\b", " on examination "), (r"\bp/a\b", " per abdomen "),
+    (r"\b(hdu|icu|iccu|ccu|ward|admit(?:ted)?)\s*[x×]\s*(\d+)\s*d(?:ays?)?\b", r"\1 \2 days "),   # stay shorthand "HDU x3d" (before the symptom-duration rule)
     (r"\bx\s*(\d+)\s*(?:d|days?)\b", r" since \1 days "), (r"\bx\s*(\d+)\s*(?:hrs?|hours?|h)\b", r" since \1 hours "),
     (r"\b(\d+)\s*d\b(?!\.?\w)", r"\1 days "), (r"\b(\d+)\s*hrs?\b", r"\1 hours "),
     (r"\bpod\s*-?\s*(\d+)\b", r" post operative day \1 "),
@@ -239,6 +240,7 @@ def parse_amount(low: str) -> tuple[int | None, str]:
 
 
 def parse_los(low: str) -> tuple[int | None, str]:
+    low = re.sub(r"\b(hdu|icu|iccu|ccu|ward|admit(?:ted)?|obs(?:ervation)?)\s*[x×]\s*(\d+)\s*d(?:ays?)?\b", r"\1 \2 days", low)   # ward shorthand "HDU x3d"
     low = re.sub(r"\b(\d+|[a-z]+)\s+(?:more|extra|additional|aur|inka)\s+(days|day|din|rojulu)", r"\1 \2", low)
     total = re.search(r"(?:total(?: stay)?|overall)\D{0,10}(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)", low)
     m = total or re.search(r"\b(\d+|[a-z]+)\s*(?:days|day|din|rojulu|roju)\b", low)

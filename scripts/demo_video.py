@@ -130,6 +130,36 @@ async def main():
         await pg.wait_for_selector("#fb_paid"); await pg.click("#fb_paid"); await toast(pg)
         await pg.wait_for_selector("text=Settled."); await scroll(pg, "text=Settled.")
         await cap(pg, "Patient share collected, insurer settlement recorded (SIMULATED UTR)", 2800)
+        # beyond the happy path (audit additions): implants, staged surgery, exception, resubmission, cancel
+        import datetime as dt
+        png = "data:image/png;base64," + base64.b64encode(b"\x89PNG demo bytes").decode()
+        dr_ = {"Authorization": "Bearer " + (await (await rq.post("/api/login", data={"username": "dr.rao", "password": "demo123"})).json())["token"]}
+        pid = (await (await rq.post("/api/cases", headers=dk, data={"name": "Hema Latha", "age": 35, "sex": "F", "bed": "Ward A / Bed 9", "doctor": "rao", "card_hint": "PMJAY-TS-9000-0007"})).json())["id"]
+        await rq.post(f"/api/cases/{pid}/eligibility", headers=dk, data={"card_id": "PMJAY-TS-9000-0007", "method": "otp"})
+        await rq.post(f"/api/cases/{pid}/preauth", headers=dr_, data={"text": "35 year old female, unstable angina, CAG shows 90 percent proximal LAD block, plan PTCA with drug eluting stent to LAD, stay 2 days. BP 130/80 pulse 78 SpO2 98."})
+        await rq.post(f"/api/cases/{pid}/package", headers=dk, data={"code": "MC011A2", "days": 2})
+        for _ in range(2):
+            for d in (await (await rq.get(f"/api/cases/{pid}", headers=dk)).json())["checklists"]["preauth"]["items"]:
+                if d["status"] not in ("done", "uploaded"):
+                    await rq.post(f"/api/cases/{pid}/documents/{d['id']}", headers=dk, data={"name": d["id"] + ".png", "data": png, "type": "image/png"})
+        await rq.post(f"/api/cases/{pid}/signoff", headers=dr_, data={"kind": "preauth", "name": "Dr. Ananya Rao", "reg_no": REG["dr.rao"], "pin": "1234"})
+        await rq.post(f"/api/cases/{pid}/ready", headers=dk); await rq.post(f"/api/cases/{pid}/send", headers=dk, data={"action": "preauth", "outcome": "approve"})
+        await pg.goto(BASE + f"/#/case/{pid}/special"); await pg.wait_for_selector("#sp_imadd")
+        await cap(pg, "Beyond the happy path: everything a real stay throws up lives under 'More actions'", 2600)
+        await scroll(pg, "#sp_xreq")
+        await cap(pg, "Medical + surgical together needs an exception request to the State Health Agency (decision simulated)", 3000)
+        await scroll(pg, "#sp_imadd")
+        await pg.select_option("#sp_im", "IMP-DES"); await pg.fill("#sp_ib", "DES-4471"); await pg.fill("#sp_ii", "INV-9921")
+        await pg.click("#sp_imadd"); await toast(pg)
+        await cap(pg, "Add-on implant: priced at 100% outside the 100/50/25 ladder, sticker and invoice added to the claim documents", 3200)
+        await scroll(pg, "#sp_sadd")
+        await pg.select_option("#sp_s1", "SG039C"); await pg.fill("#sp_sd", (dt.date.today() + dt.timedelta(days=2)).isoformat())
+        await pg.fill("#sp_sj", "Staged lap cholecystectomy after cardiac stabilisation"); await pg.click("#sp_sadd"); await toast(pg)
+        await cap(pg, "A later, separate surgery: own date, justification and ladder; payer decision simulated", 3200)
+        await scroll(pg, "#sp_rgo")
+        await cap(pg, "Resubmission while under treatment: the doctor re-signs before it can be sent", 2800)
+        await pg.goto(BASE + "/#/case/c4/special"); await pg.wait_for_selector("#sp_cancel_reg")
+        await cap(pg, "Cancel registration with a reason (TMS 2.2); unstarted pre-auth is cancelled automatically after 48 h", 3200)
         await pg.goto(BASE + "/#/evals"); await pg.wait_for_timeout(1200)
         await cap(pg, "Evals: rules vs AI vs hybrid, held-out sets first (including Telugu and Hindi)", 3400)
         await pg.goto(BASE + "/#/about"); await pg.wait_for_timeout(800)

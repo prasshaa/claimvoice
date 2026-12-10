@@ -21,7 +21,8 @@ from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, Tabl
 from . import db
 from . import packages as P
 from .drafts import labs_text, tms_preauth
-from .engine import STAGE_LABEL, checklist, fields, fv, mismatches
+from .engine import STAGE_LABEL, checklist, fields, fv, mismatches, package_total
+from .engine import discharge_pack_ids as engine_pack_ids
 
 HOSPITAL = {"name": "Sri Sai Multispeciality Hospital (demo)", "hfr": "IN3610000000 (demo HFR ID)", "city": "Hyderabad, Telangana"}
 BANNER = "SIMULATED HAND-OFF · Prepared by ClaimVoice for entry into PM-JAY TMS 2.0 · Not an official NHA form · Demo data"
@@ -77,12 +78,20 @@ def packet_pdf(case: dict, kind: str) -> bytes:
                             title=f"ClaimVoice {kind} packet {case['id']}")
     pt = case["patient"]
     card = (case.get("eligibility") or {}).get("card") or {}
-    titles = {"preauth": "Pre-authorisation packet", "discharge": "Discharge packet (NHA discharge summary format)", "claim": "Claim submission packet"}
+    titles = {"reimbursement": "Reimbursement claim pack (cashless denied)", "preauth": "Pre-authorisation packet", "discharge": "Discharge packet (NHA discharge summary format)", "claim": "Claim submission packet"}
     el = [Paragraph(BANNER, st["banner"]), Spacer(1, 6), Paragraph(titles.get(kind, kind), st["h"]),
           Paragraph(f"{HOSPITAL['name']} · {HOSPITAL['city']} · HFR {HOSPITAL['hfr']}", st["small"]),
           Paragraph(f"Case {case['id']} · {pt['name']} · {card.get('card_id', pt.get('policy', ''))} · Stage: {STAGE_LABEL[case['stage']]} · Generated {db.ist(db.iso())}", st["small"]),
           Spacer(1, 6)]
-    if kind == "preauth":
+    if kind == "reimbursement":
+        rb = case.get("reimbursement") or {}
+        el += [Paragraph("For the patient to file with the insurer / TPA", st["h2"]),
+               _kv([("Patient", f"{pt['name']}, {pt.get('age')}/{pt.get('sex')}"), ("Policy", pt.get("policy", "")), ("Insurer / TPA", (case.get("tpa") or {}).get("tpa_name", "")),
+                    ("Treatment", f"{(case.get('package') or {}).get('code', '')} {(P.get((case.get('package') or {}).get('code')) or {}).get('name', '')}"),
+                    ("Why cashless was denied", rb.get("reason") or "See the insurer's letter"), ("File within", f"{rb.get('file_within_days', 30)} days of discharge (check the policy wording)")], st),
+               Paragraph("Documents to attach", st["h2"]), _kv([(d["label"], "☐") for d in rb.get("docs", [])], st),
+               Paragraph(_esc(rb.get("note", "")), st["small"])]
+    elif kind == "preauth":
         for sec in tms_preauth(case):
             el += [Paragraph(sec["title"], st["h2"]), _kv(sec["rows"], st)]
         el += [Paragraph("Mandatory documents (HBP 2022 + scheme)", st["h2"]), _docs_table(checklist(case, "preauth"), st)]
@@ -103,8 +112,10 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         d = case.get("discharge") or {}
         el += [Paragraph("Discharge summary", st["h2"]), _kv(list((d.get("summary") or {}).items()), st)]
         el += [Paragraph("DRG form items (drugs, implants, consumables)", st["h2"]), Paragraph(_esc(", ".join(d.get("drg", [])) or "None recorded"), st["b"])]
+        if case.get("drg_items"):
+            el.append(_kv([(f"{x['item']} ({x['kind']})", f"× {x['qty']} · ₹{x['amount']:,}") for x in case["drg_items"]] + [("Listed total (inside the package rate)", f"₹{case['drg_total']:,}")], st))
         ck = checklist(case, "claim")
-        pack = {"items": [i for i in ck["items"] if i["id"] in ("discharge_photo", "mangalkamna", "discharge_consent", "discharge_summary")]}
+        pack = {"items": [i for i in ck["items"] if i["id"] in engine_pack_ids(case) + ("discharge_summary",)]}
         el += [Paragraph("Discharge pack", st["h2"]), _docs_table(pack, st)]
         el += _signoff_block(case, "discharge", "discharge summary", st)
         el += [Spacer(1, 14), Paragraph("Beneficiary signature / thumb: ______________________", st["b"])]
@@ -114,7 +125,11 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         el += [Paragraph("Finance", st["h2"]), _kv([
             ("Package", f"{pk.get('code', '')} {(P.get(pk.get('code')) or {}).get('name', '')}"), ("Basis", pk.get("basis", "")),
             *([("Procedures", "; ".join(f"{x['code']} ₹{x['rate']:,} × {x['share']}% = ₹{x['payable']:,}" for x in pk["lines"]))] if pk.get("lines") else []),
-            ("Amount claimed", f"₹{int(cl.get('claimed') or pk.get('amount') or 0):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
+            *([("Add-on implants", "; ".join(f"{i['name']} × {i['qty']} = ₹{i['amount']:,} (barcode {i['barcode'] or '-'}, invoice {i['invoice_no'] or '-'})" for i in case["implants"]))] if case.get("implants") else []),
+            *([("Separate surgeries", "; ".join(f"{x['id']} {db.ist(x['date'])[:11]}: {', '.join(x['codes'])} = ₹{x['total']:,} ({x['status']}, {x['ref']})" for x in case["sessions"]))] if case.get("sessions") else []),
+            *([("SHA exception", f"{case['exception']['id']} {case['exception']['status']} ({case['exception'].get('ref', '')})")] if case.get("exception") else []),
+            *([("DRG items listed", f"{len(case['drg_items'])} lines · ₹{case['drg_total']:,}")] if case.get("drg_items") else []),
+            ("Amount claimed", f"₹{int(cl.get('claimed') or package_total(case)):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
             ("Hospital bill amount", f"₹{int(cl.get('bill_amount') or 0):,}"), ("Late submission justification", cl.get("late_justification", "")),
             ("Approved", f"₹{int(cl['approved']):,}" if cl.get("approved") is not None else "Pending"), ("Deduction reason", cl.get("reason", ""))], st)]
         if case["payer"] != "PM-JAY":
@@ -169,7 +184,8 @@ def cashless_pdf(case: dict) -> bytes:
                ("Name of surgery / treatment", proc), ("Reason for admission", fv(f, "justification") or "")], st),
           Paragraph("Details of the admission", st["h2"]),
           _kv([("Date / time of admission", db.ist(case.get("admitted_at") or case["times"].get("registered"))), ("Admission type", case.get("admission_type", "Emergency")),
-               ("Expected days in hospital", str(est["_days"])), ("Room type / rent per day", f"{t['room_type']} · ₹{t['room_rate']:,} (policy limit ₹{t['room_limit']:,})")], st),
+               ("Expected days in hospital", str(est["_days"]) + (f" · planned stay {t['stay_hours']} h" if t.get("stay_hours") is not None else "")),
+               ("Day-care procedure (no 24 h stay needed)", "Yes" if t.get("day_care") else "No"), ("Room type / rent per day", f"{t['room_type']} · ₹{t['room_rate']:,} (policy limit ₹{t['room_limit']:,})")], st),
           Paragraph("Estimated cost (₹)", st["h2"]),
           _kv([(tpa.HEAD_LABEL[k], f"₹{v:,}") for k, v in est.items() if not k.startswith("_")] + [("Sum total expected cost of hospitalisation", f"₹{est['_total']:,}")], st),
           Paragraph("Mandatory past history of chronic illness", st["h2"]),
@@ -236,7 +252,7 @@ def fhir_bundle(case: dict, kind: str) -> dict:
                   "net": {"value": int(x["payable"]), "currency": "INR"}} for i, x in enumerate(pk["lines"], start=1)]
     else:
         items = [{"sequence": 1, "productOrService": {"coding": [{"system": "https://pmjay.gov.in/hbp-2022", "code": pk.get("code", ""), "display": p.get("name", "")}]},
-                  "unitPrice": {"value": int(pk.get("amount") or 0), "currency": "INR"}}]
+                  "unitPrice": {"value": package_total(case), "currency": "INR"}}]
     if kind == "enhancement":
         for i, e in enumerate([e for e in case.get("enhancements", []) if e["status"] in ("draft", "submitted")], start=2):
             items.append({"sequence": i, "productOrService": {"text": f"Enhancement {e['id']}: {e['basis']}"}, "unitPrice": {"value": int(e["amount_delta"]), "currency": "INR"}})
@@ -250,7 +266,7 @@ def fhir_bundle(case: dict, kind: str) -> dict:
                                 for i, e in enumerate(x for x in entries if x["resource"]["resourceType"] == "DocumentReference")],
              "item": items, "total": {"value": sum(i.get("net", i["unitPrice"])["value"] for i in items), "currency": "INR"}}
     if kind == "claim":
-        claim["total"]["value"] = int((case.get("claim") or {}).get("claimed") or pk.get("amount") or 0)
+        claim["total"]["value"] = int((case.get("claim") or {}).get("claimed") or package_total(case))
     entries.insert(0, {"fullUrl": f"urn:uuid:{ids['claim']}", "resource": claim})
     bundle = {"resourceType": "Bundle", "id": str(uuid.uuid4()), "meta": {"profile": [PROFILE + "ClaimBundle"], "lastUpdated": db.iso()},
               "identifier": {"value": f"CV-{case['id']}-{kind}"}, "type": "collection", "timestamp": db.iso(), "entry": entries}

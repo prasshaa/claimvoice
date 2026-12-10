@@ -1,0 +1,702 @@
+[
+ {
+  "id": "L1",
+  "area": "Login & roles",
+  "item": "Simple login with 3 roles (doctor, desk, admin); wrong password refused; doctor cannot send, desk/doctor cannot reset",
+  "source": "Her ask: simple login",
+  "role": "all",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "bad pw 401, no-token 401, role gates [403, 403, 403]"
+ },
+ {
+  "id": "L2",
+  "area": "Login & roles",
+  "item": "Sign-off by treating doctor only, with reg. no. + PIN",
+  "source": "TMS manual (MEDCO/doctor), HPR",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "other doctor 403, wrong PIN 403. Demo-grade, not Aadhaar eSign (labelled)"
+ },
+ {
+  "id": "R1",
+  "area": "Doctor rounds",
+  "item": "One dictation for the whole round split per patient (ward list as context)",
+  "source": "Her ask: rounds dictation",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "sample round → ['c1', 'c2', 'c3', 'c4']"
+ },
+ {
+  "id": "R2",
+  "area": "Doctor rounds",
+  "item": "Confidence label per patient segment (high / medium / low) with reason",
+  "source": "Her ask: confidence labels",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "segment confidences ['high']"
+ },
+ {
+  "id": "R3",
+  "area": "Doctor rounds",
+  "item": "Wrong patient guard: findings that name nobody are never attached to the previous patient",
+  "source": "Her ask: rounds; safety",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "['c3', None]"
+ },
+ {
+  "id": "R4",
+  "area": "Doctor rounds",
+  "item": "Bed/name conflict is flagged low confidence, not silently assigned",
+  "source": "Safety",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "bed 4 + 'Lakshmi' → c1 low"
+ },
+ {
+  "id": "R5",
+  "area": "Doctor rounds",
+  "item": "Undo last rounds save (notes, drafts, stage changes), audited",
+  "source": "Her ask: undo",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "save 200, undo 200"
+ },
+ {
+  "id": "V1",
+  "area": "Languages",
+  "item": "Hinglish dictation → diagnosis, age/sex, vitals, package (offline rules)",
+  "source": "Her ask: Hindi",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "dx=Gastroenteritis / infectious diarrhoea, age=33, pkg=MG009A"
+ },
+ {
+  "id": "V2",
+  "area": "Languages",
+  "item": "Telugu-English dictation → diagnosis, age, vitals, package (offline rules)",
+  "source": "Her ask: Telugu",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Partial",
+  "evidence": "Romanised Telugu note t03 with rules only: diagnosis and package right, age missed; native script / free phrasing needs the AI assist."
+ },
+ {
+  "id": "V3",
+  "area": "Languages",
+  "item": "Ward shorthand (58M, k/c/o, x3d, RA) parsed",
+  "source": "Her ask: shorthand",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Partial",
+  "evidence": "'HDU x3d' was read as a symptom duration, so the planned stay was not extracted."
+ },
+ {
+  "id": "V4",
+  "area": "Languages",
+  "item": "Field-level confidence + source words shown for each extracted field",
+  "source": "Her ask: confidence labels",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "fields carry confidence (high/medium/low) + source"
+ },
+ {
+  "id": "A1",
+  "area": "Registration",
+  "item": "Duplicate patient / same card already in an active case is flagged",
+  "source": "Anti-fraud (S10), TMS",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "Same-card duplicate was flagged only when the other case had a verified card; the same person registered twice (no card, or card typed later) was not flagged."
+ },
+ {
+  "id": "A2",
+  "area": "Registration",
+  "item": "Inactive card blocked; Aadhaar-fail path via MS declaration + consent",
+  "source": "TMS manual 2.1; S1",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "inactive card → 409"
+ },
+ {
+  "id": "A3",
+  "area": "Registration",
+  "item": "HIS import (CSV)",
+  "source": "Research: HIS hand-off",
+  "role": "desk/admin",
+  "payer": "both",
+  "status": "Simulated",
+  "evidence": "CSV paste → 200, labelled SIMULATED HIS hand-off"
+ },
+ {
+  "id": "A4",
+  "area": "Registration",
+  "item": "Registration cancellation with reason (TMS 2.2) until pre-auth initiated",
+  "source": "TMS manual 2.2",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /cancel → 404"
+ },
+ {
+  "id": "A5",
+  "area": "Deadlines",
+  "item": "48 h breach: registration auto-cancelled (24 h warning, 48 h cancel)",
+  "source": "NHA order 1 Jun 2026; S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "Pre-auth clock showed overdue after 48 h but the registration was never cancelled."
+ },
+ {
+  "id": "A6",
+  "area": "Deadlines",
+  "item": "48 h / 24 h pre-auth clock shown on the queue (amber at 24 h)",
+  "source": "NHA order; S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "c4 timer {'key': 'preauth_initiate', 'label': 'Start pre-auth', 'due': '2026-12-11T01:26:47+00:00', 'due_ist': '11 Dec 2026, 06:56 IST', 'seconds_left': 25196, 'state': 'warn', 'who': 'hospital'}"
+ },
+ {
+  "id": "P1",
+  "area": "Package",
+  "item": "Top-3 package suggestions with reasons + bed stratification + rate",
+  "source": "TMS 1.3 (stratification); S1",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "13 demo packages; bed rates per day; rules on ICU/HDU evidence"
+ },
+ {
+  "id": "P2",
+  "area": "Package",
+  "item": "Per-package mandatory pre-auth and claim document checklist with 2 MB limit",
+  "source": "HBP 2022 (S8); NHCX 2 MB",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "c1 pre-auth docs: 2"
+ },
+ {
+  "id": "P3",
+  "area": "Package",
+  "item": "Upload size limit 2 MB per file",
+  "source": "NHCX use cases",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "2.2 MB → 409"
+ },
+ {
+  "id": "P4",
+  "area": "Checks",
+  "item": "Mismatch checks (name vs card, age/gender vs package, dates, wallet, diagnosis vs package)",
+  "source": "S19, S24",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "c1 mismatches ['name']"
+ },
+ {
+  "id": "P5",
+  "area": "Package",
+  "item": "Gender-restricted package refused (hysterectomy for male)",
+  "source": "S2 rejection reasons",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "status 200; mismatches ['pkg_gender']"
+ },
+ {
+  "id": "P6",
+  "area": "Package",
+  "item": "Multiple procedures, one OT session: 100% / 50% / 25%",
+  "source": "TMS manual 2.8",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "200 amount=41100"
+ },
+ {
+  "id": "P7",
+  "area": "Package",
+  "item": "Medical + surgical together: SHA exception request flow",
+  "source": "HBP 2.2 / S1",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "The medical + surgical combination was refused with wording; there was no way to request an SHA exception."
+ },
+ {
+  "id": "P8",
+  "area": "Package",
+  "item": "Add-on implant packages (stent, valve, etc.) priced separately at 100%",
+  "source": "TMS 1.3 (g,h implants); HBP 2.2",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /implants → 404"
+ },
+ {
+  "id": "P9",
+  "area": "Package",
+  "item": "Multiple procedures in separate surgeries (staged), each its own session",
+  "source": "HBP 2.2 guideline; TMS 2.6/2.8",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /sessions → 404"
+ },
+ {
+  "id": "P10",
+  "area": "Pre-auth",
+  "item": "Dictation → pre-auth form (TMS 2.0 sections incl. HPR ID) → doctor sign-off → ready → send → approve",
+  "source": "TMS manual 2.3; S1",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "ready 200, send 200, stage in_treatment; payer step Simulated (SIM- refs)"
+ },
+ {
+  "id": "P11",
+  "area": "Pre-auth",
+  "item": "Payer responses (approve / query / deduct / reject)",
+  "source": "TMS",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Simulated",
+  "evidence": "SIM- references; desk can force an outcome; labelled"
+ },
+ {
+  "id": "Q1",
+  "area": "Queries",
+  "item": "Second pre-auth query allowed; third becomes rejection (max 2); reply drafted from doctor's words and mapped to standard list",
+  "source": "NHA order; S4",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "Second query allowed, third becomes rejection (unit-tested before the audit)."
+ },
+ {
+  "id": "Q2",
+  "area": "Deadlines",
+  "item": "Query reply 2 h timer; breach shown overdue",
+  "source": "NHA order; S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "Overdue query reply showed the red timer only; nothing said what an overdue reply risks."
+ },
+ {
+  "id": "Q3",
+  "area": "Deadlines",
+  "item": "Query reply 2 h breached → shown overdue, urgent flag",
+  "source": "S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "timer overdue, urgent={'key': 'preauth_query_reply', 'label': 'Reply to query', 'due': '2026-12-10T17:26:51+00:00', 'due_ist': '10 Dec 2026, 22:56 IST', 'seconds_left': -3600, 'state': 'overdue', 'who': 'hospital'}"
+ },
+ {
+  "id": "P12",
+  "area": "Pre-auth",
+  "item": "Pre-auth cancellation with reason (until discharge updated)",
+  "source": "TMS manual 2.4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /preauth/cancel → 404"
+ },
+ {
+  "id": "P13",
+  "area": "Pre-auth",
+  "item": "Resubmission while under treatment (add / modify procedure)",
+  "source": "TMS manual 2.6",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /resubmit → 404"
+ },
+ {
+  "id": "P14",
+  "area": "Pre-auth",
+  "item": "Package change mid-stay: locked, must go through enhancement/resubmission",
+  "source": "TMS 2.6/2.7",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "Direct package change was locked, but there was no resubmission path to change it."
+ },
+ {
+  "id": "E1",
+  "area": "Enhancement",
+  "item": "Enhancement: reason type, days limit (state config), photo + justification, one open at a time, signed by doctor, blocked after discharge",
+  "source": "TMS 2.7; S29",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "draft 200; over-limit → problems ['9 days asked; this state allows at most 3 days per enhancement (demo setting). Split into two requests.']"
+ },
+ {
+  "id": "D1",
+  "area": "Discharge",
+  "item": "LAMA: stage (before/during/after surgery) and LAMA date captured; in-treatment photo; no mangalkamna needed",
+  "source": "TMS manual 2.3 (para 18)",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "LAMA type existed but the stage of treatment and LAMA date were not captured and the pack was the normal-discharge pack."
+ },
+ {
+  "id": "D2",
+  "area": "Discharge",
+  "item": "Death: stage, death date, death certificate, clinical death summary, mortality audit report",
+  "source": "TMS manual 2.3 (para 18)",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "Death was only a label: no stage, death date, death certificate or mortality audit report."
+ },
+ {
+  "id": "D3",
+  "area": "Discharge",
+  "item": "Transfer / referral to a higher centre recorded as a discharge type",
+  "source": "TMS (no transfer type); practice",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Partial",
+  "evidence": "Referral existed as a type only: no destination hospital, no referral letter in the pack."
+ },
+ {
+  "id": "D4",
+  "area": "Discharge",
+  "item": "Normal discharge: NHA summary, 15-day medicines, photo + Mangalkamna + consent, sign-off, DRG items",
+  "source": "TMS 2.3, 2.10",
+  "role": "doctor+desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "summary drafted; DRG list derived from medicines/implant"
+ },
+ {
+  "id": "D5",
+  "area": "Discharge",
+  "item": "DRG form entry: drugs, implants, consumables with amounts (added to claim)",
+  "source": "TMS manual 2.10",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "The DRG list was derived from medicines and the package implant; no priced entry of drugs, diagnostics, implants, consumables."
+ },
+ {
+  "id": "C1",
+  "area": "Deadlines",
+  "item": "Day 15 clock on claim; after day 15 needs justification; day 45 hard stop",
+  "source": "NHA order; S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "c7 timers ['claim_submit']"
+ },
+ {
+  "id": "C2",
+  "area": "Deadlines",
+  "item": "Claim at day 16 asks for late justification; at day 46 blocked (TMS no longer accepts)",
+  "source": "NHA order; S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "day16 blockers ['Enter the final bill number and amount', 'Document: Picture of gross specimen removed']; day46 ['Enter the final bill number and amount', 'Document: Picture of gross specimen removed']"
+ },
+ {
+  "id": "C3",
+  "area": "Claim",
+  "item": "Part-paid claim → review request drafted, routed CRC (>20%) vs CPD, 15-day window",
+  "source": "NHA order; S5",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Working",
+  "evidence": "c8 deducted timers ['review']"
+ },
+ {
+  "id": "C4",
+  "area": "Claim",
+  "item": "Rejected pre-auth/claim → review → resubmission after review",
+  "source": "TMS manual (arbitration), S4",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Partial",
+  "evidence": "Review request worked; no arbitration step after the review was upheld."
+ },
+ {
+  "id": "C5",
+  "area": "Claim",
+  "item": "Arbitration for rejected claims after review upheld",
+  "source": "TMS 1.3 (4.b)",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Missing",
+  "evidence": "POST /arbitration → 404"
+ },
+ {
+  "id": "C6",
+  "area": "Claim",
+  "item": "Claim query (max 2, 15 days) and claim rejection",
+  "source": "NHA order",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Simulated",
+  "evidence": "payer decision simulated; desk can force query/deduct/reject"
+ },
+ {
+  "id": "C7",
+  "area": "Claim",
+  "item": "Payment due timer (15 days) and mark paid",
+  "source": "NHA order",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Simulated",
+  "evidence": "'Payment due' timer; payment received is a simulated button"
+ },
+ {
+  "id": "H1",
+  "area": "Hand-offs",
+  "item": "TMS-style PDF packets and NHCX-shaped FHIR bundle with size checks",
+  "source": "NHCX use cases (S11)",
+  "role": "desk",
+  "payer": "PM-JAY",
+  "status": "Simulated",
+  "evidence": "pdf=b'%PDF', size_checks ok=True; not validated vs NHCX IG, not sent (labelled)"
+ },
+ {
+  "id": "H2",
+  "area": "Audit",
+  "item": "Audit trail: every login, dictation, edit, sign-off, send, undo with role + IST time",
+  "source": "Research 'Should'",
+  "role": "all",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "7 entries on c1"
+ },
+ {
+  "id": "T1",
+  "area": "Private TPA",
+  "item": "Cashless request PDF in IRDAI layout; estimate; policy terms editable",
+  "source": "IRDAI form (S16)",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Working",
+  "evidence": "room limit 5000"
+ },
+ {
+  "id": "T2",
+  "area": "Private TPA",
+  "item": "Day-care procedure flag; 24-hour stay rule check (hospitalisation <24 h only for day-care procedures)",
+  "source": "IRDAI / S30",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Missing",
+  "evidence": "No day-care flag and no 24-hour stay rule in the app (the first probe wrongly matched an unrelated '24' in a message)."
+ },
+ {
+  "id": "T3",
+  "area": "Private TPA",
+  "item": "Insurer 1 h decision timer, initial approval (LOA) lower than estimate, balance at final bill",
+  "source": "IRDAI 2024; S30",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Simulated",
+  "evidence": "c9 approved so far 0; insurer steps simulated + labelled"
+ },
+ {
+  "id": "T4",
+  "area": "Private TPA",
+  "item": "TPA query email reply (copy/download), multiple query rounds",
+  "source": "S30, S33",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Working",
+  "evidence": "email draft via /tpa/email; max 2 rounds like PM-JAY (demo default)"
+ },
+ {
+  "id": "T5",
+  "area": "Private TPA",
+  "item": "Final bill: non-payables, proportionate room-rent deduction, co-pay → patient share",
+  "source": "IRDAI list; S20",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Working",
+  "evidence": "settle() lines"
+ },
+ {
+  "id": "T6",
+  "area": "Private TPA",
+  "item": "3 h discharge authorisation, patient share collected, insurer settlement",
+  "source": "IRDAI 2024",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Simulated",
+  "evidence": "authorisation + UTR simulated (SIM-); patient-share collection is a record only"
+ },
+ {
+  "id": "T7",
+  "area": "Private TPA",
+  "item": "Cashless denied → reimbursement claim pack (claim form, bills, discharge summary) and deadline",
+  "source": "IRDAI circular; S12",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Missing",
+  "evidence": "POST /reimbursement → 404"
+ },
+ {
+  "id": "T8",
+  "area": "Private TPA",
+  "item": "Cancel a cashless request",
+  "source": "S35",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Missing",
+  "evidence": "→ 404"
+ },
+ {
+  "id": "T9",
+  "area": "Private TPA",
+  "item": "Grievance route (Bima Bharosa, Insurance Ombudsman) for repudiation",
+  "source": "IRDAI; S13",
+  "role": "desk",
+  "payer": "Private",
+  "status": "Out of scope",
+  "evidence": "Insurer-side/patient-side process; shown as guidance on a denied case only"
+ },
+ {
+  "id": "X1",
+  "area": "Admin",
+  "item": "Evals page: rules vs AI vs hybrid, held-out sets incl. Telugu/Hindi",
+  "source": "Her ask",
+  "role": "desk/admin",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "200"
+ },
+ {
+  "id": "X2",
+  "area": "Admin",
+  "item": "Reset demo (admin only); About / what's simulated page",
+  "source": "Honest labelling",
+  "role": "admin",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "desk reset 403"
+ },
+ {
+  "id": "X3",
+  "area": "AI",
+  "item": "Offline mode: app fully usable with AI off; header says Offline parser",
+  "source": "Her ask: offline",
+  "role": "all",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "/api/config ai=False"
+ },
+ {
+  "id": "X4",
+  "area": "AI",
+  "item": "AI down / bad key → falls back to rules with a visible note",
+  "source": "Hybrid design",
+  "role": "doctor",
+  "payer": "both",
+  "status": "Working",
+  "evidence": "Offline fallback was unit-tested; the audit adds a live check against an unreachable AI endpoint."
+ },
+ {
+  "id": "O1",
+  "area": "Scope",
+  "item": "New-born baby registration (mother's card)",
+  "source": "TMS 1.3 (1.b)",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Rare path; needs mother's record linkage. Roadmap."
+ },
+ {
+  "id": "O2",
+  "area": "Scope",
+  "item": "e-RUPI voucher for diagnostics",
+  "source": "TMS 2.9",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Needs NHA voucher API; not core to the doctor/desk claim flow."
+ },
+ {
+  "id": "O3",
+  "area": "Scope",
+  "item": "Cyclic procedures (dialysis, chemo, radiotherapy)",
+  "source": "TMS 1.3 (2.i)",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Per-cycle claims need their own package master; roadmap."
+ },
+ {
+  "id": "O4",
+  "area": "Scope",
+  "item": "Patient liability / hybrid (trust + insurance) cases",
+  "source": "TMS 1.3 (2.k, 2.l)",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "State-specific funding rules; configuration, not MVP."
+ },
+ {
+  "id": "O5",
+  "area": "Scope",
+  "item": "Karnataka referral, AP 12 h pre-auth, TG telephonic pre-auth variants",
+  "source": "Research: state variants",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Telangana config only; per-scheme config file is the extension point."
+ },
+ {
+  "id": "O6",
+  "area": "Scope",
+  "item": "Live TMS / NHCX / BIS / Aadhaar biometric / HIS / insurer portals",
+  "source": "Research: integrations",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "No access; every hand-off is a labelled file or simulated call."
+ },
+ {
+  "id": "O7",
+  "area": "Scope",
+  "item": "Real doctor eSign, SSO, password management",
+  "source": "Login ask",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Demo-grade login by design; production needs Aadhaar eSign / hospital SSO."
+ },
+ {
+  "id": "O8",
+  "area": "Scope",
+  "item": "Real speech-to-text",
+  "source": "Wispr Flow",
+  "role": "-",
+  "payer": "-",
+  "status": "Out of scope",
+  "evidence": "Done by Wispr Flow typing into the boxes."
+ }
+]

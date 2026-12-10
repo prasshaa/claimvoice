@@ -15,7 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, bis, db, drafts, engine, exports, llm, rounds, seed, simulate, tpa
+from . import auth, bis, db, drafts, engine, exports, lifecycle, llm, rounds, seed, simulate, tpa
 from . import packages as P
 from .checks import say_items
 from .engine import Blocked
@@ -66,6 +66,8 @@ def load(cid: str) -> dict:
     c = db.get(cid)
     if not c:
         raise HTTPException(404, "Case not found")
+    if lifecycle.sweep(c):   # 48 h rule: PM-JAY registration with no pre-auth is cancelled automatically
+        db.put(c)
     return c
 
 
@@ -104,6 +106,7 @@ def config():
 
 @app.get("/api/cases")
 def cases(doctor: str | None = None):
+    lifecycle.sweep_all()
     out = []
     for c in db.all_cases():
         if doctor and c["patient"].get("doctor_key") != doctor:
@@ -236,7 +239,7 @@ def signoff(cid: str, body: SignoffIn, request: Request):
     key = engine.signoff_key(c, body.kind)
     if not key:
         raise Blocked({"preauth": "Dictate the admission note first.", "enhancement": "There is no enhancement draft to sign.",
-                       "discharge": "Draft the discharge summary first."}.get(body.kind, "Unknown sign-off type."))
+                       "discharge": "Draft the discharge summary first.", "resubmission": "There is no resubmission draft to sign."}.get(body.kind, "Unknown sign-off type."))
     so = {"kind": body.kind, "name": body.name.strip(), "reg_no": body.reg_no.strip(), "at": db.iso(), "username": u["username"]}
     c.setdefault("signoffs", {})[key] = so
     db.audit(cid, role, user, f"Signed off: {engine.SIGNOFF_LABEL[body.kind]}", f"{so['name']} · Reg. {so['reg_no']} · PIN confirmed")
@@ -415,7 +418,7 @@ def package(cid: str, body: PackageIn, request: Request):
     role, user = who(request, "desk")
     c = load(cid)
     if c["stage"] not in ("registered", "eligible", "preauth_ready", "preauth_query"):
-        raise Blocked("The package is locked once pre-auth is approved. Use an enhancement to add a procedure or change the bed.")
+        raise Blocked("The package is locked once pre-auth is approved. Use an enhancement (more days, bed, one more procedure) or a resubmission (change the package) instead.")
     pk = drafts.set_package(c, body.code, body.bed, body.days, body.extra)
     if c["stage"] == "preauth_ready":
         c["stage"] = "eligible"
@@ -538,6 +541,9 @@ class DischargeIn(BaseModel):
     type: str = "normal"
     date: str | None = None
     surgery_date: str | None = None
+    stage: str | None = None          # LAMA / DAMA / death: before | during | after surgery (or medical)
+    event_date: str | None = None     # LAMA / DAMA / death date
+    destination: str | None = None    # referral: higher centre
 
 
 @app.post("/api/cases/{cid}/discharge")
@@ -546,7 +552,7 @@ def discharge(cid: str, body: DischargeIn, request: Request):
     if not body.text.strip():
         raise HTTPException(400, "Dictate the hospital course first.")
     c = load(cid)
-    d = drafts.discharge_dictate(c, body.text, body.type, body.date or None, body.surgery_date or None)
+    d = drafts.discharge_dictate(c, body.text, body.type, body.date or None, body.surgery_date or None, body.stage or None, body.event_date or None, body.destination or None)
     c["dictations"].append({"at": db.iso(), "kind": "discharge", "text": body.text.strip(), "role": role})
     db.audit(cid, role, user, "Discharge summary drafted", f"{d['type']}; missing: {', '.join(d['missing']) or 'none'}")
     return save(c)
@@ -621,6 +627,8 @@ def send(cid: str, body: SendIn, request: Request):
         r = simulate.update_discharge(c, role, user)
     elif body.action == "payment":
         r = simulate.mark_paid(c, role, user)
+    elif body.action == "resubmission":
+        r = lifecycle.resubmit_send(c, body.outcome, role, user)
     elif body.action == "discharge_auth":
         r = simulate.discharge_authorisation(c, body.outcome, role, user)
     elif body.action in fn:
@@ -671,6 +679,8 @@ class TermsIn(BaseModel):
     room_rate: int | None = None
     copay_pct: int | None = None
     email: str | None = None
+    day_care: bool | None = None       # listed day-care procedure: the 24 h hospitalisation rule does not apply
+    stay_hours: int | None = None      # planned stay in hours (checked against the 24 h rule)
 
 
 @app.post("/api/cases/{cid}/tpa/terms")
@@ -685,6 +695,8 @@ def tpa_terms(cid: str, body: TermsIn, request: Request):
     for k in ("sum_insured", "balance_si", "room_limit", "room_rate"):
         if k in ch and ch[k] < 0:
             raise HTTPException(400, f"{k} cannot be negative")
+    if "stay_hours" in ch and not 0 <= ch["stay_hours"] <= 24 * 60:
+        raise HTTPException(400, "Planned stay must be between 0 and 1440 hours")
     if "copay_pct" in ch and not 0 <= ch["copay_pct"] <= 50:
         raise HTTPException(400, "Co-pay must be between 0 and 50%")
     if "sum_insured" in ch and "balance_si" not in ch and t["balance_si"] == t["sum_insured"]:
@@ -861,13 +873,187 @@ def rounds_undo(request: Request):
     return {"undone": sorted({s["patient"]["name"] for s in d["before"].values()})}
 
 
+
+# ---------------------------------------------------------------------------
+# Off the happy path: cancel, resubmit, SHA exception, implants, staged surgeries, DRG, arbitration, reimbursement
+# ---------------------------------------------------------------------------
+
+class ReasonIn(BaseModel):
+    reason: str = ""
+
+
+@app.post("/api/cases/{cid}/cancel")
+def cancel(cid: str, body: ReasonIn, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.cancel_registration(c, body.reason, role, user)
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/preauth/cancel")
+def preauth_cancel(cid: str, body: ReasonIn, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.cancel_preauth(c, body.reason, role, user)
+    return save(c)
+
+
+class ResubmitIn(BaseModel):
+    reason: str = ""
+    codes: list[str] = []
+    bed: str | None = None
+    days: int | None = None
+
+
+@app.post("/api/cases/{cid}/resubmit")
+def resubmit(cid: str, body: ResubmitIn, request: Request):
+    role, user = who(request)
+    c = load(cid)
+    lifecycle.resubmit_draft(c, body.reason, body.codes, body.bed, body.days, role, user)
+    return save(c)
+
+
+@app.delete("/api/cases/{cid}/resubmit")
+def resubmit_withdraw(cid: str, request: Request):
+    role, user = who(request)
+    c = load(cid)
+    r = engine.open_resubmission(c)
+    if not r:
+        raise Blocked("There is no open resubmission.")
+    r["status"] = "withdrawn"
+    db.audit(cid, role, user, f"Resubmission {r['id']} withdrawn")
+    return save(c)
+
+
+class ExceptionIn(BaseModel):
+    codes: list[str] = []
+    justification: str = ""
+    bed: str | None = None
+    days: int | None = None
+
+
+@app.post("/api/cases/{cid}/exception")
+def exception_request(cid: str, body: ExceptionIn, request: Request):
+    role, user = who(request)
+    c = load(cid)
+    lifecycle.request_exception(c, body.codes, body.justification, body.bed, body.days, role, user)
+    return save(c)
+
+
+class DecideIn(BaseModel):
+    outcome: str = "auto"   # auto | approve | reject
+    note: str = ""
+
+
+@app.post("/api/cases/{cid}/exception/decide")
+def exception_decide(cid: str, body: DecideIn, request: Request):
+    """SIMULATED State Health Agency decision (the desk rehearses either outcome)."""
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.decide_exception(c, body.outcome, body.note, role, user)
+    return save(c)
+
+
+class ImplantIn(BaseModel):
+    item_id: str
+    qty: int = 1
+    unit_price: int | None = None
+    barcode: str = ""
+    invoice_no: str = ""
+
+
+@app.get("/api/implants")
+def implants_catalog():
+    return lifecycle.IMPLANTS
+
+
+@app.post("/api/cases/{cid}/implants")
+def implant_add(cid: str, body: ImplantIn, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.add_implant(c, body.item_id, body.qty, body.unit_price, body.barcode, body.invoice_no, role, user)
+    return save(c)
+
+
+@app.delete("/api/cases/{cid}/implants/{iid}")
+def implant_remove(cid: str, iid: str, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.remove_implant(c, iid, role, user)
+    return save(c)
+
+
+class SessionIn(BaseModel):
+    codes: list[str] = []
+    surgery_date: str = ""
+    justification: str = ""
+    outcome: str = "auto"
+
+
+@app.post("/api/cases/{cid}/sessions")
+def session_add(cid: str, body: SessionIn, request: Request):
+    role, user = who(request)
+    c = load(cid)
+    lifecycle.add_session(c, body.codes, body.surgery_date, body.justification, body.outcome, role, user)
+    return save(c)
+
+
+class DrgIn(BaseModel):
+    items: list[dict] = []
+
+
+@app.post("/api/cases/{cid}/drg")
+def drg(cid: str, body: DrgIn, request: Request):
+    role, user = who(request)
+    c = load(cid)
+    lifecycle.set_drg(c, body.items, role, user)
+    return save(c)
+
+
+class GroundsIn(BaseModel):
+    grounds: str = ""
+    outcome: str = "auto"
+
+
+@app.post("/api/cases/{cid}/arbitration")
+def arbitration(cid: str, body: GroundsIn, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.file_arbitration(c, body.grounds, role, user)
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/arbitration/decide")
+def arbitration_decide(cid: str, body: DecideIn, request: Request):
+    """SIMULATED arbitration decision."""
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.decide_arbitration(c, body.outcome, role, user)
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/close")
+def close(cid: str, body: ReasonIn, request: Request):
+    role, user = who(request, "desk")
+    c = load(cid)
+    lifecycle.close_case(c, body.reason, role, user)
+    return save(c)
+
+
+@app.post("/api/cases/{cid}/reimbursement")
+def reimbursement(cid: str, request: Request):
+    role, user = who(request, "desk")
+    c = _private(cid)
+    lifecycle.reimbursement_pack(c, role, user)
+    return save(c)
+
 # ---------------------------------------------------------------------------
 # Hand-offs
 # ---------------------------------------------------------------------------
 
 @app.get("/api/cases/{cid}/packet/{kind}.pdf")
 def packet(cid: str, kind: str):
-    if kind not in ("preauth", "discharge", "claim"):
+    if kind not in ("preauth", "discharge", "claim", "reimbursement"):
         raise HTTPException(404, "Unknown packet")
     c = load(cid)
     pdf = exports.packet_pdf(c, kind)
