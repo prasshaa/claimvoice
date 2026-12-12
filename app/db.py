@@ -27,9 +27,12 @@ def iso(t: dt.datetime | None = None) -> str:
 
 
 def parse(s: str | None) -> dt.datetime | None:
-    if not s:
+    if not s or not isinstance(s, str):
         return None
-    t = dt.datetime.fromisoformat(s)
+    try:
+        t = dt.datetime.fromisoformat(s.strip())
+    except ValueError:   # a bad stored value must never break a whole case view
+        return None
     return t if t.tzinfo else t.replace(tzinfo=IST)   # a bare date / naive time is hospital (IST) time
 
 

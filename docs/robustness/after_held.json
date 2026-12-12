@@ -1,0 +1,361 @@
+{
+ "base": "http://localhost:3400",
+ "set": "heldout",
+ "dictation": [
+  {
+   "id": "h01",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h02",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h03",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h04",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h05",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h06",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h07",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h08",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h09",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h10",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h11",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h12",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h13",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "h14",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h15",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h16",
+   "cat": "empty",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  }
+ ],
+ "dictation_pass": 16,
+ "dictation_total": 16,
+ "crashes": 0,
+ "by_cat": {
+  "abbrev": "1/1",
+  "correction": "3/3",
+  "empty": "1/1",
+  "filler": "1/1",
+  "half": "1/1",
+  "irrelevant": "1/1",
+  "mixed": "3/3",
+  "numwords": "2/2",
+  "order": "1/1",
+  "two": "1/1",
+  "typo": "1/1"
+ },
+ "latency_p50_s": 0.01,
+ "latency_max_s": 0.01,
+ "commands_pass": 14,
+ "commands_total": 15,
+ "commands": [
+  {
+   "id": "hk01",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk02",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk03",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk04",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk05",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk06",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk07",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk08",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk09",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk10",
+   "ok": false,
+   "fails": [
+    "intent unknown≠reply_query"
+   ],
+   "engine": "rules"
+  },
+  {
+   "id": "hk11",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk12",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk13",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk14",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "hk15",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  }
+ ],
+ "fuzz_requests": 2508,
+ "fuzz_problems": [],
+ "fuzz_by_kind": {},
+ "double_clicks": [
+  {
+   "scenario": "rounds save",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "enhancement",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "note",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "send query reply",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "upload",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "register",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "sign-off",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "cancel registration",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "undo",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "reset",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "reset_s": 0.06,
+ "elapsed_s": 10.7
+}

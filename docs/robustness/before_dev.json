@@ -1,0 +1,3673 @@
+{
+ "base": "http://localhost:3400",
+ "set": "dev",
+ "dictation": [
+  {
+   "id": "a01",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a02",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a03",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a04",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌ketoacidosis",
+    "pkg None∉['MG059A']"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a05",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a06",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a07",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age 45≠35"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a08",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a09",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "room General ward∌hdu"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a10",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "bp 140/90≠110/70"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a11",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "pulse 88≠118"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a12",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a13",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a14",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a15",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌ketoacidosis"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a16",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a17",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a18",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a19",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a20",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a21",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a22",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌gastroenteritis"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a23",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a24",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a25",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33",
+    "bp None≠110/70",
+    "pulse None≠100"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a26",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠54"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a27",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33",
+    "pulse None≠92"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a28",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌dengue"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a29",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "sex None≠M",
+    "dx ''∌pneumonia"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a30",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌ketoacidosis"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a31",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌appendicitis",
+    "pkg MG004A∉['SG017B']"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a32",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌typhoid"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a33",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌gastroenteritis"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a34",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "a35",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "a36",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a37",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a38",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a39",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a40",
+   "cat": "long",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.03
+  },
+  {
+   "id": "a41",
+   "cat": "long",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.03
+  },
+  {
+   "id": "a42",
+   "cat": "two",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r01",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r02",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r03",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": false,
+   "fails": [
+    "assigned ['c1']≠['c3']"
+   ],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r04",
+   "cat": "order",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r05",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r06",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r07",
+   "cat": "filler",
+   "kind": "rounds",
+   "ok": false,
+   "fails": [
+    "2 parts≠1"
+   ],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r08",
+   "cat": "numwords",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r09",
+   "cat": "typo",
+   "kind": "rounds",
+   "ok": false,
+   "fails": [
+    "assigned ['c1']≠['c1', 'c2']"
+   ],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r10",
+   "cat": "empty",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "r11",
+   "cat": "irrelevant",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r12",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r13",
+   "cat": "long",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.04
+  },
+  {
+   "id": "r14",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "e01",
+   "cat": "mixed",
+   "kind": "enhancement",
+   "ok": false,
+   "fails": [
+    "days 0≠2"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e02",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e03",
+   "cat": "correction",
+   "kind": "enhancement",
+   "ok": false,
+   "fails": [
+    "days 2≠3"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e04",
+   "cat": "empty",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "q01",
+   "cat": "mixed",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "q02",
+   "cat": "empty",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "n01",
+   "cat": "numwords",
+   "kind": "note",
+   "ok": false,
+   "fails": [
+    "note vitals ''"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "n02",
+   "cat": "empty",
+   "kind": "note",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "d01",
+   "cat": "mixed",
+   "kind": "discharge",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "d02",
+   "cat": "empty",
+   "kind": "discharge",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  }
+ ],
+ "dictation_pass": 41,
+ "dictation_total": 66,
+ "crashes": 0,
+ "by_cat": {
+  "abbrev": "3/4",
+  "correction": "6/12",
+  "empty": "8/8",
+  "filler": "1/3",
+  "half": "2/3",
+  "irrelevant": "4/4",
+  "long": "3/3",
+  "mixed": "7/10",
+  "numwords": "2/6",
+  "order": "2/3",
+  "two": "3/3",
+  "typo": "0/7"
+ },
+ "latency_p50_s": 0.01,
+ "latency_max_s": 0.04,
+ "fuzz_requests": 2401,
+ "fuzz_problems": [
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "{'age': 'abc', 'name': 'hello', 'sex': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'age'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "{'age': None, 'name': 'hello', 'sex': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_type', 'loc': ['body', 'age'], 'msg': 'Input should be"
+  },
+  {
+   "route": "POST /api/cases",
+   "cid": null,
+   "body": "{'age': 3.7, 'name': 'hello', 'sex': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'age'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/his/import",
+   "cid": null,
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'csv'], 'msg': 'Field required',"
+  },
+  {
+   "route": "POST /api/his/import",
+   "cid": null,
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/his/import",
+   "cid": null,
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/login",
+   "cid": null,
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'username'], 'msg': 'Field requi"
+  },
+  {
+   "route": "POST /api/login",
+   "cid": null,
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/login",
+   "cid": null,
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'kind'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'kind'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'kind'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/signoff",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'card_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'card_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'card_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/eligibility",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/fix",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/guide",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'field'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'field'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'field'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/edit",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'original'], 'msg': 'Field requi"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'original'], 'msg': 'Field requi"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'original'], 'msg': 'Field requi"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/apply",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'code'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "{'days': 'abc', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "{'days': 3.7, 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "{'extra': [{}], 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'extra', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c2",
+   "body": "{'extra': 'x', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'extra'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'code'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "{'days': 'abc', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "{'days': 3.7, 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "{'extra': [{}], 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'extra', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "nope",
+   "body": "{'extra': 'x', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'extra'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'code'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "{'days': 'abc', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "{'days': 3.7, 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "{'extra': [{}], 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'extra', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/package",
+   "cid": "c9",
+   "body": "{'extra': 'x', 'code': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'extra'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'name'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/documents/{did}",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/notes",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'extra_days': 'abc', 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'extra_days'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'extra_days': 3.7, 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'extra_days'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'bed_to': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': '', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c2",
+   "body": "{'add_code': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "nope",
+   "body": "{'extra_days': 'abc', 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'extra_days'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "nope",
+   "body": "{'extra_days': 3.7, 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'extra_days'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c9",
+   "body": "{'extra_days': 'abc', 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'extra_days'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/enhancement",
+   "cid": "c9",
+   "body": "{'extra_days': 3.7, 'text': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'extra_days'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'date': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': '', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'surgery_date': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': '', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'stage': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': '', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'event_date': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': '', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': ' ', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': '<script>alert(1)</script>', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': '😀🙏 నమస్తే नमस्ते', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': \"' OR 1=1 --\", 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': '\\x00\\n\\t', 'text': 'hello'}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c2",
+   "body": "{'destination': 'null', 'text': 'hello'}",
+   "problem": "HTTP 500"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "crash ReadError"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/discharge",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/query/reply",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c2",
+   "body": "{'bill_amount': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'bill_amount'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c2",
+   "body": "{'bill_amount': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'bill_amount'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "nope",
+   "body": "{'bill_amount': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'bill_amount'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "nope",
+   "body": "{'bill_amount': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'bill_amount'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c9",
+   "body": "{'bill_amount': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'bill_amount'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/claim",
+   "cid": "c9",
+   "body": "{'bill_amount': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'bill_amount'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/review",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'action'], 'msg': 'Field require"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/send",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'sum_insured': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'sum_insured'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'sum_insured': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'sum_insured'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'balance_si': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'balance_si'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'balance_si': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'balance_si'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'room_limit': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_limit'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'room_limit': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_limit'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'room_rate': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_rate'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'room_rate': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_rate'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'copay_pct': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'copay_pct'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'copay_pct': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'copay_pct'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'stay_hours': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'stay_hours'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c2",
+   "body": "{'stay_hours': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'stay_hours'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'sum_insured': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'sum_insured'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'sum_insured': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'sum_insured'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'balance_si': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'balance_si'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'balance_si': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'balance_si'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'room_limit': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_limit'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'room_limit': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_limit'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'room_rate': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_rate'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'room_rate': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_rate'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'copay_pct': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'copay_pct'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'copay_pct': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'copay_pct'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'stay_hours': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'stay_hours'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "nope",
+   "body": "{'stay_hours': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'stay_hours'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'sum_insured': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'sum_insured'], 'msg': 'Inpu"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'sum_insured': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'sum_insured'], 'msg': 'I"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'balance_si': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'balance_si'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'balance_si': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'balance_si'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'room_limit': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_limit'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'room_limit': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_limit'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'room_rate': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'room_rate'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'room_rate': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'room_rate'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'copay_pct': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'copay_pct'], 'msg': 'Input "
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'copay_pct': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'copay_pct'], 'msg': 'Inp"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'stay_hours': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'stay_hours'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/terms",
+   "cid": "c9",
+   "body": "{'stay_hours': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'stay_hours'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/collect",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'items'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': ''}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': ' '}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': '<script>alert(1)</script>'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': '😀🙏 నమస్తే नमस्ते'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': \"' OR 1=1 --\"}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': '\\x00\\n\\t'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'items': 'null'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'non_payable': [], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'non_payable': [{}], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'non_payable': 'x', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'days': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c2",
+   "body": "{'room_rate': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'items'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': ''}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': ' '}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': '<script>alert(1)</script>'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': '😀🙏 నమస్తే नमस्ते'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': \"' OR 1=1 --\"}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': '\\x00\\n\\t'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'items': 'null'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'non_payable': [], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'non_payable': [{}], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'non_payable': 'x', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'days': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "nope",
+   "body": "{'room_rate': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'items'], 'msg': 'Field required"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': ''}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': ' '}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': 'xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': '<script>alert(1)</script>'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': '😀🙏 నమస్తే नमस्ते'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': \"' OR 1=1 --\"}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': '\\x00\\n\\t'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'items': 'null'}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'non_payable': [], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'non_payable': [{}], 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'non_payable': 'x', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'days': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': -1, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': 0, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': 1000000000000, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': 'abc', 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': None, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/tpa/bill",
+   "cid": "c9",
+   "body": "{'room_rate': 3.7, 'items': None}",
+   "problem": "unclear 422: {'detail': [{'type': 'dict_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/rounds/split",
+   "cid": null,
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'text'], 'msg': 'Field required'"
+  },
+  {
+   "route": "POST /api/rounds/split",
+   "cid": null,
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/rounds/split",
+   "cid": null,
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/rounds/save",
+   "cid": null,
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'segments'], 'msg': 'Field requi"
+  },
+  {
+   "route": "POST /api/rounds/save",
+   "cid": null,
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/rounds/save",
+   "cid": null,
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/rounds/save",
+   "cid": null,
+   "body": "{'segments': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'segments', 0, 'case_id'], 'msg'"
+  },
+  {
+   "route": "POST /api/rounds/save",
+   "cid": null,
+   "body": "{'segments': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'segments'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/cancel",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/preauth/cancel",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c2",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "nope",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/resubmit",
+   "cid": "c9",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c2",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "nope",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "{'days': 'abc'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'days'], 'msg': 'Input shoul"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception",
+   "cid": "c9",
+   "body": "{'days': 3.7}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'days'], 'msg': 'Input sh"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/exception/decide",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'item_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{'qty': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'qty'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{'qty': None, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_type', 'loc': ['body', 'qty'], 'msg': 'Input should be"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{'qty': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'qty'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{'unit_price': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'unit_price'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c2",
+   "body": "{'unit_price': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'unit_price'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'item_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{'qty': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'qty'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{'qty': None, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_type', 'loc': ['body', 'qty'], 'msg': 'Input should be"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{'qty': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'qty'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{'unit_price': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'unit_price'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "nope",
+   "body": "{'unit_price': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'unit_price'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{}",
+   "problem": "unclear 422: {'detail': [{'type': 'missing', 'loc': ['body', 'item_id'], 'msg': 'Field requir"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{'qty': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'qty'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{'qty': None, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_type', 'loc': ['body', 'qty'], 'msg': 'Input should be"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{'qty': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'qty'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{'unit_price': 'abc', 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_parsing', 'loc': ['body', 'unit_price'], 'msg': 'Input"
+  },
+  {
+   "route": "POST /api/cases/{cid}/implants",
+   "cid": "c9",
+   "body": "{'unit_price': 3.7, 'item_id': 'hello'}",
+   "problem": "unclear 422: {'detail': [{'type': 'int_from_float', 'loc': ['body', 'unit_price'], 'msg': 'In"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c2",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c2",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "nope",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "nope",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c9",
+   "body": "{'codes': [{}]}",
+   "problem": "unclear 422: {'detail': [{'type': 'string_type', 'loc': ['body', 'codes', 0], 'msg': 'Input s"
+  },
+  {
+   "route": "POST /api/cases/{cid}/sessions",
+   "cid": "c9",
+   "body": "{'codes': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'codes'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c2",
+   "body": "{'items': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "nope",
+   "body": "{'items': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/drg",
+   "cid": "c9",
+   "body": "{'items': 'x'}",
+   "problem": "unclear 422: {'detail': [{'type': 'list_type', 'loc': ['body', 'items'], 'msg': 'Input should"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/arbitration/decide",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "c2",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "c2",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "nope",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "nope",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "c9",
+   "body": "[]",
+   "problem": "unclear 422: {'detail': [{'type': 'model_attributes_type', 'loc': ['body'], 'msg': 'Input sho"
+  },
+  {
+   "route": "POST /api/cases/{cid}/close",
+   "cid": "c9",
+   "body": "notjson",
+   "problem": "unclear 422: {'detail': [{'type': 'json_invalid', 'loc': ['body', 0], 'msg': 'JSON decode err"
+  }
+ ],
+ "fuzz_by_kind": {
+  "unclear": 426,
+  "HTTP": 28,
+  "crash": 28
+ },
+ "double_clicks": [
+  {
+   "scenario": "rounds save",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": false,
+   "problems": [
+    "count 2→4 (duplicate)"
+   ]
+  },
+  {
+   "scenario": "enhancement",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "note",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "send query reply",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "upload",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "register",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": false,
+   "problems": [
+    "count 0→2 (duplicate)"
+   ]
+  },
+  {
+   "scenario": "sign-off",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "cancel registration",
+   "statuses": [
+    200,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "undo",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "reset",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "reset_s": 0.04,
+ "elapsed_s": 9.7
+}

@@ -1,0 +1,179 @@
+{
+ "base": "http://localhost:3400",
+ "set": "heldout",
+ "dictation": [
+  {
+   "id": "h01",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h02",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h03",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h04",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h05",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h06",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "dx ''∌gastroenteritis"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h07",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": false,
+   "fails": [
+    "age None≠33",
+    "pulse None≠110"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h08",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h09",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h10",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h11",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h12",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": false,
+   "fails": [
+    "assigned ['c1']≠['c1', 'c2']"
+   ],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h13",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "h14",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "h15",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "h16",
+   "cat": "empty",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  }
+ ],
+ "dictation_pass": 12,
+ "dictation_total": 16,
+ "crashes": 0,
+ "by_cat": {
+  "abbrev": "0/1",
+  "correction": "3/3",
+  "empty": "1/1",
+  "filler": "1/1",
+  "half": "1/1",
+  "irrelevant": "1/1",
+  "mixed": "3/3",
+  "numwords": "1/2",
+  "order": "0/1",
+  "two": "0/1",
+  "typo": "1/1"
+ },
+ "latency_p50_s": 0.01,
+ "latency_max_s": 0.01,
+ "reset_s": 0.05,
+ "elapsed_s": 0.4
+}

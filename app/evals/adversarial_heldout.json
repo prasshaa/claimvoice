@@ -1,0 +1,196 @@
+{
+ "about": "Held-out adversarial set: written together with the dev set on 12 Dec 2026, never looked at while fixing; reported separately.",
+ "items": [
+  {
+   "id": "h01",
+   "cat": "order",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "ward 3 days. typhoid. 33 male. widal positive. fever since 6 days. pulse 98",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "typhoid",
+    "los": 3,
+    "pulse": 98
+   }
+  },
+  {
+   "id": "h02",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "32 no sorry 33 year old male, dengue NS1 positive, platelets 70000, ward 3 days",
+   "expect": {
+    "age": 33,
+    "dx": "dengue"
+   }
+  },
+  {
+   "id": "h03",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "ICU, no wait, general ward, gastroenteritis, 33 year old male, 2 days",
+   "expect": {
+    "room": "ward",
+    "dx": "gastroenteritis"
+   }
+  },
+  {
+   "id": "h04",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "teen din se bukhar, 33 saal ka ladka, dengue positive, platelets 40000, ward 3 din",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "dengue",
+    "los": 3
+   }
+  },
+  {
+   "id": "h05",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 years abbayi, daggu, aayasam, SpO2 89, pneumonia, ward 3 rojulu",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "pneumonia",
+    "spo2": 89
+   }
+  },
+  {
+   "id": "h06",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33M c/o loose stools x2d, AGE, mod dehyd, IVF, ward x2d",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "gastroenteritis",
+    "los": 2
+   }
+  },
+  {
+   "id": "h07",
+   "cat": "numwords",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "thirty three year old male, pneumonia, SpO2 ninety two, pulse one hundred and ten, ward for four days",
+   "expect": {
+    "age": 33,
+    "dx": "pneumonia",
+    "los": 4,
+    "pulse": 110
+   }
+  },
+  {
+   "id": "h08",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male, dengue haemorhagic, platelets 20000, HDU 3 days",
+   "expect": {
+    "age": 33,
+    "dx": "dengue"
+   }
+  },
+  {
+   "id": "h09",
+   "cat": "filler",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "so uh the patient uh is a uh 33 year old um male with typhoid basically, widal positive, ward four days",
+   "expect": {
+    "age": 33,
+    "dx": "typhoid",
+    "los": 4
+   }
+  },
+  {
+   "id": "h10",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "what time is the canteen open",
+   "expect": {
+    "graceful": true,
+    "no_dx": true
+   }
+  },
+  {
+   "id": "h11",
+   "cat": "half",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "DKA. sugar 600. HDU. 3 days.",
+   "expect": {
+    "dx": "ketoacidosis",
+    "los": 3
+   }
+  },
+  {
+   "id": "h12",
+   "cat": "two",
+   "kind": "rounds",
+   "text": "bed 12 sugar better, bed 9 oxygen weaned",
+   "expect": {
+    "cases": [
+     "c1",
+     "c2"
+    ]
+   }
+  },
+  {
+   "id": "h13",
+   "cat": "correction",
+   "kind": "rounds",
+   "text": "bed 9, no wait, bed 12, Lakshmi, sugar 180",
+   "expect": {
+    "cases": [
+     "c1"
+    ],
+    "n": 1
+   }
+  },
+  {
+   "id": "h14",
+   "cat": "mixed",
+   "kind": "rounds",
+   "text": "Venkat garu oxygen taggindi, taruvata Ramesh platelets normal",
+   "expect": {
+    "cases": [
+     "c2",
+     "c3"
+    ]
+   }
+  },
+  {
+   "id": "h15",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "case": "c2",
+   "text": "needs two more days, SpO2 ninety",
+   "expect": {
+    "days": 2
+   }
+  },
+  {
+   "id": "h16",
+   "cat": "empty",
+   "kind": "query",
+   "case": "c5",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  }
+ ]
+}

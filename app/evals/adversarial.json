@@ -1,0 +1,809 @@
+{
+ "about": "Adversarial / fuzz dictation set (dev). Written on 12 Dec 2026 before any fix; expectations are what a clinician means, not what the parser does.",
+ "items": [
+  {
+   "id": "a01",
+   "cat": "order",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "plan IV fluids and ondansetron. general ward 2 days. loose motions and vomiting since one day. he is 33, male. BP 100/60 pulse 108.",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "gastroenteritis",
+    "los": 2,
+    "pulse": 108
+   }
+  },
+  {
+   "id": "a02",
+   "cat": "order",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "pulse 120 BP 90/60 SpO2 96, platelets forty thousand, dengue NS1 positive, fever 4 days, 33 year old man, ward 3 days",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "dengue",
+    "pkg": [
+     "MG004A"
+    ],
+    "los": 3,
+    "pulse": 120
+   }
+  },
+  {
+   "id": "a03",
+   "cat": "half",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "fever since... since 5 days. typhoid. widal positive. 33 M. ward. 4 days stay",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "typhoid",
+    "pkg": [
+     "MG006A"
+    ],
+    "los": 4
+   }
+  },
+  {
+   "id": "a04",
+   "cat": "half",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "known diabetic. sugar 480. ketones. drowsy. ABG pH 7.1. HDU",
+   "expect": {
+    "dx": "ketoacidosis",
+    "pkg": [
+     "MG059A"
+    ],
+    "room": "hdu"
+   }
+  },
+  {
+   "id": "a05",
+   "cat": "half",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "appendicitis, RIF pain, USG inflamed appendix, lap appy tomorrow",
+   "expect": {
+    "dx": "appendicitis",
+    "pkg": [
+     "SG017B"
+    ]
+   }
+  },
+  {
+   "id": "a06",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male, fever 3 days, no wait, 5 days, dengue NS1 positive, platelets 60000, ward 3 days",
+   "expect": {
+    "age": 33,
+    "dx": "dengue"
+   }
+  },
+  {
+   "id": "a07",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "45 year old male, sorry, 35 year old male, typhoid fever, widal positive, ward 4 days",
+   "expect": {
+    "age": 35,
+    "sex": "M",
+    "dx": "typhoid",
+    "los": 4
+   }
+  },
+  {
+   "id": "a08",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "stay 3 days no wait make that 5 days, pneumonia, crepts right base, SpO2 91, 33 male",
+   "expect": {
+    "los": 5,
+    "dx": "pneumonia"
+   }
+  },
+  {
+   "id": "a09",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "keep in general ward, no wait, HDU, severe pneumonia, SpO2 86 on room air, 33 male, 3 days",
+   "expect": {
+    "room": "hdu",
+    "dx": "pneumonia",
+    "los": 3
+   }
+  },
+  {
+   "id": "a10",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "BP 140/90 correction BP 110/70, pulse 96, gastroenteritis, 33 male, ward 2 days",
+   "expect": {
+    "bp": "110/70",
+    "pulse": 96,
+    "dx": "gastroenteritis"
+   }
+  },
+  {
+   "id": "a11",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "pulse 88 I mean 118, 33 year old male, dengue, platelets 50000, ward 3 days",
+   "expect": {
+    "pulse": 118,
+    "dx": "dengue"
+   }
+  },
+  {
+   "id": "a12",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "age 30 nahi nahi 33 saal, aadmi, bukhar 5 din se, typhoid, widal positive, ward 4 din",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "typhoid"
+   }
+  },
+  {
+   "id": "a13",
+   "cat": "correction",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "38 kaadu 33 years, abbayi, jwaram 4 rojulu nundi, dengue NS1 positive, ward 3 days",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "dengue"
+   }
+  },
+  {
+   "id": "a14",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 saal ka aadmi, dast aur ulti ek din se, BP 100/60, pulse 110, ward mein 2 din rakhna hai",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "gastroenteritis",
+    "los": 2,
+    "pulse": 110
+   }
+  },
+  {
+   "id": "a15",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "54 saal ki aurat, sugar bahut high 450, ketones positive, behosh jaisi, ICU mein rakhna hai teen din",
+   "expect": {
+    "age": 54,
+    "sex": "F",
+    "dx": "ketoacidosis",
+    "los": 3
+   }
+  },
+  {
+   "id": "a16",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 years abbayi, kadupu noppi, vanthulu, USG appendicitis, lap appendicectomy plan",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "appendicitis",
+    "pkg": [
+     "SG017B"
+    ]
+   }
+  },
+  {
+   "id": "a17",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "pesheint ki age 33, male, saans phool rahi hai, khansi, pneumonia, SpO2 90, ward 3 din",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "pneumonia",
+    "spo2": 90
+   }
+  },
+  {
+   "id": "a18",
+   "cat": "mixed",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "54 endlu ammayi, jwaram, platelets 30000, dengue, ward lo 3 rojulu",
+   "expect": {
+    "age": 54,
+    "sex": "F",
+    "dx": "dengue",
+    "los": 3
+   }
+  },
+  {
+   "id": "a19",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33M k/c/o DM HTN, c/o fever x5d, widal +ve, imp: enteric fever, adv ward x4d",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "typhoid",
+    "pkg": [
+     "MG006A"
+    ]
+   }
+  },
+  {
+   "id": "a20",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "54F, T2DM, RBS 512, ketones 3+, ABG pH 7.08 HCO3 8, dx DKA, HDU x3d",
+   "expect": {
+    "age": 54,
+    "sex": "F",
+    "dx": "ketoacidosis",
+    "los": 3,
+    "room": "hdu"
+   }
+  },
+  {
+   "id": "a21",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33/M c/o SOB x2d, SpO2 88 on RA, CXR RLL consolidation, imp severe pneumonia, HDU",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "pneumonia",
+    "spo2": 88
+   }
+  },
+  {
+   "id": "a22",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 yo M, AGE w/ mod dehydration, Na 130, IVF + ondansetron, ward 2d",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "gastroenteritis",
+    "los": 2
+   }
+  },
+  {
+   "id": "a23",
+   "cat": "filler",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "uh so basically umm this is a 33 year old male uh with uh fever for like five days you know and uh the widal is positive so typhoid uh ward for four days",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "typhoid",
+    "los": 4
+   }
+  },
+  {
+   "id": "a24",
+   "cat": "filler",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "okay okay so haan accha patient is 33, male, matlab loose motions loose motions since 1 day, gastroenteritis, ward, 2 days",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "gastroenteritis"
+   }
+  },
+  {
+   "id": "a25",
+   "cat": "numwords",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "thirty three year old male, fever five days, dengue, platelets forty five thousand, BP one ten by seventy, pulse one hundred, ward three days",
+   "expect": {
+    "age": 33,
+    "dx": "dengue",
+    "los": 3,
+    "pulse": 100,
+    "bp": "110/70"
+   }
+  },
+  {
+   "id": "a26",
+   "cat": "numwords",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "fifty four year old female diabetic ketoacidosis sugar four hundred eighty ketones positive HDU for three days",
+   "expect": {
+    "age": 54,
+    "sex": "F",
+    "dx": "ketoacidosis",
+    "los": 3
+   }
+  },
+  {
+   "id": "a27",
+   "cat": "numwords",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "thirty three male, typhoid, stay of four days in general ward, pulse ninety two",
+   "expect": {
+    "age": 33,
+    "dx": "typhoid",
+    "los": 4,
+    "pulse": 92
+   }
+  },
+  {
+   "id": "a28",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male with dengu fever, platlets 40000, NS1 positve, ward 3 days",
+   "expect": {
+    "age": 33,
+    "dx": "dengue",
+    "pkg": [
+     "MG004A"
+    ]
+   }
+  },
+  {
+   "id": "a29",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old mail, pnemonia, crepitations, SpO2 92, ward 3 days",
+   "expect": {
+    "age": 33,
+    "sex": "M",
+    "dx": "pneumonia"
+   }
+  },
+  {
+   "id": "a30",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c1",
+   "text": "54 year old female, diabetic keto acidosis, glucose 500, keytones positive, HDU 3 days",
+   "expect": {
+    "age": 54,
+    "dx": "ketoacidosis",
+    "pkg": [
+     "MG059A"
+    ]
+   }
+  },
+  {
+   "id": "a31",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male, acute apendicitis, lap apendectomy planned",
+   "expect": {
+    "age": 33,
+    "dx": "appendicitis",
+    "pkg": [
+     "SG017B"
+    ]
+   }
+  },
+  {
+   "id": "a32",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male, tyfoid fever, widal positive, ward 4 days",
+   "expect": {
+    "age": 33,
+    "dx": "typhoid"
+   }
+  },
+  {
+   "id": "a33",
+   "cat": "typo",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 yr old male gastro enteritis with dehydration, ward 2 days",
+   "expect": {
+    "age": 33,
+    "dx": "gastroenteritis"
+   }
+  },
+  {
+   "id": "a34",
+   "cat": "empty",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "a35",
+   "cat": "empty",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "   \n\t  ",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "a36",
+   "cat": "empty",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "...",
+   "expect": {
+    "graceful": true
+   }
+  },
+  {
+   "id": "a37",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "remind me to call the pharmacy about the stock order after lunch",
+   "expect": {
+    "graceful": true,
+    "no_dx": true
+   }
+  },
+  {
+   "id": "a38",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "testing testing one two three is this thing on",
+   "expect": {
+    "graceful": true,
+    "no_dx": true
+   }
+  },
+  {
+   "id": "a39",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "🙂🙂 👍",
+   "expect": {
+    "graceful": true,
+    "no_dx": true
+   }
+  },
+  {
+   "id": "a40",
+   "cat": "long",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "So this is a 33 year old male who came in yesterday evening, the family says he has had fever for about five days, on and off, initially they thought it was just viral, they took paracetamol from the local medical shop, then he developed body pains and retro-orbital pain, and today morning there was some gum bleeding, so they brought him. On examination he is conscious, BP 100/70, pulse 112, SpO2 97 on room air. Platelets came 28000, NS1 positive, haematocrit 46. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids, platelet monitoring twice daily, keep in ward for 3 days. So this is a 33 year old male who came in yesterday evening, the family says he has had fever for about five days, on and off, initially they thought it was just viral, they took paracetamol from the local medical shop, then he developed body pains and retro-orbital pain, and today morning there was some gum bleeding, so they brought him. On examination he is conscious, BP 100/70, pulse 112, SpO2 97 on room air. Platelets came 28000, NS1 positive, haematocrit 46. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids, platelet monitoring twice daily, keep in ward for 3 days. So this is a 33 year old male who came in yesterday evening, the family says he has had fever for about five days, on and off, initially they thought it was just viral, they took paracetamol from the local medical shop, then he developed body pains and retro-orbital pain, and today morning there was some gum bleeding, so they brought him. On examination he is conscious, BP 100/70, pulse 112, SpO2 97 on room air. Platelets came 28000, NS1 positive, haematocrit 46. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids, platelet monitoring twice daily, keep in ward for 3 days. So this is a 33 year old male who came in yesterday evening, the family says he has had fever for about five days, on and off, initially they thought it was just viral, they took paracetamol from the local medical shop, then he developed body pains and retro-orbital pain, and today morning there was some gum bleeding, so they brought him. On examination he is conscious, BP 100/70, pulse 112, SpO2 97 on room air. Platelets came 28000, NS1 positive, haematocrit 46. Diagnosis dengue fever with thrombocytopenia. Plan IV fluids, platelet monitoring twice daily, keep in ward for 3 days. ",
+   "expect": {
+    "age": 33,
+    "dx": "dengue",
+    "los": 3,
+    "pulse": 112
+   }
+  },
+  {
+   "id": "a41",
+   "cat": "long",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever fever ",
+   "expect": {
+    "graceful": true
+   }
+  },
+  {
+   "id": "a42",
+   "cat": "two",
+   "kind": "preauth",
+   "case": "c4",
+   "text": "33 year old male gastroenteritis ward 2 days and also bed 9 needs oxygen",
+   "expect": {
+    "age": 33,
+    "dx": "gastroenteritis"
+   }
+  },
+  {
+   "id": "r01",
+   "cat": "two",
+   "kind": "rounds",
+   "text": "bed 4 platelets one lakh twenty thousand afebrile, plan discharge tomorrow, bed 2 loose motions better, continue IV fluids",
+   "expect": {
+    "cases": [
+     "c3",
+     "c4"
+    ]
+   }
+  },
+  {
+   "id": "r02",
+   "cat": "correction",
+   "kind": "rounds",
+   "text": "bed 4 no wait bed 2, Suresh, loose motions settled, tolerating orally",
+   "expect": {
+    "cases": [
+     "c4"
+    ],
+    "n": 1
+   }
+  },
+  {
+   "id": "r03",
+   "cat": "correction",
+   "kind": "rounds",
+   "text": "Lakshmi, sorry I mean Ramesh, platelets 1.2 lakh, discharge tomorrow",
+   "expect": {
+    "cases": [
+     "c3"
+    ],
+    "n": 1
+   }
+  },
+  {
+   "id": "r04",
+   "cat": "order",
+   "kind": "rounds",
+   "text": "sugar 220 now, ketones negative, shift to ward, this is Lakshmi. Next. SpO2 94, CRP falling, this is Venkat",
+   "expect": {
+    "cases": [
+     "c1",
+     "c2"
+    ]
+   }
+  },
+  {
+   "id": "r05",
+   "cat": "mixed",
+   "kind": "rounds",
+   "text": "bed 12 Lakshmi ji sugar control ho raha hai, agla patient bed 9 Venkat oxygen kam kar diya",
+   "expect": {
+    "cases": [
+     "c1",
+     "c2"
+    ]
+   }
+  },
+  {
+   "id": "r06",
+   "cat": "mixed",
+   "kind": "rounds",
+   "text": "bed 4 Ramesh garu platelets perigayi, taruvata patient bed 2 Suresh motions taggayi",
+   "expect": {
+    "cases": [
+     "c3",
+     "c4"
+    ]
+   }
+  },
+  {
+   "id": "r07",
+   "cat": "filler",
+   "kind": "rounds",
+   "text": "uh okay so um bed nine, uh, Venkat, uh still on oxygen, um, two litres",
+   "expect": {
+    "cases": [
+     "c2"
+    ],
+    "n": 1
+   }
+  },
+  {
+   "id": "r08",
+   "cat": "numwords",
+   "kind": "rounds",
+   "text": "bed twelve Lakshmi sugar two twenty, bed four Ramesh platelets ninety thousand",
+   "expect": {
+    "cases": [
+     "c1",
+     "c3"
+    ]
+   }
+  },
+  {
+   "id": "r09",
+   "cat": "typo",
+   "kind": "rounds",
+   "text": "bed 12 Lakshmi Devy sugar 240, bed 9 Venkat Rau SpO2 93",
+   "expect": {
+    "cases": [
+     "c1",
+     "c2"
+    ]
+   }
+  },
+  {
+   "id": "r10",
+   "cat": "empty",
+   "kind": "rounds",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "r11",
+   "cat": "irrelevant",
+   "kind": "rounds",
+   "text": "please order more gloves for the ward",
+   "expect": {
+    "graceful": true,
+    "assigned": 0
+   }
+  },
+  {
+   "id": "r12",
+   "cat": "two",
+   "kind": "rounds",
+   "text": "Ramesh and Suresh both afebrile today, continue same",
+   "expect": {
+    "graceful": true
+   }
+  },
+  {
+   "id": "r13",
+   "cat": "long",
+   "kind": "rounds",
+   "text": "bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. bed 9 Venkat Rao still on oxygen two litres SpO2 92 crepts persist CRP 64 continue antibiotics. ",
+   "expect": {
+    "cases": [
+     "c2"
+    ],
+    "graceful": true
+   }
+  },
+  {
+   "id": "r14",
+   "cat": "correction",
+   "kind": "rounds",
+   "text": "bed 2 Suresh, sodium 128, no wait 138, tolerating orally",
+   "expect": {
+    "cases": [
+     "c4"
+    ],
+    "n": 1
+   }
+  },
+  {
+   "id": "e01",
+   "cat": "mixed",
+   "kind": "enhancement",
+   "case": "c2",
+   "text": "do din aur chahiye, oxygen abhi bhi 2 litre, crepts hai, HDU continue",
+   "expect": {
+    "days": 2
+   }
+  },
+  {
+   "id": "e02",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "case": "c2",
+   "text": "needs three more days in HDU, SpO2 ninety one, CRP rising",
+   "expect": {
+    "days": 3
+   }
+  },
+  {
+   "id": "e03",
+   "cat": "correction",
+   "kind": "enhancement",
+   "case": "c2",
+   "text": "two more days, no wait, three more days, still on oxygen",
+   "expect": {
+    "days": 3
+   }
+  },
+  {
+   "id": "e04",
+   "cat": "empty",
+   "kind": "enhancement",
+   "case": "c2",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "q01",
+   "cat": "mixed",
+   "kind": "query",
+   "case": "c5",
+   "text": "ECG upload kar diya hai, trop I positive tha, CAG report attach hai",
+   "expect": {
+    "graceful": true
+   }
+  },
+  {
+   "id": "q02",
+   "cat": "empty",
+   "kind": "query",
+   "case": "c5",
+   "text": "   ",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "n01",
+   "cat": "numwords",
+   "kind": "note",
+   "case": "c2",
+   "text": "SpO2 ninety four on two litres, pulse ninety, BP one twenty by eighty",
+   "expect": {
+    "graceful": true,
+    "note_has": "94"
+   }
+  },
+  {
+   "id": "n02",
+   "cat": "empty",
+   "kind": "note",
+   "case": "c2",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  },
+  {
+   "id": "d01",
+   "cat": "mixed",
+   "kind": "discharge",
+   "case": "c2",
+   "text": "patient stable hai, oxygen band, discharge on amoxiclav for five days, follow up after one week",
+   "expect": {
+    "graceful": true
+   }
+  },
+  {
+   "id": "d02",
+   "cat": "empty",
+   "kind": "discharge",
+   "case": "c2",
+   "text": "",
+   "expect": {
+    "status": [
+     400
+    ]
+   }
+  }
+ ]
+}

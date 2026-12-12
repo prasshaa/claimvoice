@@ -1,0 +1,972 @@
+{
+ "base": "http://localhost:3400",
+ "set": "dev",
+ "dictation": [
+  {
+   "id": "a01",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a02",
+   "cat": "order",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a03",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a04",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a05",
+   "cat": "half",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a06",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a07",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a08",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a09",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a10",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a11",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a12",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a13",
+   "cat": "correction",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a14",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a15",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a16",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a17",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a18",
+   "cat": "mixed",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a19",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a20",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a21",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a22",
+   "cat": "abbrev",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a23",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a24",
+   "cat": "filler",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a25",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a26",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a27",
+   "cat": "numwords",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a28",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a29",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a30",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a31",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a32",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a33",
+   "cat": "typo",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a34",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "a35",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "a36",
+   "cat": "empty",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a37",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a38",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a39",
+   "cat": "irrelevant",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "a40",
+   "cat": "long",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.05
+  },
+  {
+   "id": "a41",
+   "cat": "long",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.06
+  },
+  {
+   "id": "a42",
+   "cat": "two",
+   "kind": "preauth",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r01",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r02",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r03",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r04",
+   "cat": "order",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r05",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r06",
+   "cat": "mixed",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r07",
+   "cat": "filler",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r08",
+   "cat": "numwords",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r09",
+   "cat": "typo",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r10",
+   "cat": "empty",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "r11",
+   "cat": "irrelevant",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "r12",
+   "cat": "two",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "r13",
+   "cat": "long",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.07
+  },
+  {
+   "id": "r14",
+   "cat": "correction",
+   "kind": "rounds",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.0
+  },
+  {
+   "id": "e01",
+   "cat": "mixed",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e02",
+   "cat": "numwords",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e03",
+   "cat": "correction",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "e04",
+   "cat": "empty",
+   "kind": "enhancement",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "q01",
+   "cat": "mixed",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "q02",
+   "cat": "empty",
+   "kind": "query",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "n01",
+   "cat": "numwords",
+   "kind": "note",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "n02",
+   "cat": "empty",
+   "kind": "note",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  },
+  {
+   "id": "d01",
+   "cat": "mixed",
+   "kind": "discharge",
+   "ok": true,
+   "fails": [],
+   "status": 200,
+   "s": 0.01
+  },
+  {
+   "id": "d02",
+   "cat": "empty",
+   "kind": "discharge",
+   "ok": true,
+   "fails": [],
+   "status": 400,
+   "s": 0.0
+  }
+ ],
+ "dictation_pass": 66,
+ "dictation_total": 66,
+ "crashes": 0,
+ "by_cat": {
+  "abbrev": "4/4",
+  "correction": "12/12",
+  "empty": "8/8",
+  "filler": "3/3",
+  "half": "3/3",
+  "irrelevant": "4/4",
+  "long": "3/3",
+  "mixed": "10/10",
+  "numwords": "6/6",
+  "order": "3/3",
+  "two": "3/3",
+  "typo": "7/7"
+ },
+ "latency_p50_s": 0.01,
+ "latency_max_s": 0.07,
+ "commands_pass": 42,
+ "commands_total": 42,
+ "commands": [
+  {
+   "id": "k01",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k02",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k03",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k04",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k05",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k06",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k07",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k08",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k09",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k10",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k11",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k12",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k13",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k14",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k15",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k16",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k17",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k18",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k19",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k20",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k21",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k22",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k23",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k24",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k25",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k26",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k27",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k28",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k29",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k30",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k31",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k32",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k33",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k34",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k35",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k36",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k37",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k38",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k39",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k40",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k41",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  },
+  {
+   "id": "k42",
+   "ok": true,
+   "fails": [],
+   "engine": "rules"
+  }
+ ],
+ "fuzz_requests": 2508,
+ "fuzz_problems": [],
+ "fuzz_by_kind": {},
+ "double_clicks": [
+  {
+   "scenario": "rounds save",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "enhancement",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "note",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "send query reply",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "upload",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "register",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "sign-off",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "cancel registration",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "undo",
+   "statuses": [
+    409,
+    409
+   ],
+   "ok": true,
+   "problems": []
+  },
+  {
+   "scenario": "reset",
+   "statuses": [
+    200,
+    200
+   ],
+   "ok": true,
+   "problems": []
+  }
+ ],
+ "reset_s": 0.06,
+ "elapsed_s": 11.5
+}

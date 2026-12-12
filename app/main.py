@@ -7,10 +7,16 @@ import io
 import json
 import logging
 import os
+import asyncio
+import datetime as dt
+import hashlib
 import re
+import time
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from pydantic import Field
 from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -38,6 +44,40 @@ def _blocked(_: Request, e: Blocked):
 
 
 OPEN_API = {"/api/login", "/api/logout", "/api/session", "/api/demo-users"}
+FIELD_NAMES = {"text": "the dictation", "age": "age", "days": "days", "extra_days": "extra days", "bill_amount": "bill amount", "qty": "quantity",
+               "unit_price": "price", "copay_pct": "co-pay %", "room_rate": "room rate", "sum_insured": "sum insured", "balance_si": "balance",
+               "room_limit": "room-rent limit", "stay_hours": "stay hours", "codes": "packages", "segments": "rounds parts", "items": "items"}
+
+
+@app.exception_handler(RequestValidationError)
+def _invalid(_: Request, e: RequestValidationError):
+    """Form errors as one plain sentence (the UI shows it as is), never a JSON list."""
+    parts = []
+    for err in e.errors()[:4]:
+        loc = [str(x) for x in err.get("loc", []) if x not in ("body",)]
+        name = FIELD_NAMES.get(loc[-1], loc[-1].replace("_", " ")) if loc and not loc[-1].isdigit() else "the form"
+        t = err.get("type", "")
+        if t in ("missing",):
+            parts.append(f"{name} is missing")
+        elif "int" in t or "float" in t or "number" in t:
+            parts.append(f"{name} must be a number")
+        elif "greater" in t or "less" in t:
+            parts.append(f"{name} is out of range ({err.get('msg', '').lower().replace('input should be ', '')})")
+        elif "too_long" in t:
+            parts.append(f"{name} is too long")
+        elif "json" in t or name == "the form":
+            parts.append("the form could not be read")
+        else:
+            parts.append(f"{name}: {err.get('msg', 'not understood').lower()}")
+    return JSONResponse({"detail": "Couldn't use this: " + "; ".join(dict.fromkeys(parts)) + ". Nothing was saved."}, status_code=422)
+
+
+# Double-click guard: the same POST from the same user with the same body within a few seconds is answered once.
+# The second request waits for the first and gets the same answer (marked X-Replayed), so nothing is done twice.
+_NO_DEDUPE = ("/guide", "/rounds/split", "/api/command", "/api/login", "/api/logout", "/api/structure", "/api/demo/reset")
+_recent: dict[str, tuple[float, int, bytes]] = {}
+_inflight: dict[str, asyncio.Event] = {}
+DEDUPE_S = 4.0
 
 
 @app.middleware("http")
@@ -48,9 +88,49 @@ async def _session(request: Request, call_next):
         tok = h[7:].strip()
     request.state.user = auth.lookup(tok)
     request.state.token = tok
-    if request.url.path.startswith("/api/") and request.url.path not in OPEN_API and not request.state.user:
+    path = request.url.path
+    if path.startswith("/api/") and path not in OPEN_API and not request.state.user:
         return JSONResponse({"detail": "Please log in."}, status_code=401)
-    return await call_next(request)
+    key = None
+    if request.method in ("POST", "DELETE") and path.startswith("/api/") and not path.endswith(_NO_DEDUPE) and not any(x in path for x in _NO_DEDUPE):
+        body = await request.body()
+        key = hashlib.sha256(f"{tok}|{request.method}|{path}|".encode() + body).hexdigest()
+        now = time.time()
+        for k in [k for k, v in _recent.items() if now - v[0] > DEDUPE_S]:
+            _recent.pop(k, None)
+        if key in _inflight:
+            await _inflight[key].wait()
+        if key in _recent:
+            _, st, content = _recent[key]
+            return Response(content, status_code=st, media_type="application/json", headers={"X-Replayed": "1"})
+        _inflight[key] = asyncio.Event()
+    try:
+        resp = await call_next(request)
+        if key and resp.headers.get("content-type", "").startswith("application/json"):
+            content = b"".join([chunk async for chunk in resp.body_iterator])
+            if resp.status_code < 300:   # only a success is replayed; after an error the user may fix something and retry
+                _recent[key] = (time.time(), resp.status_code, content)
+            hdrs = {k: v for k, v in resp.headers.items() if k.lower() not in ("content-length",)}
+            resp = Response(content, status_code=resp.status_code, headers=hdrs, media_type="application/json")
+        return resp
+    except Exception as e:  # noqa: BLE001  never a bare 500 page: a sentence and a way forward
+        log.exception("Unhandled error on %s %s", request.method, path)
+        return JSONResponse({"detail": f"Something went wrong on our side ({type(e).__name__}). This step was not saved; the rest of the app "
+                                       "keeps working. Try again, or do this step by hand."}, status_code=500)
+    finally:
+        if key and key in _inflight:
+            _inflight.pop(key).set()
+
+
+def _date(v: str | None, label: str) -> str | None:
+    """A date/time from a form (YYYY-MM-DD or ISO date-time), or None; a plain 400 if it isn't one."""
+    if v is None or not str(v).strip():
+        return None
+    try:
+        dt.datetime.fromisoformat(str(v).strip())
+        return str(v).strip()
+    except ValueError:
+        raise HTTPException(400, f"The {label} isn't a date. Use the date picker (for example 2026-12-13).") from None
 
 
 def who(request: Request, *roles: str) -> tuple[str, str]:
@@ -75,6 +155,7 @@ def full(c: dict) -> dict:
     v = engine.view(c)
     v["tms_form"] = drafts.tms_preauth(c) if c.get("preauth") else None
     v["ai"] = llm.enabled()
+    v["ai_status"] = llm.status()
     return v
 
 
@@ -94,7 +175,7 @@ def healthz():
 
 @app.get("/api/config")
 def config():
-    return {"ai": llm.enabled(), "model": llm.model_name(),
+    return {"ai": llm.enabled(), "model": llm.model_name(), "ai_status": llm.status(),
             "scheme": {k: PMJAY[k] for k in ("name", "state", "max_preauth_queries", "max_claim_queries", "enhancement_max_days", "post_discharge_med_days", "review_threshold_pct")}
             | {"deadlines": {k: v["label"] for k, v in PMJAY["deadlines"].items()}, "private": {k: v["label"] for k, v in PRIVATE["deadlines"].items()}},
             "packages": P.public_list(), "bed_labels": P.BED_LABELS, "bed_rates": P.BED_RATES, "standard_queries": STANDARD_QUERIES,
@@ -102,6 +183,76 @@ def config():
             "doctors": seed.DOCTORS, "samples": {"rounds": seed.ROUNDS_SAMPLE, "discharge": seed.DISCHARGE_SAMPLE, "query": seed.QUERY_REPLY_SAMPLE,
                                                   "enhancement": seed.ENHANCEMENT_SAMPLE, "review": seed.REVIEW_SAMPLE},
             "hospital": exports.HOSPITAL}
+
+
+class CommandIn(BaseModel):
+    text: str = Field(default="", max_length=5000)
+    route: str = ""
+    case_id: str | None = None
+
+
+@app.post("/api/command")
+def command(body: CommandIn, request: Request):
+    """Voice command bar: rules first, AI only when no rule matches (and the AI is up). The UI asks before anything that changes a claim."""
+    from . import commands
+    u = request.state.user
+    role = "doctor" if u["role"] == "doctor" else "desk"
+    return commands.interpret(body.text, role, u.get("doctor_key"), {"route": body.route, "case_id": body.case_id})
+
+
+class StructIn(BaseModel):
+    kind: str = "note"
+    text: str = Field(default="", max_length=60000)
+
+
+@app.post("/api/structure")
+def structure_preview(body: StructIn):
+    """Desk dictation boxes: structure the words (dry run, nothing saved) so the user confirms before the action."""
+    from . import structure
+    return structure.structure(body.kind, body.text)
+
+
+class ActionNoteIn(BaseModel):
+    text: str = Field(default="", max_length=20000)
+    action: str = Field(default="", max_length=200)
+
+
+@app.post("/api/cases/{cid}/action-note")
+def action_note(cid: str, body: ActionNoteIn, request: Request):
+    """A dictated note attached to the action just taken (kept in the audit trail)."""
+    role, user = who(request)
+    c = load(cid)
+    if not body.text.strip():
+        raise HTTPException(400, "The note is empty.")
+    from . import structure
+    t = structure.structure("note", body.text)["text"]
+    db.audit(cid, role, user, "Note" + (f" on: {body.action[:80]}" if body.action else ""), t[:2000])
+    return full(c)
+
+
+@app.get("/api/robustness")
+def robustness():
+    f = Path(__file__).parent / "evals" / "robustness.json"
+    if not f.exists():
+        raise HTTPException(404, "No robustness run yet. Run scripts/robustness.py.")
+    return json.loads(f.read_text())
+
+
+@app.get("/api/voice-coverage")
+def voice_coverage():
+    from . import coverage
+    return coverage.summary()
+
+
+@app.get("/api/commands")
+def command_help():
+    from . import commands
+    return {"intents": commands.INTENTS, "examples": commands.EXAMPLES}
+
+
+@app.get("/api/ai/status")
+def ai_status():
+    return llm.status()
 
 
 @app.get("/api/cases")
@@ -121,9 +272,9 @@ def case(cid: str):
 
 
 class RegisterIn(BaseModel):
-    name: str
-    age: int
-    sex: str
+    name: str = Field(max_length=120)
+    age: int = Field(ge=0, le=120)
+    sex: str = Field(max_length=10)
     bed: str = ""
     doctor: str = "rao"
     payer: str = "PM-JAY"
@@ -322,7 +473,7 @@ def fix(cid: str, body: FixIn, request: Request):
 # ---------------------------------------------------------------------------
 
 class DictIn(BaseModel):
-    text: str
+    text: str = Field(max_length=60000)
     item: str | None = None
 
 
@@ -409,7 +560,7 @@ def preauth_apply(cid: str, body: ApplyIn, request: Request):
 class PackageIn(BaseModel):
     code: str
     bed: str | None = None
-    days: int | None = None
+    days: int | None = Field(default=None, ge=1, le=90)
     extra: list[str] | None = None  # more procedures in the same OT session (multiple surgical packages)
 
 
@@ -518,8 +669,8 @@ def note(cid: str, body: DictIn, request: Request):
 
 
 class EnhIn(BaseModel):
-    text: str
-    extra_days: int | None = None
+    text: str = Field(max_length=60000)
+    extra_days: int | None = Field(default=None, ge=0, le=30)
     bed_to: str | None = None
     add_code: str | None = None
 
@@ -530,14 +681,20 @@ def enhancement(cid: str, body: EnhIn, request: Request):
     if not body.text.strip():
         raise HTTPException(400, "Say why the patient needs more days, a bed change or another procedure.")
     c = load(cid)
-    e = drafts.enhancement_dictate(c, body.text, body.extra_days, body.bed_to, body.add_code)
+    bed_to = (body.bed_to or "").strip() or None
+    add_code = (body.add_code or "").strip().upper() or None
+    if bed_to and bed_to not in P.BED_RATES:
+        raise HTTPException(400, f"Unknown bed category '{bed_to[:30]}'. Pick one of: {', '.join(P.BED_LABELS.values())}.")
+    if add_code and add_code not in P.PACKAGES:
+        raise HTTPException(400, f"Unknown package code '{add_code[:20]}'. Pick a package from the list.")
+    e = drafts.enhancement_dictate(c, body.text, body.extra_days or None, bed_to, add_code)
     c["dictations"].append({"at": db.iso(), "kind": "enhancement", "text": body.text.strip(), "role": role})
     db.audit(cid, role, user, f"Enhancement {e['id']} drafted", e["basis"] or "no change detected")
     return save(c)
 
 
 class DischargeIn(BaseModel):
-    text: str
+    text: str = Field(max_length=60000)
     type: str = "normal"
     date: str | None = None
     surgery_date: str | None = None
@@ -552,7 +709,15 @@ def discharge(cid: str, body: DischargeIn, request: Request):
     if not body.text.strip():
         raise HTTPException(400, "Dictate the hospital course first.")
     c = load(cid)
-    d = drafts.discharge_dictate(c, body.text, body.type, body.date or None, body.surgery_date or None, body.stage or None, body.event_date or None, body.destination or None)
+    dtype = (body.type or "normal").strip().lower()
+    if dtype not in {t["id"] for t in DISCHARGE_TYPES}:
+        raise HTTPException(400, "Pick the discharge type from the list (normal, LAMA, DAMA, death, referred).")
+    stage = (body.stage or "").strip().lower() or None
+    if stage and stage not in drafts.STAGE_LABELS:
+        raise HTTPException(400, "Pick the stage from the list (before / during / after surgery, or medical management).")
+    dest = (body.destination or "").strip()[:200] or None
+    d = drafts.discharge_dictate(c, body.text, dtype, _date(body.date, "discharge date"), _date(body.surgery_date, "surgery date"), stage,
+                                 _date(body.event_date, "event date"), dest)
     c["dictations"].append({"at": db.iso(), "kind": "discharge", "text": body.text.strip(), "role": role})
     db.audit(cid, role, user, "Discharge summary drafted", f"{d['type']}; missing: {', '.join(d['missing']) or 'none'}")
     return save(c)
@@ -580,7 +745,7 @@ def query_reply(cid: str, body: DictIn, request: Request):
 class ClaimIn(BaseModel):
     bill_no: str = ""
     bill_date: str = ""
-    bill_amount: int | None = None
+    bill_amount: int | None = Field(default=None, ge=0, le=100_000_000)
     late_justification: str = ""
 
 
@@ -665,22 +830,22 @@ def tpa_view(cid: str):
 class BillIn(BaseModel):
     items: dict[str, int]
     non_payable: list[dict] = []
-    days: int = 1
-    room_rate: int | None = None
+    days: int = Field(default=1, ge=1, le=365)
+    room_rate: int | None = Field(default=None, ge=0, le=10_000_000)
 
 
 class TermsIn(BaseModel):
     tpa_name: str | None = None
     policy_no: str | None = None
-    sum_insured: int | None = None
-    balance_si: int | None = None
-    room_limit: int | None = None
+    sum_insured: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    balance_si: int | None = Field(default=None, ge=0, le=1_000_000_000)
+    room_limit: int | None = Field(default=None, ge=0, le=10_000_000)
     room_type: str | None = None
-    room_rate: int | None = None
-    copay_pct: int | None = None
+    room_rate: int | None = Field(default=None, ge=0, le=10_000_000)
+    copay_pct: int | None = Field(default=None, ge=0, le=100)
     email: str | None = None
     day_care: bool | None = None       # listed day-care procedure: the 24 h hospitalisation rule does not apply
-    stay_hours: int | None = None      # planned stay in hours (checked against the 24 h rule)
+    stay_hours: int | None = Field(default=None, ge=0, le=2000)      # planned stay in hours (checked against the 24 h rule)
 
 
 @app.post("/api/cases/{cid}/tpa/terms")
@@ -783,7 +948,7 @@ def cashless_pdf(cid: str):
 # ---------------------------------------------------------------------------
 
 class RoundsIn(BaseModel):
-    text: str
+    text: str = Field(max_length=60000)
     doctor: str = "rao"
 
 
@@ -902,7 +1067,7 @@ class ResubmitIn(BaseModel):
     reason: str = ""
     codes: list[str] = []
     bed: str | None = None
-    days: int | None = None
+    days: int | None = Field(default=None, ge=1, le=90)
 
 
 @app.post("/api/cases/{cid}/resubmit")
@@ -929,7 +1094,7 @@ class ExceptionIn(BaseModel):
     codes: list[str] = []
     justification: str = ""
     bed: str | None = None
-    days: int | None = None
+    days: int | None = Field(default=None, ge=1, le=90)
 
 
 @app.post("/api/cases/{cid}/exception")
@@ -956,8 +1121,8 @@ def exception_decide(cid: str, body: DecideIn, request: Request):
 
 class ImplantIn(BaseModel):
     item_id: str
-    qty: int = 1
-    unit_price: int | None = None
+    qty: int = Field(default=1, ge=1, le=4)
+    unit_price: int | None = Field(default=None, ge=0, le=10_000_000)
     barcode: str = ""
     invoice_no: str = ""
 

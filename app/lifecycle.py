@@ -280,7 +280,9 @@ def add_session(case: dict, codes: list[str], surgery_date: str, justification: 
         if c in taken:
             raise Blocked(f"{c} is already booked in this admission. The same package is not paid twice.")
     just = _reason(justification, "the second surgery (why it is a separate, staged procedure)", 15)
-    prev = [db.parse(s["date"]) for s in case.get("sessions", []) if s["status"] == "approved"] + [db.parse(case.get("surgery_at"))]
+    # first surgery: its recorded date, else the day treatment started (pre-auth approval), so "same day" is still caught
+    first_at = db.parse(case.get("surgery_at")) or db.parse((case.get("times") or {}).get("in_treatment"))
+    prev = [db.parse(s["date"]) for s in case.get("sessions", []) if s["status"] == "approved"] + [first_at]
     prev = [x for x in prev if x]
     try:
         d = dt.datetime.fromisoformat(surgery_date)

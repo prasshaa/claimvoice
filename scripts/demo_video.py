@@ -41,6 +41,11 @@ async def login(pg, user):
     await pg.click(f"[data-u='{user}']"); await pg.wait_for_selector("#who:not([hidden])"); await pg.wait_for_timeout(600)
 
 
+async def say(pg, text):
+    await pg.keyboard.press("Control+k"); await pg.fill("#cmd", "")
+    await pg.type("#cmd", text, delay=28); await pg.wait_for_timeout(300); await pg.keyboard.press("Enter"); await pg.wait_for_timeout(1100)
+
+
 async def main():
     open(IMG, "wb").write(base64.b64decode("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg=="))
     vdir = tempfile.mkdtemp()
@@ -57,6 +62,11 @@ async def main():
         await login(pg, "dr.rao")
         await pg.goto(BASE + "/#/patients"); await pg.wait_for_selector(".pcard")
         await cap(pg, "Doctor on rounds: her patients, with what each claim still needs")
+        await pg.goto(BASE + "/#/p/c4"); await pg.wait_for_selector("#adm")
+        await pg.type("#adm", "33 year old male, loose motions since 2 days, pulse 88, no wait, 112, BP 100/60, gastroenteritis, ward 2 days", delay=12)
+        await pg.click("#adm_go"); await pg.wait_for_selector(".note.said")
+        await cap(pg, "Self-corrections are understood: “pulse 88, no wait, 112” uses 112 and shows what the doctor said", 3000)
+        await pg.goto(BASE + "/#/patients"); await pg.wait_for_selector(".pcard")
         await pg.click("text=Start rounds"); await pg.wait_for_selector("#rounds")
         await pg.click("[data-sample=rounds]")
         await cap(pg, "One dictation for the whole round (Wispr Flow does speech-to-text; Hinglish and Telugu-English are fine)", 3200)
@@ -71,11 +81,21 @@ async def main():
         await box.locator(".so_reg").fill(REG["dr.rao"]); await box.locator(".so_pin").fill("1234")
         await cap(pg, "Doctor signs off with registration number and PIN", 1600)
         await box.locator("[data-sign=preauth]").click(); await toast(pg)
+        await cap(pg, "Voice commands work everywhere: the bar on top (Ctrl+K) takes Wispr Flow text in English, Hinglish or Telugu-English", 2600)
+        await say(pg, "aaj kya pending hai"); await pg.wait_for_selector("#dlg[open]")
+        await cap(pg, "“aaj kya pending hai” → today's deadlines, most urgent first", 2400)
+        await pg.click("#dlg [data-v=close]")
+        await say(pg, "bed 9 do din aur"); await pg.wait_for_selector("#mode textarea.dict")
+        await pg.type("#mode textarea.dict", "SpO2 still 92 on 2 litres, CRP 96", delay=20)
+        await cap(pg, "“bed 9 do din aur” → enhancement for Venkat Rao with 2 days filled in; she just says why", 2800)
         await pg.click("#logout"); await pg.wait_for_selector("#lf")
         # desk
         await login(pg, "swathi")
         await pg.goto(BASE + "/#/queue"); await pg.wait_for_selector("tr.click")
         await cap(pg, "Insurance desk: one queue, every payer deadline running", 3000)
+        await say(pg, "reply to query for Syed Imran: ECG attached, troponin I positive, CAG report attached")
+        await pg.wait_for_selector("textarea[id^=qr_]")
+        await cap(pg, "“reply to query for Syed Imran: …” opens the 2-hour query with her words already in the reply", 3000)
         await pg.goto(BASE + "/#/case/c1/overview"); await pg.wait_for_selector("[data-fix]")
         await cap(pg, "Name on the card differs from the dictation: a listed rejection reason, fixed in one click", 2600)
         await pg.click("[data-fix=use_card_name]"); await toast(pg)

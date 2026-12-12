@@ -219,7 +219,7 @@ def test_rounds_undo_last_save(cl):
     after = cl.get("/api/cases/c2").json()["case"]
     assert len(after["notes"]) == len(before["notes"]) and after.get("discharge_planned") == before.get("discharge_planned")
     assert any(a["action"] == "Rounds save undone" for a in cl.get("/api/audit?case=c2").json())
-    assert cl.post("/api/rounds/undo", headers=DR).status_code == 404
+    assert cl.post("/api/rounds/undo", json={"again": True}, headers=DR).status_code == 404   # a deliberate second undo (not a double-click)
 
 
 def test_login_roles(cl):

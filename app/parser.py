@@ -432,6 +432,8 @@ def detect_drug_suggestions(low: str) -> tuple[list[str], list[dict]]:
 
 def parse(text: str) -> dict:
     """Parse a full dictation into structured fields (no checks)."""
+    from . import speech
+    text, corrections = speech.clean(text)
     norm = normalise(text)
     low = f" {expand_shorthand(norm.lower())} "
     low = re.sub(r"\s+", " ", low)
@@ -458,6 +460,14 @@ def parse(text: str) -> dict:
                 continue
             dx = (name, code, "medium", _snip(low, m))
             break
+    if not dx and re.search(r"\bAGE\b(?!\s*(?:is|of|:|-)?\s*\d)", norm):
+        dx = ("Gastroenteritis / infectious diarrhoea", "A09", "medium", "AGE (acute gastroenteritis)")
+    if not dx:
+        # DKA said without the word: known diabetic / high sugar + ketones (+ acidosis or drowsiness)
+        sug = re.search(r"\b(?:sugar|glucose|blood sugar)\D{0,14}(\d{3})", low)
+        if sug and int(sug.group(1)) >= 250 and re.search(r"\bketones?\b(?!\s*(?:negative|absent|nahi|ledu))", low) \
+                and re.search(r"diabet|\bph\s*\d|acidosis|drowsy|unconscious|behosh|bicarb", low):
+            dx = ("Diabetic ketoacidosis (type 2 diabetes)", "E11.10", "medium", "inferred: sugar " + sug.group(1) + " with ketones")
     if dx:
         fields["diagnosis"] = _field(dx[0], dx[2], dx[3])
         fields["icd10"] = _field(dx[1], "medium", "mapped from diagnosis")
@@ -513,7 +523,10 @@ def parse(text: str) -> dict:
         hist = (f"Presenting: {', '.join(symptoms)}" + (f"; {hist}" if hist else ""))
     fields["history"] = _field(hist, "high" if hsrc else ("medium" if hist else "low"), hsrc or "symptoms heard, no duration")
 
-    m_age = re.search(r"\b(\d{1,3})\s*(?:year|yr|yrs|years|saal|sal|ella)s?(?:[- ]old)?\b", low)
+    m_age = re.search(r"\b(\d{1,3})\s*(?:year|yr|yrs|years|saal|sal|ella)s?(?:[- ]old)?\b", low) \
+        or re.search(r"\b(?:age|aged)\s*(?:is|of|:)?\s*(\d{1,3})\b", low) \
+        or re.search(r"\b(?:is|patient|he is|she is)\s+(\d{1,3})\s*[,.]?\s*(?=male|female|man|woman|boy|girl|years?)", low) \
+        or re.search(r"(?<!bed )(?<!pulse )(?<!bp )(?<!spo2 )(?<!sugar )\b(\d{1,2}|1[01]\d)\s*,?\s*(?=male\b|female\b)", low)
     fields["age"] = _field(int(m_age.group(1)) if m_age else None, "high" if m_age else "low", _snip(low, m_age, 5) if m_age else "")
     m_sex = re.search(r"\b(female|woman|lady|mahila|male|man|gentleman|boy|girl)\b", low)
     sex = None
@@ -524,7 +537,7 @@ def parse(text: str) -> dict:
     meds, med_flags = detect_drug_suggestions(low)
     fields["medications"] = _field(meds or None, "medium" if med_flags else ("high" if meds else "low"))
 
-    return {"fields": fields, "flags": med_flags, "symptoms": symptoms, "normalised": norm}
+    return {"fields": fields, "flags": med_flags, "symptoms": symptoms, "normalised": norm, "corrections": corrections}
 
 
 def merge(base: dict, patch: dict) -> dict:

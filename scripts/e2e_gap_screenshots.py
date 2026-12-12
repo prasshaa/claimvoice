@@ -77,7 +77,11 @@ async def more(pg, cid):
 
 
 async def click(pg, sel, label):
-    await pg.locator(sel).scroll_into_view_if_needed(); await pg.click(sel); await toast(pg, label); await pg.wait_for_timeout(500)
+    await pg.locator(sel).scroll_into_view_if_needed(); await pg.click(sel)
+    await pg.wait_for_timeout(400)
+    if await pg.locator("#dlg[open] [data-v=use]").count():   # dictated text: structure-and-confirm step
+        await pg.click("#dlg [data-v=use]")
+    await toast(pg, label); await pg.wait_for_timeout(500)
 
 
 async def main():

@@ -164,7 +164,7 @@ def _vertex_call(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
         STATS["calls"] += 1
         try:
             r = httpx.post(f"https://{host}/v1/projects/{proj}/locations/{loc}/publishers/google/models/{model}:generateContent",
-                           json=body, timeout=float(os.getenv("CV_AI_TIMEOUT", "30")),
+                           json=body, timeout=float(os.getenv("CV_AI_TIMEOUT", "60" if os.getenv("CV_AI_BATCH") else "8")),
                            headers={"Authorization": f"Bearer {_vertex_token(cfg['info'])}"})
             if r.status_code == 404 and i + 1 < len(models):
                 continue  # model not available in this project/region: try the next one
@@ -194,7 +194,47 @@ def _vertex_call(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
     raise RuntimeError(f"AI failed {status}")
 
 
+HEALTH: dict = {"last_ok": 0.0, "last_err": "", "last_err_at": 0.0, "down_until": 0.0, "ok": 0, "fail": 0}
+COOLDOWN_S = float(os.getenv("CV_AI_COOLDOWN", "45"))
+
+
+def available() -> bool:
+    """Configured and not in a cool-down after a failure (then the rules answer instantly instead of waiting on a dead network)."""
+    return enabled() and (bool(os.getenv("CV_AI_BATCH")) or time.time() >= HEALTH["down_until"])
+
+
+def status() -> dict:
+    """For the header chip: on | offline | off. Never contains the key."""
+    cfg = config()
+    if not cfg:
+        return {"state": "off", "label": "AI off · rules only", "model": None,
+                "why": "No AI key on this computer (or CV_AI_OFF is set). The offline rules do everything."}
+    now = time.time()
+    if now < HEALTH["down_until"] or (HEALTH["last_err_at"] > HEALTH["last_ok"] and now - HEALTH["last_err_at"] < 300):
+        return {"state": "offline", "label": "AI offline · rules only", "model": cfg["model"],
+                "why": f"Last AI call failed ({HEALTH['last_err'] or 'no answer'}). The offline rules answered; AI is retried automatically.",
+                "retry_in_s": max(0, int(HEALTH["down_until"] - now))}
+    return {"state": "on", "label": "AI assist on", "model": cfg["model"],
+            "why": f"Hybrid: rules first, {cfg['model']} assists; any AI failure falls back to the rules in a few seconds.",
+            "ok_calls": HEALTH["ok"], "failed_calls": HEALTH["fail"]}
+
+
 def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
+    """chat_json with health tracking: a failure starts a short cool-down so the next requests go straight to the rules."""
+    if not os.getenv("CV_AI_BATCH") and time.time() < HEALTH["down_until"]:
+        raise RuntimeError(f"AI offline (retry in {int(HEALTH['down_until'] - time.time())} s)")
+    try:
+        out = _chat_json(system, user, max_tokens)
+    except Exception as e:
+        HEALTH.update(last_err=str(e)[:120], last_err_at=time.time(), fail=HEALTH["fail"] + 1)
+        if not os.getenv("CV_AI_BATCH"):
+            HEALTH["down_until"] = time.time() + COOLDOWN_S
+        raise
+    HEALTH.update(last_ok=time.time(), down_until=0.0, ok=HEALTH["ok"] + 1)
+    return out
+
+
+def _chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
     """One JSON-mode completion, cached by (model, system, user). Raises on any failure."""
     cfg = config()
     if not cfg:
@@ -224,7 +264,7 @@ def chat_json(system: str, user: str, max_tokens: int = 1800) -> dict:
     for attempt in range(4):
         STATS["calls"] += 1
         try:
-            r = httpx.post(cfg["base"].rstrip("/") + "/chat/completions", json=body, timeout=float(os.getenv("CV_AI_TIMEOUT", "20")),
+            r = httpx.post(cfg["base"].rstrip("/") + "/chat/completions", json=body, timeout=float(os.getenv("CV_AI_TIMEOUT", "60" if os.getenv("CV_AI_BATCH") else "6")),
                            headers={"Authorization": f"Bearer {cfg['key']}"})
             if r.status_code == 429 and attempt < 3 and os.getenv("CV_AI_RETRY_429"):
                 time.sleep(20 * (attempt + 1)); continue
@@ -258,7 +298,7 @@ def _gemini_native(cfg: dict, system: str, user: str, max_tokens: int) -> dict:
     batch = bool(os.getenv("CV_AI_BATCH"))
     tries = int(os.getenv("CV_AI_429_RETRIES", "5" if batch else "1"))
     net_retries, srv_retries = (2, 3) if batch else (1, 1)
-    timeout = float(os.getenv("CV_AI_TIMEOUT", "60" if batch else "15"))
+    timeout = float(os.getenv("CV_AI_TIMEOUT", "60" if batch else "6"))   # interactive: fail fast, the rules answer
     for attempt in range(tries + 1):
         _throttle()
         STATS["calls"] += 1

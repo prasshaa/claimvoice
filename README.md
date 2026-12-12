@@ -8,11 +8,27 @@ Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare 
 |---|---|
 | ![Rounds: one dictation split into patients](docs/screenshots/m03_rounds_split.png) | ![Desk queue with live deadlines](docs/screenshots/d01_queue.png) |
 
+
+## Finale criteria → what to look at
+
+| Criterion (weight) | Features | Evidence |
+|---|---|---|
+| **Build depth** (50%): logic, data and fallbacks beyond the APIs | Rules parser for every dictation (ICD/package match, HBP 2022 checklists, 100/50/25 ladder, bed-rate maths, PM-JAY/TPA deadlines, LAMA/DAMA/death packs, arbitration); speech clean-up (numbers as words, "no wait / nahi / kaadu" self-corrections, dictation typos); rounds splitter; AI only assists, validated against the text | `docs/GAP_AUDIT.md` (70 items: 49 working, 11 simulated, 1 partial), Evals page (held-out field accuracy, rules vs AI vs hybrid), 55 tests |
+| **Live reliability** (20%) | Plain-sentence errors, nothing half-saved, double-click replay, catch-all for the unexpected, 6 s AI timeout + 45 s cool-down + rules fallback, AI status chip, one-command start, reset in under 0.1 s | `docs/ROBUSTNESS.md`: fuzz 482 problems in 2,401 requests → 0 in 2,508; double-click duplicates 2 → 0; messy dictations 41/66 → 66/66 (held-out 12/16 → 16/16) |
+| **Voice-first flow** (15%) | Command bar on every screen (Ctrl/⌘+K) in English, Hinglish, Telugu-English: open, rounds, next, reply to query, approve and sign (PIN), discharge, extend, note, send, pending, undo, help; dictation + "Structure & check" + confirm on every desk free-text field | Voice coverage **79%** of the 33 core steps (doctor 93%, desk 68%) on About/Evals; commands 42/42 dev, 14/15 held-out first run; `docs/screenshots/v*.png` |
+| **User fit for voice** (15%) | Doctor on rounds dictates one round for the whole ward; desk works mostly by typing but every reason/justification/reply is dictation-first; "Doctor said: …" shows how a correction was read | Walkthrough video, `MENTOR_GUIDE.md`, Try-it-yourself panel |
+| Round 2 (investor jury): problem and market, edge and moat, technical depth, risks | Problem and payer rules in the sections below; moat = payer-rule engine + dictation→claim data; risks and what's simulated listed in the app | Sections below, *What's simulated* page |
+| Best UX / Best Use of Voice | Command bar + confirm-before-save, phone-first doctor screens, deadlines first | Screenshots `v01`–`v12`, video |
+
 ## Run it (one command)
 
 ```bash
-docker compose up --build        # → http://localhost:3000
+./start.sh                       # macOS / Linux: venv, install, seed the demo, open the browser → http://localhost:3000
+start.bat                        # Windows
+docker compose up --build        # or Docker → http://localhost:3000
 ```
+
+`./start.sh --reset` gives a fresh demo ward, `--no-ai` forces rules only, `--no-browser` skips opening a tab, `PORT=3005` picks another port (it also moves to the next free port by itself). If `.secrets/gemini_free.key` (or `.secrets/gemini.key`) exists, the AI assist turns on automatically (key never printed); otherwise it runs the offline rules path. Needs Python 3.10+ (`brew install python@3.12` on a Mac with only the system Python). Mentors: see **[MENTOR_GUIDE.md](MENTOR_GUIDE.md)** or the **Try it yourself** button in the app.
 
 - Works fully **offline**: the built-in parser structures every dictation and splits rounds; no API key needed.
 - Data (SQLite + uploaded documents) lives in the `claimvoice-data` volume and survives restarts. Log in as **admin → Admit / import → Reset demo** to put the 9 demo patients back.
@@ -42,7 +58,7 @@ GEMINI_API_KEY=... docker compose up --build     # Gemini API key (free-tier "AQ
 - **Vertex AI** (billed to a Google Cloud project, e.g. free-trial credit): `CV_LLM_PROVIDER=vertex` plus a service-account key in `GCP_SA_KEY_JSON` (or the file named by `GOOGLE_APPLICATION_CREDENTIALS`); optional `GOOGLE_CLOUD_PROJECT`, `GOOGLE_CLOUD_LOCATION` (default `global`) and `CV_VERTEX_MODEL` (default `gemini-3.1-flash-lite`; if that model returns 404 it tries `CV_VERTEX_FALLBACK_MODELS`, default `gemini-3.5-flash-lite`). On 9 Dec 2026 `gemini-2.5-flash-lite` and `gemini-2.0-flash-lite` returned 404 ("not found or your project does not have access") for this project in every region tried, so the default moved to `gemini-3.1-flash-lite`, the cheapest model that answered. No `thinkingConfig` is sent: with `thinkingBudget: 0` the same 403 billing error came back. The project needs the Vertex AI API enabled and the service account the *Vertex AI User* role. Works in the app and in the evals; on any error the app falls back to the offline parser.
 - **Gemini API key, including the new `AQ.` keys** (e.g. a free-tier key): `CV_LLM_PROVIDER=gemini` and either `GEMINI_API_KEY=...` or `CV_GEMINI_KEY_FILE=/path/to/key` (a file with the key on one line). It calls the native `generateContent` endpoint with the `x-goog-api-key` header (the `?key=` parameter also works; `Authorization: Bearer` does not for `AQ.` keys). Default model `gemini-3.1-flash-lite`. `CV_AI_MIN_INTERVAL` (seconds between calls) and `CV_AI_429_RETRIES` keep it under free-tier limits (about 15 requests/minute, 500/day for flash-lite); a per-minute 429 is retried with backoff, a daily-quota 429 stops. Keys are read from the environment or the key file only; `.secrets/` is gitignored and keys are never logged.
 - `GEMINI_MODEL=gemini-2.5-flash-lite` only works where that model is available; on these projects it returned 404.
-- **Hybrid, one path.** With a key the app runs *rules first, AI as an assist*: the rules parser structures every note; the AI only supplies (a) the diagnosis wording when the rules found no diagnosis or theirs matches no package, (b) age/sex the rules missed (the age must appear in the text), (c) vitals, labs and room type the rules missed, only when those numbers/words are in the dictation. History, plan, stay and procedure stay with the rules. **The "what the payer needs said" checklist always comes from the rules**, so the AI can never mark an item present that the rules found missing. The AI also **splits rounds with the ward list as context** (names said after the findings, no "next", pronouns, going back to a patient), with the rules split as fallback. JSON mode, temperature 0, thinking off. In the app a call that is slow or rate-limited fails fast (15 s timeout, no retry after a timeout, one short retry after a connection error or 5xx) and the rules answer; the evals use patient retries instead (`CV_AI_BATCH=1`). The demo ward is always built by the rules (Reset demo makes no AI calls). The header chip says *Rules + AI assist* or *Offline parser*.
+- **Hybrid, one path.** With a key the app runs *rules first, AI as an assist*: the rules parser structures every note; the AI only supplies (a) the diagnosis wording when the rules found no diagnosis or theirs matches no package, (b) age/sex the rules missed (the age must appear in the text), (c) vitals, labs and room type the rules missed, only when those numbers/words are in the dictation. History, plan, stay and procedure stay with the rules. **The "what the payer needs said" checklist always comes from the rules**, so the AI can never mark an item present that the rules found missing. The AI also **splits rounds with the ward list as context** (names said after the findings, no "next", pronouns, going back to a patient), with the rules split as fallback. JSON mode, temperature 0, thinking off. In the app a call that is slow or rate-limited fails fast (6 s timeout, no retry after a timeout, one short retry after a connection error or 5xx) and the rules answer; after a failure the app stays on rules for 45 s (`CV_AI_COOLDOWN`) instead of making every click wait; the evals use patient retries instead (`CV_AI_BATCH=1`). The demo ward is always built by the rules (Reset demo makes no AI calls). The header chip says **AI assist on**, **AI offline · rules only** (the last call failed; it retries after the cool-down) or **AI off · rules only** (no key), and refreshes every 20 s.
 - Every response is cached on disk (`DATA_DIR/llm_cache.json`; evals use `app/evals/llm_cache.json`), so identical prompts never call twice. `CV_AI_OFF=1` forces the offline path; `CV_LLM_CACHE_ONLY=1` never calls the API.
 - If the AI call fails (no credit, quota, timeout, bad JSON), ClaimVoice falls back to the offline parser and says so on screen.
 
@@ -72,7 +88,7 @@ Reset first: log in as `admin` → **Admit / import → Reset demo**.
 
 6. **Off the happy path** (`swathi`, *More actions* tab on any case; the new demo cards `PMJAY-TS-9000-0001…0016` give you 16 more beneficiaries): cancel a registration (before pre-auth) or a pre-auth (until discharge); request an **SHA exception** for a medical + surgical pair (simulated decision, approval covers only the requested codes); add an **implant** (sticker + invoice added to the claim documents, capped at the demo ceiling) or a **separate, later surgery**; **resubmit** a changed package while the patient is in treatment (the doctor re-signs with the PIN); on a discharge pick *LAMA / DAMA / death / referred* (each needs its own stage, date and documents); after a claim rejection or upheld review file **arbitration**; on a private case denied cashless, build the **reimbursement pack** (private TPA). Leave a registered PM-JAY case untouched for 48 h (or shift the clock as `scripts/gap_audit.py` does) and it is auto-cancelled with an audit entry.
 
-Automated: `pip install pytest && pytest -q` (39 API tests, offline); `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough.
+Automated: `pip install pytest && pytest -q` (55 API tests, offline); `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` runs the off-script set (messy dictations, commands, OpenAPI fuzz, double-clicks; server with `CV_AI_OFF=1`), `python scripts/robustness_report.py …` regenerates `docs/ROBUSTNESS.md`; `python scripts/e2e_voice_screenshots.py http://localhost:3113 docs/screenshots [ai-down-url]` clicks the voice layer; `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough.
 
 ## The demo ward (one coherent story)
 
@@ -171,6 +187,37 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Private insurer / TPA | **Simulated** insurer decisions, enhancement approvals, discharge authorisations and settlements (UTR numbers start with `SIM-`). The IRDAI-format cashless request PDF and the email reply drafts are real files to download or copy; **nothing is sent**. Policy terms are typed by the desk or default to invented demo values. Patient-share collection is a record only; ClaimVoice takes no money. |
 | Multiple packages | **Real rules** (HBP 2.2 / TMS 2.8: 100/50/25% for surgical packages in one OT session; no medical + surgical unless the SHA approves an exception; one medical package; add-on implants at 100% outside the ladder). Only the 13 demo packages and 10 demo implants (ceilings are demo values). The **SHA exception decision, staged-surgery approvals, resubmission decisions and arbitration** are **simulated**. Each separate surgery getting its own 100/50/25 ladder is a labelled assumption. |
 
+## Voice commands and off-script robustness (12 Dec 2026)
+
+**Command bar** (top of every screen, `Ctrl/⌘+K` or `/`; Wispr Flow types into it). Rules first, AI fallback only when the rules find nothing (and only patients from the ward list). Commands that change a claim ask first; signing asks for the PIN.
+
+| Intent | Examples (English · Hinglish · Telugu-English) |
+|---|---|
+| Open a patient | “open bed 4”, “show Ramesh's case”, “bed 4 kholo”, “Ramesh case chupinchu” |
+| Rounds / walk the list | “start rounds”, “next patient”, “agla patient”, “previous” |
+| Reply to a query | “reply to query for Syed Imran: ECG attached, troponin positive” (opens it with the words filled in) |
+| Sign | “approve and sign bed 12” → PIN |
+| Discharge / extend / note | “mark discharged”, “bed 9 do din aur”, “extend stay for bed 9 by 2 days”, “note for bed 9: SpO2 94” |
+| Send / mark ready | “send pre-auth”, “claim pampu”, “ready kar do” (confirm first) |
+| What's pending | “what's pending today”, “aaj kya pending hai”, “ivala pending enti” |
+| Go to a tab / page | “open documents”, “go to evals”, “queue” |
+| Undo / help / log out | “undo”, “venakki”, “help” |
+
+**Desk dictation.** Query replies, enhancement and exception justifications, discharge summaries, cancel and late reasons, resubmission grounds, and a note on any action are dictation boxes with **🎙 Structure & check**: the words are tidied, key facts pulled out (cancel category, days, bed, findings, medicines, follow-up), gaps flagged, corrections shown as “Doctor said: …”, and nothing is saved until you pick *Use this*, *Keep my words* or *Cancel*.
+
+**Voice coverage: 26 of 33 core steps (79%)** can be done by voice (doctor 13/14, desk 13/19). Still manual: picking a patient for an unassigned rounds part, registering a patient, the beneficiary check, the name fix, uploads, the package confirm, TPA final-bill amounts. Before this work about 12/33 (36%) had a structured dictation step and there were no commands.
+
+**Robustness** (`docs/ROBUSTNESS.md`, rules path with AI off, fresh demo per run):
+
+| Measure | Before | After |
+|---|---|---|
+| Messy dictations, dev (66) | 41/66 | **66/66** |
+| Messy dictations, held-out (16, written before the fixes) | 12/16 | **16/16** |
+| Command bar, dev (42) / held-out (15) | no command bar | **42/42** / **14/15** first run |
+| Fuzz, every endpoint with odd inputs | 482 problems in 2,401 requests (28 HTTP 500, 28 dropped connections, 426 unreadable errors) | **0 in 2,508** |
+| Double-clicks on 10 actions | 2 duplicates (rounds save, register) | **0** |
+| Slowest reply / Reset demo | 0.04 s / 0.04 s | 0.07 s / 0.06 s |
+
 ## Gap audit (10-11 Dec 2026)
 
 An independent audit of 70 items (doctor, desk, admin; PM-JAY and private TPA; deadlines, rejection, resubmission, second query, transfer / death / LAMA, package change, enhancement, day-care, duplicate patient, wrong patient on rounds, offline / AI down) was run against the running app. Full table with evidence: [docs/GAP_AUDIT.md](docs/GAP_AUDIT.md) (`docs/gap_audit.json`).
@@ -249,6 +296,10 @@ app/
   auth.py        demo logins, sessions, doctor sign-off check      tpa.py  cashless estimate, settlement, email drafts
   drafts.py      pre-auth, enhancement, query reply, discharge summary, review request
   rounds.py      multi-patient round splitter (AI first, rules fallback, deterministic confidence)
+  speech.py      speech clean-up before the rules: numbers as words, "no wait / nahi / kaadu" corrections, dictation typos
+  commands.py    voice command bar (rules first, AI fallback limited to the ward list)
+  structure.py   "Structure & check" dry run for desk free text (reasons, justifications, replies, summaries)
+  coverage.py    voice coverage metric (33 core steps)
   simulate.py    simulated TMS submissions and payer decisions
   exports.py     TMS-style PDF packets, NHCX-style FHIR bundles
   packages.py    HBP 2022 packages, documents, bed rates     scheme.py  PM-JAY + private rules, standard queries

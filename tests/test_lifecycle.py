@@ -119,7 +119,10 @@ def test_implants_and_staged_surgery(cl):
     v = cl.post(f"/api/cases/{cid}/sessions", json={**bad, "surgery_date": tomorrow}, headers=DR).json()
     assert v["money"] == base + 30000 + 31100 and v["case"]["sessions"][0]["id"] == "OT2" and v["case"]["sessions"][0]["ref"].startswith("SIM-")
     assert any(i["id"].endswith("__OT2") for i in v["checklists"]["claim"]["items"])
-    assert cl.post(f"/api/cases/{cid}/sessions", json={**bad, "surgery_date": tomorrow}, headers=DR).status_code == 409   # same package twice
+    rr = cl.post(f"/api/cases/{cid}/sessions", json={**bad, "surgery_date": tomorrow}, headers=DR)   # a double-click: answered once
+    assert rr.status_code == 200 and rr.headers.get("x-replayed") == "1" and len(rr.json()["case"]["sessions"]) == 1
+    assert cl.post(f"/api/cases/{cid}/sessions", json={**bad, "surgery_date": tomorrow, "justification": "staged after cardiac stabilisation again"},
+                   headers=DR).status_code == 409   # same package twice
     r = cl.delete(f"/api/cases/{cid}/implants/IM1", headers=D).json()
     assert r["money"] == base + 31100
 
@@ -144,7 +147,7 @@ def test_discharge_types_lama_death_referral(cl):
                                                     "type": "referred", "surgery_date": "2026-12-10T09:00:00+05:30"}, headers=DRP).json()
     d = r["case"]["discharge"]
     assert d["destination"].startswith("Nizams") and "referral_letter" in [i["id"] for i in r["checklists"]["claim"]["items"]]
-    assert cl.post(f"/api/cases/{cid}/discharge", json={"text": "x", "type": "nonsense"}, headers=DRP).status_code == 409
+    assert cl.post(f"/api/cases/{cid}/discharge", json={"text": "x", "type": "nonsense"}, headers=DRP).status_code == 400
 
 
 def test_drg_lines_listed_not_paid_on_top(cl):

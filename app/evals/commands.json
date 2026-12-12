@@ -1,0 +1,281 @@
+{
+ "about": "Voice command set (written 12 Dec 2026 with the command bar). Expected intent / patient / tab.",
+ "items": [
+  {
+   "id": "k01",
+   "role": "doctor",
+   "text": "open bed 4",
+   "intent": "open_case",
+   "case": "c3"
+  },
+  {
+   "id": "k02",
+   "role": "doctor",
+   "text": "bed 4 kholo",
+   "intent": "open_case",
+   "case": "c3"
+  },
+  {
+   "id": "k03",
+   "role": "doctor",
+   "text": "bed four open cheyyi",
+   "intent": "open_case",
+   "case": "c3"
+  },
+  {
+   "id": "k04",
+   "role": "doctor",
+   "text": "show Ramesh's case",
+   "intent": "open_case",
+   "case": "c3"
+  },
+  {
+   "id": "k05",
+   "role": "doctor",
+   "text": "Ramesh ka case dikhao",
+   "intent": "open_case",
+   "case": "c3"
+  },
+  {
+   "id": "k06",
+   "role": "doctor",
+   "text": "Lakshmi case chupinchu",
+   "intent": "open_case",
+   "case": "c1"
+  },
+  {
+   "id": "k07",
+   "role": "doctor",
+   "text": "uh open bed twelve please",
+   "intent": "open_case",
+   "case": "c1"
+  },
+  {
+   "id": "k08",
+   "role": "doctor",
+   "text": "open bed 7",
+   "intent": "unknown"
+  },
+  {
+   "id": "k09",
+   "role": "doctor",
+   "text": "start rounds",
+   "intent": "start_rounds"
+  },
+  {
+   "id": "k10",
+   "role": "doctor",
+   "text": "rounds shuru karo",
+   "intent": "start_rounds"
+  },
+  {
+   "id": "k11",
+   "role": "doctor",
+   "text": "rounds start cheyyi",
+   "intent": "start_rounds"
+  },
+  {
+   "id": "k12",
+   "role": "doctor",
+   "text": "next patient",
+   "intent": "next_patient"
+  },
+  {
+   "id": "k13",
+   "role": "doctor",
+   "text": "agla patient",
+   "intent": "next_patient"
+  },
+  {
+   "id": "k14",
+   "role": "doctor",
+   "text": "taruvata patient",
+   "intent": "next_patient"
+  },
+  {
+   "id": "k15",
+   "role": "doctor",
+   "text": "previous patient",
+   "intent": "prev_patient"
+  },
+  {
+   "id": "k16",
+   "role": "doctor",
+   "text": "what's pending today",
+   "intent": "pending"
+  },
+  {
+   "id": "k17",
+   "role": "doctor",
+   "text": "aaj kya pending hai",
+   "intent": "pending"
+  },
+  {
+   "id": "k18",
+   "role": "doctor",
+   "text": "ivala pending enti",
+   "intent": "pending"
+  },
+  {
+   "id": "k19",
+   "role": "doctor",
+   "text": "undo",
+   "intent": "undo"
+  },
+  {
+   "id": "k20",
+   "role": "doctor",
+   "text": "undo karo",
+   "intent": "undo"
+  },
+  {
+   "id": "k21",
+   "role": "doctor",
+   "text": "approve and sign bed 12",
+   "intent": "approve_sign",
+   "case": "c1"
+  },
+  {
+   "id": "k22",
+   "role": "doctor",
+   "text": "sign kar do",
+   "intent": "need_patient"
+  },
+  {
+   "id": "k23",
+   "role": "doctor",
+   "text": "discharge bed 4",
+   "intent": "mark_discharged",
+   "case": "c3"
+  },
+  {
+   "id": "k24",
+   "role": "doctor",
+   "text": "bed 4 discharge cheyyi",
+   "intent": "mark_discharged",
+   "case": "c3"
+  },
+  {
+   "id": "k25",
+   "role": "doctor",
+   "text": "note for bed 9: SpO2 94 on two litres",
+   "intent": "add_note",
+   "case": "c2"
+  },
+  {
+   "id": "k26",
+   "role": "doctor",
+   "text": "extend stay for bed 9 by 2 days",
+   "intent": "extend_stay",
+   "case": "c2"
+  },
+  {
+   "id": "k27",
+   "role": "doctor",
+   "text": "help",
+   "intent": "help"
+  },
+  {
+   "id": "k28",
+   "role": "doctor",
+   "text": "open bed 4 no wait bed 2",
+   "intent": "open_case",
+   "case": "c4"
+  },
+  {
+   "id": "k29",
+   "role": "desk",
+   "text": "reply to query for Syed Imran",
+   "intent": "reply_query",
+   "case": "c5"
+  },
+  {
+   "id": "k30",
+   "role": "desk",
+   "text": "query ka jawab do Anjali",
+   "intent": "reply_query",
+   "case": "c9"
+  },
+  {
+   "id": "k31",
+   "role": "desk",
+   "text": "open documents for bed 12",
+   "intent": "go",
+   "tab": "documents",
+   "case": "c1"
+  },
+  {
+   "id": "k32",
+   "role": "desk",
+   "text": "go to queue",
+   "intent": "go",
+   "page": "queue"
+  },
+  {
+   "id": "k33",
+   "role": "desk",
+   "text": "show Kavitha's case",
+   "intent": "open_case",
+   "case": "c6"
+  },
+  {
+   "id": "k34",
+   "role": "desk",
+   "text": "what's pending today",
+   "intent": "pending"
+  },
+  {
+   "id": "k35",
+   "role": "desk",
+   "text": "mark discharged Kavitha",
+   "intent": "mark_discharged",
+   "case": "c6"
+  },
+  {
+   "id": "k36",
+   "role": "desk",
+   "text": "open evals",
+   "intent": "go",
+   "page": "evals"
+  },
+  {
+   "id": "k37",
+   "role": "desk",
+   "text": "Padma Kumari",
+   "intent": "open_case",
+   "case": "c7"
+  },
+  {
+   "id": "k38",
+   "role": "desk",
+   "text": "reply to query for Lakshmi",
+   "intent": "unknown"
+  },
+  {
+   "id": "k39",
+   "role": "desk",
+   "text": "",
+   "intent": "none"
+  },
+  {
+   "id": "k40",
+   "role": "desk",
+   "text": "asdf qwerty",
+   "intent": "unknown"
+  },
+  {
+   "id": "k41",
+   "role": "desk",
+   "text": "open cashless for Ramesh",
+   "intent": "go",
+   "tab": "cashless",
+   "case": "c3"
+  },
+  {
+   "id": "k42",
+   "role": "desk",
+   "text": "log out",
+   "intent": "logout"
+  }
+ ]
+}

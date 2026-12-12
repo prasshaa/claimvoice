@@ -1,0 +1,105 @@
+{
+ "about": "Held-out voice commands: written 12 Dec 2026 after the command bar was built but before running them; not used for tuning.",
+ "items": [
+  {
+   "id": "hk01",
+   "role": "doctor",
+   "text": "can you open bed number nine",
+   "intent": "open_case",
+   "case": "c2"
+  },
+  {
+   "id": "hk02",
+   "role": "doctor",
+   "text": "Venkat garu case open cheyyi",
+   "intent": "open_case",
+   "case": "c2"
+  },
+  {
+   "id": "hk03",
+   "role": "doctor",
+   "text": "pull up Suresh",
+   "intent": "open_case",
+   "case": "c4"
+  },
+  {
+   "id": "hk04",
+   "role": "doctor",
+   "text": "let's start the rounds",
+   "intent": "start_rounds"
+  },
+  {
+   "id": "hk05",
+   "role": "doctor",
+   "text": "next one",
+   "intent": "next_patient"
+  },
+  {
+   "id": "hk06",
+   "role": "doctor",
+   "text": "what do I have pending",
+   "intent": "pending"
+  },
+  {
+   "id": "hk07",
+   "role": "doctor",
+   "text": "sign off bed twelve",
+   "intent": "approve_sign",
+   "case": "c1"
+  },
+  {
+   "id": "hk08",
+   "role": "doctor",
+   "text": "Ramesh ko discharge kar do",
+   "intent": "mark_discharged",
+   "case": "c3"
+  },
+  {
+   "id": "hk09",
+   "role": "doctor",
+   "text": "undo the last save",
+   "intent": "undo"
+  },
+  {
+   "id": "hk10",
+   "role": "desk",
+   "text": "answer the query for bed 2 bay",
+   "intent": "reply_query"
+  },
+  {
+   "id": "hk11",
+   "role": "desk",
+   "text": "Anjali Sharma ka case kholo",
+   "intent": "open_case",
+   "case": "c9"
+  },
+  {
+   "id": "hk12",
+   "role": "desk",
+   "text": "show me the audit trail for Rafi",
+   "intent": "go",
+   "tab": "audit",
+   "case": "c8"
+  },
+  {
+   "id": "hk13",
+   "role": "desk",
+   "text": "open hand-offs for Kavitha",
+   "intent": "go",
+   "tab": "handoffs",
+   "case": "c6"
+  },
+  {
+   "id": "hk14",
+   "role": "desk",
+   "text": "what's due",
+   "intent": "pending"
+  },
+  {
+   "id": "hk15",
+   "role": "desk",
+   "text": "the weather is nice",
+   "intent": "unknown"
+  }
+ ]
+}

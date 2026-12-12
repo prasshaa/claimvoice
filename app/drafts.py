@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import re
 
-from . import db, llm, parser
+from . import speech, db, llm, parser
 from . import packages as P
 from .checks import FIELD_LABELS, run_checks, say_items
 from .engine import Blocked, bed_from_room, fields, fv, open_enhancement, package_total, severity_evidence, suggest
@@ -89,7 +89,8 @@ def structure(text: str) -> tuple[dict, list, str, str | None]:
     """One path: the rules parser always runs (and is the offline fallback). With a key, the AI assists
     (hybrid): diagnosis wording, Hindi/Telugu words, values the rules missed that the text supports."""
     base = parser.parse(text)
-    if llm.enabled():
+    text = speech.clean(text)[0]   # the AI sees the corrected words too ("no wait, 5 days" -> "5 days")
+    if llm.available():
         try:
             r = llm.structure(text)
             f, _notes = hybrid(text, base["fields"], r["fields"])
@@ -159,6 +160,7 @@ def preauth_dictate(case: dict, text: str, item: str | None = None) -> dict:
     psay = (P.get((case.get("package") or {}).get("code")) or {}).get("say")
     res = run_checks(f, psay, full, flags)
     case["preauth"] = {**res, "text": full, "engine": engine, "warning": warning, "suggestions": sugg,
+                       "corrections": speech.clean(text)[1],
                        "say": say_items(res["fields"], psay), "updated": db.iso()}
     return case["preauth"]
 
@@ -244,14 +246,14 @@ DIS_INTENT = r"discharge (?:today|tomorrow|kal|aaj|planned|plan)|fit for dischar
 
 def note_from_text(text: str) -> dict:
     r = parser.parse(text)
-    low = text.lower()
+    low = speech.clean(text)[0].lower()
     intents = []
     if re.search(ENH_INTENT, low):
         intents.append("enhancement")
     if re.search(DIS_INTENT, low):
         intents.append("discharge")
     return {"at": db.iso(), "text": text.strip(), "vitals": vitals_text(r["fields"]), "labs": labs_text(r["fields"]),
-            "plan": fv(r["fields"], "procedure") or "", "intents": intents}
+            "plan": fv(r["fields"], "procedure") or "", "intents": intents, "corrections": r.get("corrections") or []}
 
 
 # ---------------------------------------------------------------------------
@@ -266,13 +268,17 @@ def enhancement_dictate(case: dict, text: str, extra_days: int | None = None, be
     oe = open_enhancement(case)
     if oe and oe["status"] == "submitted":
         raise Blocked("An enhancement is already waiting for the payer. Each enhancement must close before the next one.")
-    low = text.lower()
+    low = speech.clean(text)[0].lower()
     r = parser.parse(text)
     if extra_days is None:
-        m = re.search(r"\b(\d+|one|two|three|four|five|ek|do|teen)\s+(?:more|extra|additional|aur)\s+(?:days?|din)\b", low)
+        m = re.search(r"\b(\d+|one|two|three|four|five|ek|do|teen)\s+(?:more|extra|additional|aur)\s+(?:days?|din)\b", low) \
+            or re.search(r"\b(\d+|ek|do|teen|char|okati|rendu|moodu)\s+(?:days?|din|rojulu)\s+(?:more|aur|extra|inka|kaavali)\b", low) \
+            or re.search(r"\b(?:extend|extension)\D{0,20}?(\d+)\s*(?:days?|din)\b", low)
         if m:
             tok = m.group(1)
             extra_days = int(tok) if tok.isdigit() else parser.NUMBER_WORDS.get(tok)
+            if extra_days is not None and not (0 < extra_days <= 60):
+                extra_days = None
     if bed_to is None:
         m = re.search(r"(?:shift(?:ed)?|move|upgrade|transfer)\w* to (icu|hdu)|\b(icu|hdu)\b", low)
         if m:

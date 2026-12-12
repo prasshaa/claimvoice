@@ -90,6 +90,9 @@ def _score(text: str, cases: list[dict], proposed: str | None, engine: str) -> t
     beds, names = _heard(text, cases)
     nm = {c["id"]: c["patient"]["name"] for c in cases}
     b, n = (beds[0] if beds else None), (names[0] if len(names) == 1 else (proposed if proposed in names else (names[0] if names else None)))
+    if len(set(beds) | set(names)) > 1 and b and n and b == n:
+        others = ", ".join(nm[x] for x in dict.fromkeys(beds + names) if x != b)
+        return b, "low", f"Also heard {others} in this part: split it if it covers two patients"
     if b and n and b == n:
         return b, "high", "Bed and name both point to this patient"
     if b and n:
@@ -141,7 +144,8 @@ def _rules_parts(text: str, cases: list[dict]) -> list[str]:
             continue
         if starts and cid in seg_ids:
             last_end = end; continue              # same patient again ("bed 9, Venkat Rao")
-        if close and not re.search(r"[.;!?]", gap) and len(gap.strip(" ,")) <= 20:
+        gapw = re.sub(r"\b(?:uh|um|so|ok|okay|the|patient|mr|mrs|ms|is|this|ji|garu|bed|number|no)\b", "", gap).strip(" ,.:-")
+        if close and not re.search(r"[.;!?]", gap) and not gapw:
             seg_ids.add(cid); last_end = end      # adjacent bed + name that disagree: keep together, scored as a conflict
             continue
         start = pos
@@ -163,8 +167,11 @@ def _rules_parts(text: str, cases: list[dict]) -> list[str]:
 
 
 def split(text: str, cases: list[dict], use_ai: bool | None = None) -> list[dict]:
+    from . import speech
+    names = sorted({t for c in cases for t in re.findall(r"[A-Za-z]+", c["patient"]["name"]) if len(t) > 2})
+    text, corrections = speech.clean(text, names)
     engine, warning, raw = "rules", None, None
-    if (use_ai if use_ai is not None else llm.enabled()):
+    if (use_ai if use_ai is not None else llm.available()):
         try:
             ward = [{"id": c["id"], "name": c["patient"]["name"], "bed": c["patient"].get("bed", "")} for c in cases]
             raw = [(str(p["text"]), p.get("patient_id")) for p in llm.split_rounds(text, ward)]
@@ -199,4 +206,8 @@ def split(text: str, cases: list[dict], use_ai: bool | None = None) -> list[dict
                     "engine": engine, "summary": {"vitals": note["vitals"], "labs": note["labs"]}})
     if warning and out:
         out[0]["warning"] = warning
+    for cr in corrections:   # "Doctor said: no wait, bed 2" is shown on the part it changed
+        seg = next((o for o in out if cr["to"].lower() in o["text"].lower()), out[0] if out else None)
+        if seg is not None:
+            seg.setdefault("corrections", []).append(cr)
     return out

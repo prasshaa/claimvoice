@@ -17,6 +17,7 @@ async function api(path, opts = {}) {
   }).catch(() => { throw new Error("Can't reach the ClaimVoice server. Check the connection and try again."); });
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON */ }
+  if (data && data.ai_status) { S.ai = data.ai_status; aiChip(); }
   if (res.status === 401 && !path.startsWith("/api/login")) { S.user = null; loginPage(); throw new Error("Please log in."); }
   if (!res.ok) {
     const d = data?.detail;
@@ -29,8 +30,17 @@ function toast(msg, bad = false) {
   clearTimeout(t._h); t._h = setTimeout(() => (t.hidden = true), bad ? 6000 : 3200);
 }
 async function act(btn, fn, okMsg) {
+  if (btn && btn.classList.contains("busy")) return null;   // a second click while the first is still running
   if (btn) btn.classList.add("busy");
-  try { const r = await fn(); if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg); return r; }
+  try {
+    const r = await fn(); if (okMsg) toast(typeof okMsg === "function" ? okMsg(r) : okMsg);
+    const n = $("#act_note");
+    if (r && n && n.value.trim() && S.v) {   // the dictated note goes into the audit trail with this action
+      const t = n.value; n.value = ""; delete S.drafts.act_note;
+      await api(`/api/cases/${S.v.id}/action-note`, { body: { text: t, action: (btn?.textContent || "").trim() } }).catch(() => {});
+    }
+    return r;
+  }
   catch (e) { toast(e.message, true); return null; }
   finally { if (btn) btn.classList.remove("busy"); }
 }
@@ -99,17 +109,16 @@ function shell() {
   $("#nav").innerHTML = links.map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
   const bottom = $("#bottom"); bottom.hidden = S.role !== "doctor";
   bottom.innerHTML = [["#/patients", "Patients"], ["#/rounds", "● Rounds"], ["#/evals", "Evals"]].map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
-  const ai = $("#ai");
-  ai.className = "chip " + (S.cfg.ai ? "ok" : "");
-  ai.innerHTML = `<span class="dot"></span>${S.cfg.ai ? "Rules + AI assist" : "Offline parser"}`;
-  ai.title = S.cfg.ai ? `Rules parser first; ${S.cfg.model} assists with diagnosis wording and Hindi/Telugu words and splits rounds. The missing-info checklist always comes from the rules. Falls back to the offline parser if the AI is down.` : "No AI key set: the built-in offline parser structures every dictation and splits rounds.";
+  if (!S.ai) S.ai = S.cfg.ai_status;
+  aiChip();
+  $("#cmdbar").hidden = false; $("#trybtn").hidden = false;
   $("#hosp").textContent = S.cfg.hospital.name;
 }
 
 /* ---------- login (demo users) ---------- */
 async function loginPage() {
   document.body.classList.add("login"); document.body.classList.remove("doctor");
-  $("#nav").innerHTML = ""; $("#who").hidden = true; $("#bottom").hidden = true;
+  $("#nav").innerHTML = ""; $("#who").hidden = true; $("#bottom").hidden = true; $("#cmdbar").hidden = true; $("#trybtn").hidden = true; tryPanel(false);
   let demo = { users: [], password: "", pin: "" };
   try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
   const label = { doctor: "Doctor", desk: "Arogya Mitra desk", admin: "Admin" };
@@ -144,6 +153,10 @@ async function render() {
     if (page === "about") return aboutPage(app);
     return S.role === "doctor" ? await doctorHome(app) : await deskQueue(app);
   } catch (e) { app.innerHTML = errorCard(e.message); }
+  finally {
+    enhanceVoice(app);
+    if (S.after) { const f = S.after; S.after = null; setTimeout(() => { try { f(); } catch (e) { toast(e.message, true); } }, 60); }
+  }
 }
 window.addEventListener("hashchange", () => { if (S.user && S.cfg) render(); });
 
@@ -159,6 +172,7 @@ async function deskQueue(app) {
   const soon = active.filter((c) => c.urgent && c.urgent.state === "warn").length;
   const atRisk = active.filter((c) => c.payer === "PM-JAY").reduce((a, c) => a + (c.money || 0), 0);
   const shown = (g === "all" ? cases : cases.filter((c) => c.group === g)).sort((a, b) => (a.urgent?.seconds_left ?? 9e9) - (b.urgent?.seconds_left ?? 9e9));
+  S.list = shown.map((c) => c.id);
   app.innerHTML = `
   <div class="row between" style="margin-bottom:12px"><div><h1>Insurance desk</h1><small>Every admitted scheme patient, ordered by the nearest deadline. Times in IST.</small></div>
     <div class="row"><a class="btn" href="#/admin">+ Admit patient</a><a class="btn pri" href="#/admin">Import from HIS</a></div></div>
@@ -213,6 +227,8 @@ async function deskCase(app, id, tab) {
     </div>
     <div class="steps">${MAIN_STEPS.map(([k, l], i) => `<span class="${i < cur ? "done" : i === cur ? "cur" : ""}">${l}</span>`).join("")}</div>
     <div class="note ${v.urgent?.state === "overdue" ? "bad" : "info"}" style="margin-top:10px"><b>Next step:</b> ${esc(v.next)}${v.money ? ` · <span class="muted">value ${inr(v.money)}</span>` : ""}</div>
+    <details class="actnote" ${S.drafts.act_note ? "open" : ""}><summary>🎙 Note for the next action (dictate; saved in the audit trail with it)</summary>
+      <textarea id="act_note" class="dict short" rows="2" data-voice="note" placeholder="e.g. Spoke to the patient's son, card copy coming tomorrow">${esc(S.drafts.act_note || "")}</textarea></details>
   </div>
   <nav class="tabs">${tabs.map(([k, l, n]) => `<a href="#/case/${id}/${k}" class="${k === tab ? "on" : ""}">${l}${n ? `<span class="chip ${k === "overview" ? "bad" : "warn"}">${n}</span>` : ""}</a>`).join("")}</nav>
   <section id="tab"></section>`;
@@ -293,7 +309,9 @@ function wireDict(root, samples = {}) {
   $$("[data-sample]", root).forEach((b) => (b.onclick = () => { const t = $("#" + b.dataset.sample, root); t.value = samples[b.dataset.sample] || ""; S.drafts[t.id] = t.value; t.dispatchEvent(new Event("input")); t.focus(); }));
 }
 function clearDraft(id) { delete S.drafts[id]; }
-function aiNote(pr) { return pr?.warning ? `<div class="note warn" style="margin-bottom:10px"><b>AI unavailable.</b> ${esc(pr.warning)}. Nothing was lost; check the fields below.</div>` : ""; }
+function corrNote(list) { return (list || []).length ? `<div class="note info said" style="margin-bottom:10px">${list.map((c) => `<b>Doctor said:</b> “${esc(c.said)}” → used <b>${esc(c.to)}</b> (not ${esc(c.from)})`).join("<br>")}</div>` : ""; }
+function aiNote(pr) { return corrNote(pr?.corrections) + _aiNote(pr); }
+function _aiNote(pr) { return pr?.warning ? `<div class="note warn" style="margin-bottom:10px"><b>AI unavailable.</b> ${esc(pr.warning)}. Nothing was lost; check the fields below.</div>` : ""; }
 function sayChips(items) { return `<div class="say">${items.map((i) => `<span class="${i.done ? "done" : ""}" data-item="${esc(i.key)}" title="Say e.g. “${esc(i.example)}”">${esc(i.label)}</span>`).join("")}</div>`; }
 function liveGuide(root, cid, taId, outId) {
   const t = $("#" + taId, root), out = $("#" + outId, root);
@@ -554,7 +572,7 @@ function tabDischarge(el, v) {
       <div class="grid g3"><div class="field"><label for="b_no">Final bill number</label><input id="b_no" value="${esc(cl.bill_no || "")}"></div>
       <div class="field"><label for="b_date">Bill date</label><input id="b_date" type="date" value="${esc(cl.bill_date || "")}"></div>
       <div class="field"><label for="b_amt">Bill amount (₹)</label><input id="b_amt" type="number" value="${esc(cl.bill_amount || "")}"></div></div>
-      ${v.timers.some((t) => t.key === "claim_hard") ? `<div class="field"><label for="b_late">Why the claim is late (needed after day 15)</label><textarea id="b_late" class="dict" rows="2">${esc(cl.late_justification || "")}</textarea></div>` : ""}
+      ${v.timers.some((t) => t.key === "claim_hard") ? `<div class="field"><label for="b_late">Why the claim is late (needed after day 15)</label><textarea id="b_late" class="dict short" data-voice="late" rows="2">${esc(cl.late_justification || "")}</textarea></div>` : ""}
       ${st === "discharged" ? `<button class="btn" id="cl_save">Save bill details</button>` : ""}
       ${st === "discharged" ? `<h3 style="margin-top:14px">Before you submit</h3>${v.claim_blockers.length ? `<ul class="list">${v.claim_blockers.map((b) => `<li>• ${esc(b)}</li>`).join("")}</ul>` : `<div class="note ok">Claim is complete.</div>`}
         <div class="row" style="margin-top:10px">${outcomeSelect("cl_out")}<button class="btn pri" id="cl_send" ${v.claim_blockers.length ? "disabled" : ""}>Submit claim to TMS</button></div><small class="sim">SIMULATED payer response</small>` : ""}`
@@ -566,8 +584,8 @@ function tabDischarge(el, v) {
   wireDischarge(el, v); wireDocs(el, v);
   $("#dis_send", el) && ($("#dis_send", el).onclick = (e) => send(e.target, "discharge"));
   const saveBill = () => api(`/api/cases/${v.id}/claim`, { body: { bill_no: $("#b_no").value, bill_date: $("#b_date").value, bill_amount: +$("#b_amt").value || null, late_justification: $("#b_late")?.value || "" } });
-  $("#cl_save", el) && ($("#cl_save", el).onclick = async (e) => { const r = await act(e.target, saveBill, "Bill details saved"); if (r) refreshCase(r); });
-  $("#cl_send", el) && ($("#cl_send", el).onclick = async (e) => { e.target.classList.add("busy"); try { await saveBill(); } catch {} e.target.classList.remove("busy"); send(e.target, "claim", "cl_out"); });
+  $("#cl_save", el) && ($("#cl_save", el).onclick = async (e) => { const b = e.currentTarget; if (!(await guardVoice(b))) return; const r = await act(b, saveBill, "Bill details saved"); if (r) refreshCase(r); });
+  $("#cl_send", el) && ($("#cl_send", el).onclick = async (e) => { if (!(await guardVoice(e.currentTarget))) return; e.target.classList.add("busy"); try { await saveBill(); } catch {} e.target.classList.remove("busy"); send(e.target, "claim", "cl_out"); });
   $("#pay", el) && ($("#pay", el).onclick = (e) => send(e.target, "payment"));
 }
 
@@ -683,7 +701,7 @@ function tabSpecial(el, v) {
   const ex = c.exception, rs = (c.resubmissions || []).slice(-1)[0], openRs = rs && rs.status === "draft" ? rs : null;
   const surgical = (pk.lines || [pk]).some((x) => S.cfg.packages.find((p) => p.code === x.code)?.type === "S");
   const card = (title, body, tag = "") => `<div class="card"><div class="row between"><h2>${title}</h2>${tag}</div>${body}</div>`;
-  const rsn = (id, ph) => `<div class="field"><label for="${id}">Reason (kept in the audit trail)</label><input id="${id}" placeholder="${esc(ph)}"></div>`;
+  const rsn = (id, ph, kind = "reason") => `<div class="field"><label for="${id}">Reason (kept in the audit trail) · dictate or type</label><textarea id="${id}" class="dict short" rows="2" data-voice="${kind}" placeholder="${esc(ph)}"></textarea></div>`;
   const parts = [];
   if (c.cancel) parts.push(card("Cancelled", `<div class="note bad"><b>${esc(v.stage_label)}</b> · ${esc(c.cancel.reason)}<br><small>${esc(c.cancel.by)} · ${esc(fmtIst(c.cancel.at))}${c.cancel.ref ? " · " + esc(c.cancel.ref) + " (SIMULATED)" : ""}</small></div>`));
   if (SPECIAL_STAGES.pre.includes(st)) parts.push(card("Cancel registration", `<small class="muted">Allowed until pre-auth is initiated (TMS manual 2.2). ${pm ? "A registration with no pre-auth within 48 h is cancelled automatically." : ""}</small>${rsn("sp_cr", "e.g. patient left before admission")}<button class="btn" id="sp_cancel_reg">Cancel registration</button>`));
@@ -692,7 +710,7 @@ function tabSpecial(el, v) {
     parts.push(card("Medical + surgical together · SHA exception", `<small class="muted">PM-JAY does not pay a medical and a surgical package together (HBP 2.2). In a genuine exception the hospital asks the State Health Agency first, with the clinical reason.</small>
       ${ex ? `<div class="note ${ex.status === "approved" ? "ok" : ex.status === "rejected" ? "bad" : "info"}" style="margin:8px 0"><b>${esc(ex.id)} · ${esc(ex.status)}</b> · ${esc(ex.codes.join(" + "))}<br><small>${esc(ex.justification)}${ex.decision_note ? `<br>${esc(ex.decision_note)}` : ""}</small></div>` : ""}
       ${!ex || ex.status !== "requested" ? `<div class="grid g3"><div class="field"><label for="sp_xm">Medical package</label><select id="sp_xm">${pkgOptions("M")}</select></div><div class="field"><label for="sp_xs">Surgical package</label><select id="sp_xs">${pkgOptions("S")}</select></div><div class="field"><label for="sp_xd">Medical days</label><input id="sp_xd" type="number" min="1" value="2"></div></div>
-        <div class="field"><label for="sp_xj">Doctor's justification (why both are needed)</label><textarea id="sp_xj" class="dict" rows="2" placeholder="e.g. DKA needing insulin infusion and acute appendicitis needing surgery in the same stay"></textarea></div>
+        <div class="field"><label for="sp_xj">Doctor's justification (why both are needed)</label><textarea id="sp_xj" class="dict short" data-voice="justification" rows="2" placeholder="e.g. DKA needing insulin infusion and acute appendicitis needing surgery in the same stay"></textarea></div>
         <button class="btn pri" id="sp_xreq">Send exception request to the SHA</button> <small class="sim">SIMULATED</small>` : `<div class="row" style="margin-top:8px">${outcomeSelect("sp_xo", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_xdec">Record SHA decision</button></div><small class="sim">SIMULATED State Health Agency decision</small>`}
       ${ex?.status === "approved" && st === "in_treatment" ? `<div class="note info" style="margin-top:8px">Approved: use <b>Resubmission</b> below with these packages. Before approval of pre-auth the package is set for you.</div>` : ""}`));
   }
@@ -706,12 +724,12 @@ function tabSpecial(el, v) {
     parts.push(card("Separate surgeries (staged)", `<small class="muted">Procedures in one OT session go in the package (100% / 50% / 25%). A <b>later, separate surgery</b> is added here with its own date and clinical justification; default (labelled assumption): it gets its own 100/50/25 ladder and a payer decision.</small>
       ${(c.sessions || []).length ? `<table><tbody>${c.sessions.map((s) => `<tr><td><b>${esc(s.id)}</b> · ${esc(fmtIst(s.date).slice(0, 11))} · ${esc(s.codes.join(", "))}<br><small class="muted">${esc(s.justification)} · ${esc(s.ref)} (SIMULATED)</small></td><td><span class="chip ${s.status === "approved" ? "ok" : "bad"}">${esc(s.status)}</span></td><td class="r">${inr(s.total)}</td></tr>`).join("")}</tbody></table>` : ""}
       ${surgical ? `<div class="grid g3"><div class="field"><label for="sp_s1">Surgical package</label><select id="sp_s1">${pkgOptions("S")}</select></div><div class="field"><label for="sp_s2">Another in the same session (optional)</label><select id="sp_s2">${pkgOptions("S")}</select></div><div class="field"><label for="sp_sd">Surgery date</label><input id="sp_sd" type="date"></div></div>
-        <div class="field"><label for="sp_sj">Justification</label><textarea id="sp_sj" class="dict" rows="2" placeholder="e.g. staged cholecystectomy after cardiac stabilisation"></textarea></div><div class="row">${outcomeSelect("sp_so", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_sadd">Add the later surgery</button></div><small class="sim">SIMULATED payer decision</small>` : `<div class="note warn">Staged surgeries need a surgical package.</div>`}`));
+        <div class="field"><label for="sp_sj">Justification</label><textarea id="sp_sj" class="dict short" data-voice="justification" rows="2" placeholder="e.g. staged cholecystectomy after cardiac stabilisation"></textarea></div><div class="row">${outcomeSelect("sp_so", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_sadd">Add the later surgery</button></div><small class="sim">SIMULATED payer decision</small>` : `<div class="note warn">Staged surgeries need a surgical package.</div>`}`));
     parts.push(card("Resubmission · change the approved package", `<small class="muted">Pre-auth can be resubmitted while the patient is under treatment (TMS 2.6): the doctor re-signs, the payer decides again. Use an enhancement only for extra days, a bed change or one more procedure.</small>
       ${rs ? `<div class="note ${rs.status === "approved" ? "ok" : rs.status === "draft" ? "info" : "bad"}" style="margin:8px 0"><b>${esc(rs.id)} · ${esc(rs.status)}</b> · ${esc(rs.from.code || "")} → ${esc(rs.proposed.code)} · ${rs.delta >= 0 ? "+" : "−"}${inr(Math.abs(rs.delta))}<br><small>${esc(rs.reason)}${rs.ref ? " · " + esc(rs.ref) + " (SIMULATED)" : ""}</small></div>` : ""}
       ${openRs ? `${signoffLine(v, "resubmission")}<div class="row" style="margin-top:8px">${outcomeSelect("sp_ro", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_rsend" ${v.signoff?.resubmission && v.signoff.resubmission !== "n/a" ? "" : "disabled"}>Send resubmission</button><button class="btn" id="sp_rwd">Withdraw</button></div><small class="sim">SIMULATED payer decision</small>`
       : `<div class="grid g3"><div class="field"><label for="sp_r1">New main package</label><select id="sp_r1">${pkgOptions("", pk.code)}</select></div><div class="field"><label for="sp_r2">Another procedure (optional)</label><select id="sp_r2">${pkgOptions("S")}</select></div><div class="field"><label for="sp_rd">Days (medical)</label><input id="sp_rd" type="number" min="1" value="${esc(pk.days || 3)}"></div></div>
-        ${rsn("sp_rr", "why the package must change, in the doctor's words")}<button class="btn pri" id="sp_rgo">Draft resubmission for doctor sign-off</button>`}`));
+        ${rsn("sp_rr", "why the package must change, in the doctor's words", "resubmission")}<button class="btn pri" id="sp_rgo">Draft resubmission for doctor sign-off</button>`}`));
   }
   if (pm && ["in_treatment", "discharged"].includes(st)) {
     const rows = (c.drg_items || []).concat([{ kind: "drug", item: "", qty: 1, amount: 0 }]);
@@ -720,13 +738,13 @@ function tabSpecial(el, v) {
       <div class="row" style="margin-top:8px"><button class="btn" id="sp_drgrow">+ Row</button><button class="btn pri" id="sp_drgsave">Save DRG form</button>${c.drg_total ? `<small class="muted">Listed ${inr(c.drg_total)}</small>` : ""}</div>`));
   }
   if (pm && st === "review_upheld") parts.push(card("Arbitration", `<div class="note warn">The review decision stands. The next step in the manual is arbitration for rejected claims (TMS 1.3). Deadlines are not published; ClaimVoice does not model one.</div>
-      <div class="field"><label for="sp_ag">Grounds for arbitration</label><textarea id="sp_ag" class="dict" rows="3"></textarea></div><button class="btn pri" id="sp_arb">File arbitration</button> <button class="btn" id="sp_close">Accept and close the case</button> <small class="sim">SIMULATED</small>`));
+      <div class="field"><label for="sp_ag">Grounds for arbitration</label><textarea id="sp_ag" class="dict short" data-voice="grounds" rows="3" placeholder="Dictate the grounds: what was approved, what the payer cut, and why it is wrong"></textarea></div><button class="btn pri" id="sp_arb">File arbitration</button> <button class="btn" id="sp_close">Accept and close the case</button> <small class="sim">SIMULATED</small>`));
   if (pm && st === "arbitration") parts.push(card("Arbitration filed", `<div class="note info"><b>${esc(c.arbitration.id)}</b> · ${esc(c.arbitration.grounds)}<br><small>${esc(c.arbitration.ref)} (SIMULATED)</small></div><div class="row" style="margin-top:8px">${outcomeSelect("sp_ao", ["auto", "approve", "reject"])}<button class="btn pri" id="sp_adec">Record the panel's decision</button></div><small class="sim">SIMULATED</small>`));
   if (!pm && st === "preauth_rejected") parts.push(card("Cashless denied · reimbursement", `<div class="note warn">The patient pays the hospital now and claims from the insurer. A denial of cashless is not a denial of the claim. Hand over the pack below.</div><button class="btn pri" id="sp_reimb">Prepare the reimbursement pack</button>`));
   if (!pm && st === "reimbursement") parts.push(card("Reimbursement pack with the patient", `<ul class="list">${c.reimbursement.docs.map((d) => `<li>☐ ${esc(d.label)}</li>`).join("")}</ul><small class="muted">${esc(c.reimbursement.note)}</small><div class="row" style="margin-top:8px"><a class="btn pri" href="/api/cases/${v.id}/packet/reimbursement.pdf">Download pack (PDF)</a><button class="btn" id="sp_close">Close the case</button></div>`));
   if (pm && ["claim_rejected", "deducted"].includes(st)) parts.push(card("Accept the decision", `<small class="muted">If no review will be raised, close the case with the reason.</small>${rsn("sp_cr2", "e.g. deduction accepted")}<button class="btn" id="sp_close2">Close the case</button>`));
   el.innerHTML = parts.length ? `<div class="stack">${parts.join("")}</div>` : `<div class="card">${empty("Nothing special at this stage", "Cancellations, resubmission, exceptions, implants and staged surgeries appear here when they apply.")}</div>`;
-  const go = (id, fn, msg) => { const b = $("#" + id, el); if (b) b.onclick = async (e) => { const r = await act(e.target, fn, msg); if (r) refreshCase(r); }; };
+  const go = (id, fn, msg) => { const b = $("#" + id, el); if (b) b.onclick = async (e) => { const btn = e.currentTarget; if (!(await guardVoice(btn))) return; const r = await act(btn, fn, msg); if (r) refreshCase(r); }; };
   const B = (p, body, method) => api(`/api/cases/${v.id}${p}`, { body: body || {}, method });
   go("sp_cancel_reg", () => B("/cancel", { reason: $("#sp_cr").value }), "Registration cancelled");
   go("sp_cancel_pre", () => B("/preauth/cancel", { reason: $("#sp_cp").value }), "Cancelled");
@@ -776,6 +794,7 @@ async function doctorHome(app) {
   const cases = await api(`/api/cases?doctor=${S.doctor}`);
   const inHosp = cases.filter((c) => !["Done", "Payment"].includes(c.group) && !["discharged", "claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "review_submitted"].includes(c.stage));
   const after = cases.filter((c) => !inHosp.includes(c));
+  S.list = inHosp.concat(after).map((c) => c.id);
   const card = (c) => `<a class="pcard" href="#/p/${c.id}"><div class="row between"><b>${esc(c.patient.name)}</b><small>${esc(c.patient.bed)}</small></div>
     <div class="row" style="gap:6px;margin-top:4px">${stageChip(c)}${c.urgent && c.urgent.who === "hospital" && c.urgent.state !== "ok" ? timerChip(c.urgent, false) : ""}</div>
     <div class="need">${esc(doctorNeed(c))} →</div></a>`;
@@ -825,7 +844,7 @@ function renderSegments() {
       <div class="grid g2"><div><label>Move to patient</label><select class="sp"><option value="">— Unassigned: pick the patient —</option>${patients.map((p) => `<option value="${p.id}" ${p.id === s.case_id ? "selected" : ""}>${esc(p.name)} · ${esc(p.bed)}</option>`).join("")}</select></div>
       <div><label>What to do</label><select class="si">${Object.entries(INTENTS).map(([k, l]) => `<option value="${k}" ${k === s.intent ? "selected" : ""}>${l}</option>`).join("")}</select></div></div>
       <small class="muted"><span class="chip ${s.confidence === "high" ? "ok" : s.confidence === "medium" ? "warn" : "bad"}" title="${esc(CONF_TIP[s.confidence] || "")}">${esc(s.confidence)} confidence</span> ${esc(s.why)}${s.summary?.vitals || s.summary?.labs ? `<br>Heard: ${esc([s.summary.vitals, s.summary.labs].filter(Boolean).join(" · "))}` : ""}</small>
-      <textarea class="st dict" rows="3" style="margin-top:8px;min-height:80px">${esc(s.text)}</textarea>
+      ${corrNote(s.corrections)}<textarea class="st dict" rows="3" style="margin-top:8px;min-height:80px">${esc(s.text)}</textarea>
       <div class="row" style="gap:6px;margin-top:6px">${i > 0 ? `<button class="btn sm" data-merge="${i}" title="Join this part onto the one above">⤒ Merge with previous</button>` : ""}<button class="btn sm" data-splitat="${i}" title="Put the cursor in the text where the next patient starts">✂ Split here</button></div></div>`).join("")}</div>
     <button class="btn pri big" id="saveall" style="margin-top:12px">Save all ${segs.length}</button><div id="saved"></div>`;
   $$("[data-merge]", box).forEach((b) => b.onclick = () => {
@@ -1000,6 +1019,10 @@ async function evalsPage(app) {
       <tbody>${r.by_set.map((s) => `<tr><td><b>${esc(s.set)}</b><br><small class="muted">${esc(s.desc)}</small></td><td>${s.n}</td>${r.columns.map((c) => `<td>${s[c] == null ? "—" : pct(s[c])}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
     <div class="card"><h2>Where it fails, and what the product does about it</h2><table class="resp"><thead><tr><th>Failure</th><th>Seen</th><th>Example</th><th>Fallback in the product</th></tr></thead>
       <tbody>${r.failure_modes.map((f) => `<tr><td><b>${esc(f.mode)}</b></td><td>${f.count}</td><td><small>${esc(f.example || "")}</small></td><td><small>${esc(f.fallback)}</small></td></tr>`).join("")}</tbody></table></div>`;
+  const rb = await api("/api/robustness").catch(() => null);
+  if (rb && rb.after) app.insertAdjacentHTML("beforeend", `<div class="card"><h2>Off-script robustness (adversarial set)</h2><small class="muted">${esc(rb.about)}</small>
+    <table class="resp" style="margin-top:8px"><thead><tr><th>Measure</th><th>Before</th><th>After</th></tr></thead><tbody>${rb.rows.map((r) => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td><b>${esc(r[2])}</b></td></tr>`).join("")}</tbody></table></div>`);
+  app.insertAdjacentHTML("beforeend", await coverageCard());
 }
 
 async function adminPage(app) {
@@ -1032,6 +1055,7 @@ async function adminPage(app) {
 }
 
 function aboutPage(app) {
+  setTimeout(async () => { const h = await coverageCard(); if (location.hash.startsWith("#/about")) app.insertAdjacentHTML("beforeend", h); }, 0);
   const rows = [
     ["Beneficiary check (BIS / Aadhaar)", "Demo card registry in the app; verification method is recorded, no real Aadhaar call."],
     ["Send to TMS / payer decisions", "Simulated. You pick the outcome (or let the built-in payer rules decide). References start with SIM-."],
@@ -1054,9 +1078,246 @@ function aboutPage(app) {
   <div class="card"><h2>Scheme rules in use</h2><ul class="list">${Object.values(S.cfg.scheme.deadlines).map((d) => `<li>${esc(d)}</li>`).join("")}${Object.values(S.cfg.scheme.private).map((d) => `<li>Private: ${esc(d)}</li>`).join("")}</ul></div>`;
 }
 
+
+/* ======================================================================
+   VOICE LAYER: AI status chip, command bar, dictation confirm, Try-it panel
+   ====================================================================== */
+function aiChip() {
+  const ai = $("#ai"); if (!ai) return;
+  const st = S.ai || { state: S.cfg?.ai ? "on" : "off", label: S.cfg?.ai ? "AI assist on" : "AI off · rules only" };
+  ai.className = "chip " + ({ on: "ok", offline: "warn", off: "" }[st.state] || "");
+  ai.innerHTML = `<span class="dot"></span>${esc(st.label)}`;
+  ai.title = (st.why || "") + (st.model ? ` (${st.model})` : "");
+}
+setInterval(async () => { if (!S.user) return; try { const r = await fetch("/api/ai/status"); if (r.ok) { S.ai = await r.json(); aiChip(); } } catch { S.ai = { state: "offline", label: "Server unreachable", why: "Can't reach the ClaimVoice server." }; aiChip(); } }, 20000);
+
+function modal(html, { wide = false } = {}) {
+  return new Promise((resolve) => {
+    const d = $("#dlg"), body = $("#dlgBody");
+    body.innerHTML = html; d.classList.toggle("wide", wide);
+    const done = (v) => { d.close(); resolve(v); };
+    $$("[data-v]", body).forEach((b) => (b.onclick = (e) => { e.preventDefault(); done(b.dataset.v); }));
+    body.onsubmit = (e) => { e.preventDefault(); done("ok"); };
+    d.oncancel = () => resolve(null);
+    d.showModal();
+    const f = $("[autofocus]", body) || $("input,textarea", body); if (f) setTimeout(() => f.focus(), 30);
+  });
+}
+
+/* Dictation boxes on the desk: a "Structure & check" button, and a confirm step before the action that uses them. */
+const VOICE_KIND_LABEL = { reason: "reason", resubmission: "resubmission reason", justification: "justification", grounds: "arbitration grounds", late: "late-claim reason", note: "note" };
+function enhanceVoice(root) {
+  $$("textarea[data-voice]", root).forEach((ta) => {
+    if (ta.dataset.vx) return; ta.dataset.vx = "1";
+    ta.addEventListener("input", () => { S.drafts[ta.id] = ta.value; delete ta.dataset.ok; });
+    const b = document.createElement("button"); b.type = "button"; b.className = "btn ghost sm vbtn"; b.textContent = "🎙 Structure & check";
+    b.onclick = () => voiceConfirm(ta, ta.dataset.voice, false);
+    ta.insertAdjacentElement("afterend", b);
+  });
+}
+async function voiceConfirm(ta, kind, forAction = true) {
+  let r;
+  try { r = await api("/api/structure", { body: { kind, text: ta.value } }); }
+  catch (e) { toast("Couldn't structure (" + e.message + "). Your words are kept as they are.", true); return true; }
+  const items = r.items.map(([k, v]) => `<div>${esc(k)}</div><div>${esc(v)}</div>`).join("");
+  const v = await modal(`<h2>Check the ${esc(VOICE_KIND_LABEL[kind] || kind)} before it's saved</h2>
+    <small class="muted">You said: “${esc((r.original || "").slice(0, 400))}”</small>
+    ${items ? `<div class="kv" style="margin-top:10px">${items}</div>` : ""}
+    ${r.warnings.map((w) => `<div class="note warn" style="margin-top:8px">${esc(w)}</div>`).join("")}
+    <label style="margin-top:10px">Tidied text (edit if needed)</label><textarea id="vc_text" class="dict short" rows="3">${esc(r.text)}</textarea>
+    <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-v="cancel">Cancel</button><button class="btn" data-v="keep">Keep my words</button>
+    <button class="btn pri" data-v="use" autofocus>${forAction ? "Use this and continue" : "Use this"}</button></div>`);
+  if (v === "use") { ta.value = $("#vc_text").value; S.drafts[ta.id] = ta.value; }
+  if (v === "use" || v === "keep") { ta.dataset.ok = ta.value; return true; }
+  return false;
+}
+async function guardVoice(btn) {
+  const card = btn.closest(".card") || document;
+  for (const ta of $$("textarea[data-voice]", card)) {
+    if (ta.id === "act_note") continue;
+    if (ta.value.trim() && ta.dataset.ok !== ta.value) { if (!(await voiceConfirm(ta, ta.dataset.voice))) return false; }
+  }
+  return true;
+}
+
+/* Command bar: always visible; Ctrl/Cmd+K or "/" to focus; Wispr Flow types the command, Enter runs it. */
+function cmdSay(msg, bad = false) {
+  const o = $("#cmdout"); o.innerHTML = msg; o.className = "cmdout" + (bad ? " bad" : ""); o.hidden = false;
+  clearTimeout(o._h); o._h = setTimeout(() => (o.hidden = true), bad ? 9000 : 5000);
+}
+document.addEventListener("keydown", (e) => {
+  const tag = (document.activeElement?.tagName || "").toLowerCase();
+  if (((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") || (e.key === "/" && !["input", "textarea", "select"].includes(tag))) {
+    if (!S.user) return; e.preventDefault(); $("#cmd").focus(); $("#cmd").select();
+  }
+});
+function caseRoute(id, tab) {
+  if (S.role === "doctor") {
+    const m = { preauth: "admission", queries: "query", treatment: "note", discharge: "discharge", review: "review" }[tab];
+    return `#/p/${id}${m ? "/" + m : ""}`;
+  }
+  return `#/case/${id}/${tab || "overview"}`;
+}
+function currentCaseId() { const h = location.hash.split("/"); return (h[1] === "case" || h[1] === "p") ? h[2] : null; }
+function nav(hash, after) { S.after = after || null; if (location.hash === hash) render(); else location.hash = hash; }
+function focusDict(sel, text) {
+  const t = $(sel); if (!t) return false;
+  if (text) { t.value = text; t.dispatchEvent(new Event("input")); }
+  t.focus(); t.scrollIntoView({ block: "center" }); return true;
+}
+const SEND_TARGET = { preauth: ["preauth", "#pa_send"], query: ["queries", "#q_send"], enhancement: ["treatment", "#enh_send"], discharge: ["discharge", "#dis_send"],
+  claim: ["discharge", "#cl_send"], review: ["review", "#rev_send"], final_bill: ["cashless", "#fb_send"], resubmission: ["special", "#sp_rsend"] };
+async function runCommand(text) {
+  let r;
+  try { r = await api("/api/command", { body: { text, route: location.hash, case_id: currentCaseId() } }); }
+  catch (e) { cmdSay(esc(e.message) + " · use the menus as usual.", true); return; }
+  const corr = (r.corrections || []).map((c) => `<br><small>Doctor said: “${esc(c.said)}” → ${esc(c.to)}</small>`).join("");
+  const say = (bad = false) => cmdSay(esc(r.say || "") + (r.engine === "ai" ? ' <small class="muted">(AI)</small>' : "") + corr, bad);
+  const id = r.case_id;
+  switch (r.intent) {
+    case "open_case": say(); return nav(caseRoute(id));
+    case "start_rounds": say(); return nav("#/rounds", () => focusDict("#rounds"));
+    case "next_patient": case "prev_patient": {
+      const list = S.list || []; if (!list.length) { cmdSay("Open your patient list first (say “my patients” or “go to queue”).", true); return; }
+      const i = list.indexOf(currentCaseId()); const j = r.intent === "next_patient" ? (i + 1) % list.length : (i <= 0 ? list.length - 1 : i - 1);
+      say(); return nav(caseRoute(list[j]));
+    }
+    case "go":
+      say();
+      if (r.page === "try") return tryPanel(true);
+      if (r.tab && (id || currentCaseId())) return nav(caseRoute(id || currentCaseId(), r.tab));
+      if (r.page) return nav({ queue: S.role === "doctor" ? "#/patients" : "#/queue", patients: S.role === "doctor" ? "#/patients" : "#/queue", rounds: "#/rounds", evals: "#/evals", about: "#/about", admin: "#/admin" }[r.page]);
+      return cmdSay("Open a patient first, then say the tab.", true);
+    case "reply_query": say();
+      return nav(caseRoute(id, "queries"), () => { if (!focusDict("textarea[id^=qr_]", r.text)) toast("No open query box on this page.", true); });
+    case "extend_stay": say();
+      return nav(S.role === "doctor" ? `#/p/${id}/enhancement` : caseRoute(id, "treatment"), () => {
+        if (r.days && $("#enh_days")) $("#enh_days").value = r.days;
+        focusDict("#tab textarea.dict, #mode textarea.dict", S.role === "doctor" && r.days ? `${r.days} more days because ` : "");
+        if (r.days) cmdSay(`${r.days} extra days filled in. Now say why (SpO2, CRP, fever…).`);
+      });
+    case "mark_discharged":
+      say();
+      if (S.role === "doctor") return nav(`#/p/${id}/discharge`, () => focusDict("#mode textarea.dict"));
+      return nav(caseRoute(id, "discharge"), async () => {
+        const b = $("#dis_send"); if (!b || b.disabled) { toast("Discharge can't be updated yet: draft the summary (doctor) and get it signed first. The checklist below says what's missing.", true); return; }
+        if (await modal(`<h2>Update discharge for ${esc(r.patient)}?</h2><p>This sends the discharge update to TMS / the insurer (SIMULATED).</p><div class="row" style="justify-content:flex-end"><button class="btn" data-v="no">Cancel</button><button class="btn pri" data-v="yes" autofocus>Update discharge</button></div>`) === "yes") b.click();
+      });
+    case "send": case "mark_ready": {
+      const [tab, sel] = r.intent === "mark_ready" ? ["preauth", "#ready"] : (SEND_TARGET[r.target] || [null, null]);
+      if (S.role === "doctor") { cmdSay("Sending is done by the desk. Your part is the dictation and the sign-off (say “approve and sign”).", true); return; }
+      say();
+      const go = async () => {
+        const b = sel ? $(sel) : $("#tab .btn.pri[id$=send]");
+        if (!b) { toast("Nothing to send on this tab right now. The next step above says what's needed.", true); return; }
+        if (b.disabled) { toast("Not ready to send yet: see the blockers listed on this tab.", true); return; }
+        if (await modal(`<h2>${esc(b.textContent.trim())} · ${esc(r.patient || "")}?</h2><p>The payer side is SIMULATED.</p><div class="row" style="justify-content:flex-end"><button class="btn" data-v="no">Cancel</button><button class="btn pri" data-v="yes" autofocus>Yes, go ahead</button></div>`) === "yes") b.click();
+      };
+      return tab ? nav(caseRoute(id, tab), go) : go();
+    }
+    case "approve_sign": {
+      if (S.role !== "doctor") { cmdSay("Only the treating doctor signs off. Ask the doctor to say “approve and sign” on their login.", true); return; }
+      const v = await api(`/api/cases/${id}`).catch(() => null); if (!v) return cmdSay("Couldn't open that case.", true);
+      const order = ["resubmission", "preauth", "enhancement", "discharge"];
+      const kind = order.find((k) => v.signoff && v.signoff[k] === null && (k !== "preauth" || v.case.preauth));
+      if (!kind) { cmdSay(`Nothing waiting for your signature on ${esc(v.patient.name)}.`); return nav(caseRoute(id)); }
+      if (v.patient.doctor_key !== S.user.doctor_key) { cmdSay(`${esc(v.patient.name)} is under ${esc(v.patient.doctor)}; only the treating doctor signs.`, true); return; }
+      const ok = await modal(`<h2>Sign the ${esc(SO_LABEL[kind])} · ${esc(v.patient.name)}</h2><small class="muted">You confirm the draft is what you dictated and clinically correct. Demo-grade e-sign.</small>
+        <div class="kv" style="margin-top:10px"><div>Name</div><div>${esc(S.user.name)}</div><div>Registration no.</div><div><input id="vs_reg" value="${esc(S.user.reg_no || "")}"></div></div>
+        <label style="margin-top:10px">PIN</label><input id="vs_pin" type="password" inputmode="numeric" maxlength="6" autocomplete="off" autofocus style="width:140px">
+        <div class="row" style="margin-top:12px;justify-content:flex-end"><button class="btn" data-v="no">Cancel</button><button class="btn pri" data-v="ok">Sign off</button></div>`);
+      if (ok !== "ok") return;
+      const res = await act(null, () => api(`/api/cases/${id}/signoff`, { body: { kind, name: S.user.name, reg_no: $("#vs_reg").value, pin: $("#vs_pin").value } }), "Signed off · desk notified");
+      if (res) nav(caseRoute(id));
+      return;
+    }
+    case "pending": {
+      say();
+      const rows = (r.items || []).map((i) => `<tr><td><a href="${caseRoute(i.case_id)}" data-v="go">${esc(i.patient)}</a><br><small>${esc(i.bed || "")}</small></td><td>${esc(i.what)}</td><td>${i.urgent ? `<span class="chip bad">${esc(i.due || "")}</span>` : `<small>${esc(i.due || "")}</small>`}</td></tr>`).join("");
+      const v = await modal(`<h2>Pending today</h2>${rows ? `<table class="resp"><thead><tr><th>Patient</th><th>What</th><th>Due</th></tr></thead><tbody>${rows}</tbody></table>` : empty("All clear", "Nothing pending.")}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-v="close" autofocus>Close</button></div>`, { wide: true });
+      return v;
+    }
+    case "undo":
+      if (S.role !== "doctor") { cmdSay("Undo reverts the doctor's last rounds save. On the desk, each step has its own cancel/withdraw under More actions.", true); return; }
+      if (await modal(`<h2>Undo the last rounds save?</h2><p>Notes, drafts and stage changes from that save are reverted (audited).</p><div class="row" style="justify-content:flex-end"><button class="btn" data-v="no">Cancel</button><button class="btn pri" data-v="yes" autofocus>Undo</button></div>`) === "yes") {
+        const u = await act(null, () => api("/api/rounds/undo", { body: { at: Date.now() } }), (x) => `Undone: ${x.undone.join(", ")}`); if (u) render();
+      }
+      return;
+    case "add_note":
+      if (!r.text) { say(); return nav(S.role === "doctor" ? `#/p/${id}/note` : caseRoute(id), () => focusDict(S.role === "doctor" ? "#mode textarea.dict" : "#act_note")); }
+      if (S.role === "doctor") {
+        const ta = document.createElement("textarea"); ta.value = r.text;
+        if (!(await voiceConfirm(ta, "note"))) return;
+        const n = await act(null, () => api(`/api/cases/${id}/notes`, { body: { text: ta.value } }), `Note saved for ${r.patient}`); if (n) nav(caseRoute(id));
+      } else {
+        const ta = document.createElement("textarea"); ta.value = r.text;
+        if (!(await voiceConfirm(ta, "note"))) return;
+        const n = await act(null, () => api(`/api/cases/${id}/action-note`, { body: { text: ta.value, action: "command bar" } }), `Note saved for ${r.patient}`); if (n) nav(caseRoute(id, "audit"));
+      }
+      return;
+    case "help": return helpDialog(r.examples);
+    case "logout": $("#logout")?.click(); return;
+    default: say(true);
+  }
+}
+async function helpDialog(examples) {
+  if (!examples) examples = (await api("/api/commands").catch(() => ({ examples: [] }))).examples;
+  await modal(`<h2>What you can say</h2><small class="muted">Click the command bar (or press Ctrl+K), dictate with Wispr Flow, press Enter. English, Hinglish and Telugu-English all work. Anything that changes a claim asks first; sign-off asks for the PIN.</small>
+    <table class="resp" style="margin-top:10px"><tbody>${examples.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td><small>${esc(b)}</small></td></tr>`).join("")}</tbody></table>
+    <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-v="ok" autofocus>Got it</button></div>`, { wide: true });
+}
+function wireCmdBar() {
+  const i = $("#cmd"); if (!i || i.dataset.w) return; i.dataset.w = "1";
+  const go = async () => { const t = i.value.trim(); if (!t) { helpDialog(); return; } $("#cmdgo").classList.add("busy"); try { await runCommand(t); } finally { $("#cmdgo").classList.remove("busy"); } i.value = ""; i.blur(); };
+  i.addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); go(); } if (e.key === "Escape") i.blur(); });
+  $("#cmdgo").onclick = go;
+  $("#trybtn").onclick = () => tryPanel(true);
+}
+
+/* In-app "Try it yourself" panel: a mentor can use the app without a walkthrough. */
+const TRY = {
+  doctor: [
+    ["Dictate a round", "Rounds → Use sample (or dictate your own, Hinglish fine) → Split → check the colour per patient → Save all.", "#/rounds"],
+    ["Correct yourself", "In any box say e.g. “pulse 88, no wait, 118”. The draft uses 118 and shows “Doctor said …”.", null],
+    ["Sign with your voice", "Command bar: “approve and sign bed 12” → PIN 1234.", null],
+    ["Use the command bar", "Ctrl+K, then “what's pending today”, “open bed 9”, “next patient”, “undo”.", null],
+    ["Extend a stay", "“extend stay for bed 9 by 2 days”, then dictate why (SpO2, CRP).", null],
+  ],
+  desk: [
+    ["See every deadline", "Desk queue: ordered by the nearest deadline (48 h, 2 h query, day 15/45). Say “what's pending today”.", "#/queue"],
+    ["Fix and send a pre-auth", "Lakshmi Devi → Overview (fix the name) → Documents (upload any image) → Pre-auth → Mark ready → Send (simulated).", "#/case/c1/overview"],
+    ["Answer a query by voice", "Command bar: “reply to query for Syed Imran: ECG attached, troponin positive” → Draft reply → Send.", null],
+    ["Dictate a reason", "More actions on any case: dictate a cancel reason → it is structured and you confirm before anything is saved.", null],
+    ["Private insurer", "Anjali Sharma → Cashless · TPA → draft the email reply to the TPA query.", "#/case/c9/cashless"],
+    ["Break it", "Empty boxes, nonsense, double-clicks, AI unplugged: every step answers with a sentence and a manual way through.", null],
+  ],
+};
+function tryPanel(open) {
+  let p = $("#trypanel");
+  if (!p) { p = document.createElement("aside"); p.id = "trypanel"; p.className = "trypanel"; document.body.appendChild(p); }
+  if (!open) { p.hidden = true; return; }
+  const steps = TRY[S.role] || TRY.desk;
+  const done = JSON.parse(localStorage.getItem("cv_try_" + S.role) || "[]");
+  p.innerHTML = `<div class="row between"><h2 style="margin:0">Try it yourself</h2><button class="btn ghost sm" id="try_x">Close</button></div>
+    <small class="muted">${S.role === "doctor" ? "Logged in as a doctor (phone-sized works best)." : "Logged in as the insurance desk."} Demo data; every payer response is SIMULATED. Switch user with Log out (dr.rao / swathi / admin, password demo123, PIN 1234).</small>
+    <ol class="trylist">${steps.map(([t, d, href], i) => `<li class="${done.includes(i) ? "done" : ""}"><label><input type="checkbox" data-t="${i}" ${done.includes(i) ? "checked" : ""}> <b>${esc(t)}</b></label><div><small>${esc(d)}</small>${href ? ` <a href="${href}">Go →</a>` : ""}</div></li>`).join("")}</ol>
+    <div class="row"><button class="btn sm" id="try_help">All voice commands</button><button class="btn sm" id="try_reset" ${S.admin ? "" : "hidden"}>Reset demo</button></div>`;
+  p.hidden = false;
+  $("#try_x").onclick = () => tryPanel(false);
+  $("#try_help").onclick = () => helpDialog();
+  $("#try_reset") && ($("#try_reset").onclick = async (e) => { const r = await act(e.target, () => api("/api/demo/reset", { body: {} }), "Demo reset"); if (r) render(); });
+  $$("[data-t]", p).forEach((c) => (c.onchange = () => { const s2 = new Set(JSON.parse(localStorage.getItem("cv_try_" + S.role) || "[]")); c.checked ? s2.add(+c.dataset.t) : s2.delete(+c.dataset.t); localStorage.setItem("cv_try_" + S.role, JSON.stringify([...s2])); c.closest("li").classList.toggle("done", c.checked); }));
+}
+async function coverageCard() {
+  const c = await api("/api/voice-coverage").catch(() => null); if (!c) return "";
+  return `<div class="card"><h2>Voice coverage: ${c.pct}% of core steps (${c.voice} of ${c.total})</h2><small class="muted">${esc(c.method)} Doctor ${c.by_role.doctor.pct}% · desk ${c.by_role.desk.pct}%.</small>
+    <table class="resp" style="margin-top:8px"><thead><tr><th>Role</th><th>Step</th><th>How</th><th>Evidence</th></tr></thead><tbody>${c.steps.map((s) => `<tr><td>${esc(s.role)}</td><td>${esc(s.step)}</td><td><span class="chip ${s.how === "manual" ? "" : "ok"}">${esc(s.how)}</span></td><td><small>${esc(s.evidence)}</small></td></tr>`).join("")}</tbody></table></div>`;
+}
+
 /* ---------- boot ---------- */
 async function start() {
   S.cfg = await api("/api/config");
+  wireCmdBar();
   if (!location.hash || location.hash === "#/") location.hash = S.role === "doctor" ? "#/patients" : "#/queue";
   render();
 }
