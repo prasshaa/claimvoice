@@ -24,6 +24,6 @@ if "%1"=="--no-ai" ( set CV_AI_OFF=1 & echo AI assist: off ) else if exist .secr
   echo AI assist: on ^(key file found; key not shown^)
 ) else ( echo AI assist: off ^(no key in .secrets^). Rules only. )
 if "%PORT%"=="" set PORT=3000
-echo ClaimVoice: http://localhost:%PORT%   logins dr.rao / swathi / admin, password demo123, PIN 1234. Ctrl+C to stop.
+echo ClaimVoice: http://localhost:%PORT%   logins dr.rao / sister.lakshmi / swathi / admin, password demo123, PIN 1234. Ctrl+C to stop.
 start "" cmd /c "timeout /t 4 >nul & start http://localhost:%PORT%"
 .venv\Scripts\python -m uvicorn app.main:app --host 127.0.0.1 --port %PORT%

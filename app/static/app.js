@@ -94,21 +94,22 @@ function doctorNeed(c) {
 
 /* ---------- shell: role, nav, banner ---------- */
 function setUser(u) {
-  S.user = u; S.role = u.role === "doctor" ? "doctor" : "desk"; S.admin = u.role === "admin"; S.doctor = u.doctor_key || "rao";
+  S.user = u; S.role = u.role === "doctor" ? "doctor" : u.role === "nurse" ? "nurse" : "desk"; S.admin = u.role === "admin"; S.doctor = u.doctor_key || "rao";
 }
 function shell() {
-  document.body.classList.toggle("doctor", S.role === "doctor");
+  document.body.classList.toggle("doctor", S.role !== "desk");
   document.body.classList.remove("login");
   $("#who").hidden = false;
-  $("#who").innerHTML = `<span class="chip" title="Logged in as ${esc(S.user.username)}">${esc(S.user.name)} · ${esc({ doctor: "Doctor", desk: "Arogya Mitra desk", admin: "Admin" }[S.user.role])}</span><button class="btn sm ghost" id="logout">Log out</button>`;
+  $("#who").innerHTML = `<span class="chip" title="Logged in as ${esc(S.user.username)}">${esc(S.user.name)} · ${esc({ doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" }[S.user.role])}</span><button class="btn sm ghost" id="logout">Log out</button>`;
   $("#logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); S.user = null; location.hash = ""; loginPage(); };
   const h = location.hash;
   const links = S.role === "doctor"
     ? [["#/patients", "My patients"], ["#/rounds", "Rounds"]]
+    : S.role === "nurse" ? [["#/nurse", "My ward"], ["#/sweep", "Bedside sweep"], ["#/evals", "Evals"], ["#/about", "What's simulated"]]
     : [["#/queue", "Desk queue"], ["#/admin", "Admit / import"], ["#/evals", "Evals"], ["#/about", "What's simulated"]];
   $("#nav").innerHTML = links.map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
-  const bottom = $("#bottom"); bottom.hidden = S.role !== "doctor";
-  bottom.innerHTML = [["#/patients", "Patients"], ["#/rounds", "● Rounds"], ["#/evals", "Evals"]].map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
+  const bottom = $("#bottom"); bottom.hidden = S.role === "desk";
+  bottom.innerHTML = (S.role === "nurse" ? [["#/nurse", "My ward"], ["#/sweep", "● Sweep"], ["#/evals", "Evals"]] : [["#/patients", "Patients"], ["#/rounds", "● Rounds"], ["#/evals", "Evals"]]).map(([href, l]) => `<a href="${href}" class="${h.startsWith(href) ? "on" : ""}">${l}</a>`).join("");
   if (!S.ai) S.ai = S.cfg.ai_status;
   aiChip();
   $("#cmdbar").hidden = false; $("#trybtn").hidden = false;
@@ -121,15 +122,15 @@ async function loginPage() {
   $("#nav").innerHTML = ""; $("#who").hidden = true; $("#bottom").hidden = true; $("#cmdbar").hidden = true; $("#trybtn").hidden = true; tryPanel(false);
   let demo = { users: [], password: "", pin: "" };
   try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
-  const label = { doctor: "Doctor", desk: "Arogya Mitra desk", admin: "Admin" };
+  const label = { doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" };
   $("#app").innerHTML = `<div class="login-wrap"><div class="card"><h1>Log in to ClaimVoice</h1>
     <small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
-    <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao or swathi">
+    <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao, sister.lakshmi or swathi">
       <label style="margin-top:8px">Password</label><input id="lp" type="password" autocomplete="current-password">
       <button class="btn pri big" style="margin-top:12px;width:100%">Log in</button></form>
     <h3 style="margin-top:16px">Quick demo login</h3><div class="stack">${demo.users.map((u) => `<button class="btn quick" data-u="${esc(u.username)}"><b>${esc(u.name)}</b> <span class="muted">· ${label[u.role]} · ${esc(u.username)}</span></button>`).join("")}</div></div></div>`;
   const go = async (username, password) => {
-    try { const r = await api("/api/login", { body: { username, password } }); setUser(r.user); location.hash = S.role === "doctor" ? "#/patients" : "#/queue"; await start(); }
+    try { const r = await api("/api/login", { body: { username, password } }); setUser(r.user); location.hash = homeHash(); await start(); }
     catch (e) { toast(e.message, true); }
   };
   $("#lf").onsubmit = (e) => { e.preventDefault(); go($("#lu").value, $("#lp").value); };
@@ -138,7 +139,7 @@ async function loginPage() {
 
 /* ---------- router ---------- */
 async function render() {
-  const h = location.hash || (S.role === "doctor" ? "#/patients" : "#/queue");
+  const h = location.hash || homeHash();
   const [_, page, id, tab] = h.split("/");
   shell();
   const app = $("#app");
@@ -147,11 +148,14 @@ async function render() {
     if (page === "patients") return await doctorHome(app);
     if (page === "rounds") return await roundsPage(app);
     if (page === "p") return await doctorCase(app, id, tab);
-    if (page === "case") return S.role === "doctor" ? await doctorCase(app, id) : await deskCase(app, id, tab || "overview");
+    if (page === "nurse") return await nurseHome(app);
+    if (page === "sweep") return await sweepPage(app);
+    if (page === "n") return await nurseCase(app, id);
+    if (page === "case") return S.role === "doctor" ? await doctorCase(app, id) : S.role === "nurse" ? await nurseCase(app, id) : await deskCase(app, id, tab || "overview");
     if (page === "evals") return await evalsPage(app);
     if (page === "admin") return await adminPage(app);
     if (page === "about") return aboutPage(app);
-    return S.role === "doctor" ? await doctorHome(app) : await deskQueue(app);
+    return S.role === "doctor" ? await doctorHome(app) : S.role === "nurse" ? await nurseHome(app) : await deskQueue(app);
   } catch (e) { app.innerHTML = errorCard(e.message); }
   finally {
     enhanceVoice(app);
@@ -173,10 +177,12 @@ async function deskQueue(app) {
   const atRisk = active.filter((c) => c.payer === "PM-JAY").reduce((a, c) => a + (c.money || 0), 0);
   const shown = (g === "all" ? cases : cases.filter((c) => c.group === g)).sort((a, b) => (a.urgent?.seconds_left ?? 9e9) - (b.urgent?.seconds_left ?? 9e9));
   S.list = shown.map((c) => c.id);
+  const wc = await waitingCard("desk", { title: "Waiting on me · desk" });
   app.innerHTML = `
   <div class="row between" style="margin-bottom:12px"><div><h1>Insurance desk</h1><small>Every admitted scheme patient, ordered by the nearest deadline. Times in IST.</small></div>
     <div class="row"><a class="btn" href="#/admin">+ Admit patient</a><a class="btn pri" href="#/admin">Import from HIS</a></div></div>
-  <div class="stats">
+  ${wc}
+  <div class="stats" style="margin-top:14px">
     <div class="stat"><b>${active.length}</b><small>Active cases</small></div>
     <div class="stat"><b style="color:var(--bad)">${overdue}</b><small>Deadline missed</small></div>
     <div class="stat"><b style="color:var(--warn)">${soon}</b><small>Deadline close (act today)</small></div>
@@ -184,10 +190,10 @@ async function deskQueue(app) {
   </div>
   <div class="pills">${["all", ...GROUPS].filter((x) => x === "all" || counts[x]).map((x) => `<button data-g="${x}" class="${x === g ? "on" : ""}">${x === "all" ? "All" : x} <b>${x === "all" ? cases.length : counts[x]}</b></button>`).join("")}</div>
   <div class="card" style="padding:0">
-  ${shown.length ? `<table class="resp"><thead><tr><th>Patient</th><th>Stage</th><th>Package</th><th>Docs</th><th>Checks</th><th>Deadline</th><th>Next step</th></tr></thead><tbody>
+  ${shown.length ? `<table class="resp"><thead><tr><th>Patient</th><th>Journey</th><th>Package</th><th>Docs</th><th>Checks</th><th>Deadline</th><th>Next step</th></tr></thead><tbody>
   ${shown.map((c) => `<tr class="click" data-id="${c.id}">
     <td><b>${esc(c.patient.name)}</b><br><small>${esc(c.patient.bed)} · ${esc(c.payer)} · ${esc(c.patient.doctor.split(" (")[0])}</small></td>
-    <td>${stageChip(c)}</td>
+    <td>${stageChip(c)}<br>${miniJourney(c.journey)} ${turnTag(c.journey)}</td>
     <td>${c.package ? `<span class="mono">${esc(c.package.code)}</span><br><small>${inr(c.package.amount)}</small>` : `<small class="muted">Not chosen</small>`}</td>
     <td>${c.docs.total ? `<span class="chip ${c.docs.done === c.docs.total ? "ok" : "warn"}">${c.docs.done}/${c.docs.total}</span>` : "—"}</td>
     <td>${c.issues ? `<span class="chip bad">${c.issues} to fix</span>` : `<span class="chip ok">OK</span>`}</td>
@@ -196,6 +202,7 @@ async function deskQueue(app) {
   </tbody></table>` : empty("Nothing in this stage", "Pick another filter or admit a patient.")}
   </div>`;
   $$(".pills button", app).forEach((b) => (b.onclick = () => { S.queueGroup = b.dataset.g; deskQueue(app); }));
+  wireWaiting(app);
   $$("tr.click", app).forEach((r) => (r.onclick = () => (location.hash = `#/case/${r.dataset.id}`)));
 }
 
@@ -225,8 +232,8 @@ async function deskCase(app, id, tab) {
         <small>${esc(c.patient.bed)} · ${esc(c.patient.doctor)}</small></div></div>
       <div class="row">${v.timers.map((t) => timerChip(t)).join("")}</div>
     </div>
-    <div class="steps">${MAIN_STEPS.map(([k, l], i) => `<span class="${i < cur ? "done" : i === cur ? "cur" : ""}">${l}</span>`).join("")}</div>
-    <div class="note ${v.urgent?.state === "overdue" ? "bad" : "info"}" style="margin-top:10px"><b>Next step:</b> ${esc(v.next)}${v.money ? ` · <span class="muted">value ${inr(v.money)}</span>` : ""}</div>
+    ${v.money ? `<div style="margin-top:6px"><small class="muted">Claim value ${inr(v.money)}</small></div>` : ""}
+    ${journeyBar(v.journey)}
     <details class="actnote" ${S.drafts.act_note ? "open" : ""}><summary>🎙 Note for the next action (dictate; saved in the audit trail with it)</summary>
       <textarea id="act_note" class="dict short" rows="2" data-voice="note" placeholder="e.g. Spoke to the patient's son, card copy coming tomorrow">${esc(S.drafts.act_note || "")}</textarea></details>
   </div>
@@ -516,7 +523,7 @@ function tabTreatment(el, v) {
     <small class="muted">Approved: ${pk.code ? `${esc(pk.code)} · ${esc(S.cfg.bed_labels[pk.bed] || "fixed rate")} · ${approvedDays || "-"} days · ${inr(pk.amount)}` : "—"}. Max ${S.cfg.scheme.enhancement_max_days} extra days per request (demo setting).</small>
     <div style="margin-top:10px">${enhForm(v, "desk")}</div>${v.open_enhancement?.status === "draft" ? signoffLine(v, "enhancement") : ""}
     ${(c.enhancements || []).filter((e) => e !== v.open_enhancement).map((e) => enhCard(v, e)).join("")}</div>
-    <div class="card"><h2>Daily notes</h2>${notesList(c)}</div></div>`;
+    <div class="card"><h2>Daily notes</h2>${notesList(c)}</div></div>${nursingCard(v, "desk")}`;
   wireEnh(el, v, "desk");
 }
 
@@ -795,13 +802,16 @@ async function doctorHome(app) {
   const inHosp = cases.filter((c) => !["Done", "Payment"].includes(c.group) && !["discharged", "claim_submitted", "claim_query", "claim_approved", "deducted", "claim_rejected", "review_submitted"].includes(c.stage));
   const after = cases.filter((c) => !inHosp.includes(c));
   S.list = inHosp.concat(after).map((c) => c.id);
+  const wc = await waitingCard("doctor");
   const card = (c) => `<a class="pcard" href="#/p/${c.id}"><div class="row between"><b>${esc(c.patient.name)}</b><small>${esc(c.patient.bed)}</small></div>
-    <div class="row" style="gap:6px;margin-top:4px">${stageChip(c)}${c.urgent && c.urgent.who === "hospital" && c.urgent.state !== "ok" ? timerChip(c.urgent, false) : ""}</div>
+    <div class="row" style="gap:6px;margin-top:4px">${stageChip(c)}${turnTag(c.journey)}${miniJourney(c.journey)}${c.urgent && c.urgent.who === "hospital" && c.urgent.state !== "ok" ? timerChip(c.urgent, false) : ""}</div>
     <div class="need">${esc(doctorNeed(c))} →</div></a>`;
   app.innerHTML = `<div style="margin-bottom:12px"><h1>Good morning, ${esc(S.cfg.doctors[S.doctor].doctor.split(" (")[0])}</h1><small>${inHosp.length} patients in the ward · tap one, or dictate the whole round at once.</small></div>
-    <a class="btn pri big" href="#/rounds" style="margin-bottom:14px">● Start rounds · dictate all patients</a>
+    ${wc}
+    <a class="btn pri big" href="#/rounds" style="margin:14px 0">● Start rounds · dictate all patients</a>
     <h2>In the ward</h2>${inHosp.length ? inHosp.map(card).join("") : `<div class="card">${empty("No patients admitted under you", "New admissions appear here as soon as the desk registers them.")}</div>`}
     ${after.length ? `<h2 style="margin-top:18px">Discharged · claims</h2>${after.map(card).join("")}` : ""}`;
+  wireWaiting(app);
 }
 
 /* --- Rounds mode: one dictation, many patients --- */
@@ -900,10 +910,11 @@ async function doctorCase(app, id, modeArg) {
     <div class="card"><div class="row between"><h1 style="margin:0">${esc(c.patient.name)}</h1><small>${esc(c.patient.bed)}</small></div>
       <div class="row" style="gap:6px;margin-top:6px"><small>${esc(c.patient.age)} / ${esc(c.patient.sex)} · ${esc(c.payer)}</small>${stageChip(v)}</div>
       ${v.package ? `<small class="muted">${esc(v.package.code)} · ${esc(S.cfg.packages.find((p) => p.code === v.package.code)?.name || "")} · ${esc(S.cfg.bed_labels[v.package.bed] || "fixed rate")}${v.package.days ? ` · ${v.package.days} days` : ""}</small>` : ""}
-      <div class="note info" style="margin-top:10px"><b>${esc(doctorNeed(v))}</b></div></div>
+      </div>${journeyBar(v.journey)}${nursingCard(v, "doctor")}
     ${modes.length > 1 ? `<div class="pills" style="margin-top:12px">${modes.map(([k, l]) => `<button data-m="${k}" class="${k === mode ? "on" : ""}">${l}</button>`).join("")}</div>` : ""}
     <div id="mode" style="margin-top:12px"></div>
     <div class="card"><h2>Daily notes</h2>${notesList(c)}</div>`;
+  wireNursing(app, v);
   $$("[data-m]", app).forEach((b) => (b.onclick = () => (location.hash = `#/p/${id}/${b.dataset.m}`)));
   const el = $("#mode");
   if (!mode) { el.innerHTML = `<div class="card">${empty(v.stage_label, "Nothing for you to do here. The desk handles the claim.")}</div>`; return; }
@@ -1072,6 +1083,8 @@ function aboutPage(app) {
     ["Multiple packages", "Real HBP 2.2 rule (surgical packages in one OT session at 100% / 50% / 25%; no medical + surgical; one medical package), applied to the 13 demo packages only."],
     ["SHA exception, resubmission, staged surgery, implants, arbitration", "The workflows are built and audited, but every decision (State Health Agency, payer, arbitration panel) is simulated with SIM- references. Implant ceilings are demo values; giving each later surgery its own 100/50/25 ladder is a labelled assumption; arbitration deadlines are not modelled."],
     ["Cancellations and the 48 h rule", "Registration cancel (TMS 2.2) and pre-auth cancel (TMS 2.4) follow the manual; the TMS / insurer reference is simulated. The 48 h auto-cancel is applied when a case or the queue is opened."],
+    ["Nursing charts and alerts", "The nurse's vitals, medicines and notes are dictated, confirmed and charted for real; the TPR chart, drug chart and nursing notes are HBP 2022 / TMS claim documents that are flagged when missing but never block a claim. Flag thresholds and the 4 h vitals / 8 h medicine intervals are demo defaults, not clinical protocol; an alert is a notice to the doctor, never advice."],
+    ["Journey, turns and hand-offs", "Computed from each case's real stage, documents, sign-offs and timers. 'Whose turn' for the payer is simulated like every payer response."],
     ["Reimbursement pack", "A checklist and PDF for the patient after a cashless denial. The 30-day filing window is a policy-specific default, not a rule."]
   ];
   app.innerHTML = `<h1>What's real and what's simulated</h1><div class="card" style="margin-top:12px"><table class="resp"><tbody>${rows.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td>${esc(b)}</td></tr>`).join("")}</tbody></table></div>
@@ -1152,6 +1165,7 @@ document.addEventListener("keydown", (e) => {
   }
 });
 function caseRoute(id, tab) {
+  if (S.role === "nurse") return `#/n/${id}`;
   if (S.role === "doctor") {
     const m = { preauth: "admission", queries: "query", treatment: "note", discharge: "discharge", review: "review" }[tab];
     return `#/p/${id}${m ? "/" + m : ""}`;
@@ -1177,6 +1191,9 @@ async function runCommand(text) {
   switch (r.intent) {
     case "open_case": say(); return nav(caseRoute(id));
     case "start_rounds": say(); return nav("#/rounds", () => focusDict("#rounds"));
+    case "start_sweep": say(); return nav("#/sweep", () => focusDict("#sweep_text"));
+    case "next_task": return nextTaskNav(r.items);
+    case "chart": say(); return nav(`#/n/${id}`, () => { const t = $("#n_text"); if (t) { t.value = r.text || ""; S.drafts.n_text = t.value; if (t.value.trim()) $("#n_parse").click(); } });
     case "next_patient": case "prev_patient": {
       const list = S.list || []; if (!list.length) { cmdSay("Open your patient list first (say “my patients” or “go to queue”).", true); return; }
       const i = list.indexOf(currentCaseId()); const j = r.intent === "next_patient" ? (i + 1) % list.length : (i <= 0 ? list.length - 1 : i - 1);
@@ -1186,7 +1203,7 @@ async function runCommand(text) {
       say();
       if (r.page === "try") return tryPanel(true);
       if (r.tab && (id || currentCaseId())) return nav(caseRoute(id || currentCaseId(), r.tab));
-      if (r.page) return nav({ queue: S.role === "doctor" ? "#/patients" : "#/queue", patients: S.role === "doctor" ? "#/patients" : "#/queue", rounds: "#/rounds", evals: "#/evals", about: "#/about", admin: "#/admin" }[r.page]);
+      if (r.page) return nav({ queue: homeHash(), patients: homeHash(), waiting: homeHash(), sweep: "#/sweep", rounds: "#/rounds", evals: "#/evals", about: "#/about", admin: "#/admin" }[r.page]);
       return cmdSay("Open a patient first, then say the tab.", true);
     case "reply_query": say();
       return nav(caseRoute(id, "queries"), () => { if (!focusDict("textarea[id^=qr_]", r.text)) toast("No open query box on this page.", true); });
@@ -1231,12 +1248,7 @@ async function runCommand(text) {
       if (res) nav(caseRoute(id));
       return;
     }
-    case "pending": {
-      say();
-      const rows = (r.items || []).map((i) => `<tr><td><a href="${caseRoute(i.case_id)}" data-v="go">${esc(i.patient)}</a><br><small>${esc(i.bed || "")}</small></td><td>${esc(i.what)}</td><td>${i.urgent ? `<span class="chip bad">${esc(i.due || "")}</span>` : `<small>${esc(i.due || "")}</small>`}</td></tr>`).join("");
-      const v = await modal(`<h2>Pending today</h2>${rows ? `<table class="resp"><thead><tr><th>Patient</th><th>What</th><th>Due</th></tr></thead><tbody>${rows}</tbody></table>` : empty("All clear", "Nothing pending.")}<div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn" data-v="close" autofocus>Close</button></div>`, { wide: true });
-      return v;
-    }
+    case "pending": { say(); return showWaiting(r.items); }
     case "undo":
       if (S.role !== "doctor") { cmdSay("Undo reverts the doctor's last rounds save. On the desk, each step has its own cancel/withdraw under More actions.", true); return; }
       if (await modal(`<h2>Undo the last rounds save?</h2><p>Notes, drafts and stage changes from that save are reverted (audited).</p><div class="row" style="justify-content:flex-end"><button class="btn" data-v="no">Cancel</button><button class="btn pri" data-v="yes" autofocus>Undo</button></div>`) === "yes") {
@@ -1283,6 +1295,13 @@ const TRY = {
     ["Use the command bar", "Ctrl+K, then “what's pending today”, “open bed 9”, “next patient”, “undo”.", null],
     ["Extend a stay", "“extend stay for bed 9 by 2 days”, then dictate why (SpO2, CRP).", null],
   ],
+  nurse: [
+    ["Chart a whole ward in one go", "Bedside sweep → Use sample → Split by bed and read → check each bed → Save. English, Hinglish and Telugu-English work.", "#/sweep"],
+    ["Correct yourself", "Say “pulse 88, no wait, 98”. The chart uses 98 and shows “You said …”.", null],
+    ["Raise an alert for the doctor", "Chart SpO2 90 or temp 102: the entry saves and the doctor sees an alert (an alert only, never advice).", "#/sweep"],
+    ["Command bar", "Ctrl+K, then “what's waiting on me”, “next task”, “chart bed 4: temp 99 pulse 88”, “start sweep”.", null],
+    ["Try to sign something", "Nurses can chart but cannot sign off or send anything to the payer: the app says so in plain words.", null],
+  ],
   desk: [
     ["See every deadline", "Desk queue: ordered by the nearest deadline (48 h, 2 h query, day 15/45). Say “what's pending today”.", "#/queue"],
     ["Fix and send a pre-auth", "Lakshmi Devi → Overview (fix the name) → Documents (upload any image) → Pre-auth → Mark ready → Send (simulated).", "#/case/c1/overview"],
@@ -1298,11 +1317,17 @@ function tryPanel(open) {
   if (!open) { p.hidden = true; return; }
   const steps = TRY[S.role] || TRY.desk;
   const done = JSON.parse(localStorage.getItem("cv_try_" + S.role) || "[]");
+  const sdone = JSON.parse(localStorage.getItem("cv_story") || "[]");
+  const who = { doctor: "a doctor (phone-sized works best)", nurse: "the ward nurse (phone-sized works best)", desk: "the insurance desk" }[S.role];
   p.innerHTML = `<div class="row between"><h2 style="margin:0">Try it yourself</h2><button class="btn ghost sm" id="try_x">Close</button></div>
-    <small class="muted">${S.role === "doctor" ? "Logged in as a doctor (phone-sized works best)." : "Logged in as the insurance desk."} Demo data; every payer response is SIMULATED. Switch user with Log out (dr.rao / swathi / admin, password demo123, PIN 1234).</small>
+    <small class="muted">Logged in as ${who}. Demo data; every payer response is SIMULATED. Switch user with Log out (dr.rao / sister.lakshmi / swathi / admin, password demo123, PIN 1234).</small>
+    <details class="story" open><summary><b>One patient, start to finish (6 steps, 4 logins)</b></summary>
+    <ol class="trylist">${STORY.map(([role, user, t, d, href], i) => `<li class="${sdone.includes(i) ? "done" : ""}"><label><input type="checkbox" data-s="${i}" ${sdone.includes(i) ? "checked" : ""}> <b>${esc(t)}</b></label> <span class="chip t-${role}">${esc(user)}</span><div><small>${esc(d)}</small>${role === S.role || S.admin ? ` <a href="${href}">Go →</a>` : ""}</div></li>`).join("")}</ol></details>
+    <h3 style="margin-top:12px">Tips for this role</h3>
     <ol class="trylist">${steps.map(([t, d, href], i) => `<li class="${done.includes(i) ? "done" : ""}"><label><input type="checkbox" data-t="${i}" ${done.includes(i) ? "checked" : ""}> <b>${esc(t)}</b></label><div><small>${esc(d)}</small>${href ? ` <a href="${href}">Go →</a>` : ""}</div></li>`).join("")}</ol>
     <div class="row"><button class="btn sm" id="try_help">All voice commands</button><button class="btn sm" id="try_reset" ${S.admin ? "" : "hidden"}>Reset demo</button></div>`;
   p.hidden = false;
+  $$("[data-s]", p).forEach((c) => (c.onchange = () => { const s2 = new Set(JSON.parse(localStorage.getItem("cv_story") || "[]")); c.checked ? s2.add(+c.dataset.s) : s2.delete(+c.dataset.s); localStorage.setItem("cv_story", JSON.stringify([...s2])); c.closest("li").classList.toggle("done", c.checked); }));
   $("#try_x").onclick = () => tryPanel(false);
   $("#try_help").onclick = () => helpDialog();
   $("#try_reset") && ($("#try_reset").onclick = async (e) => { const r = await act(e.target, () => api("/api/demo/reset", { body: {} }), "Demo reset"); if (r) render(); });
@@ -1310,7 +1335,7 @@ function tryPanel(open) {
 }
 async function coverageCard() {
   const c = await api("/api/voice-coverage").catch(() => null); if (!c) return "";
-  return `<div class="card"><h2>Voice coverage: ${c.pct}% of core steps (${c.voice} of ${c.total})</h2><small class="muted">${esc(c.method)} Doctor ${c.by_role.doctor.pct}% · desk ${c.by_role.desk.pct}%.</small>
+  return `<div class="card"><h2>Voice coverage: ${c.pct}% of core steps (${c.voice} of ${c.total})</h2><small class="muted">${esc(c.method)} Doctor ${c.by_role.doctor.pct}% · nurse ${c.by_role.nurse.pct}% · desk ${c.by_role.desk.pct}%.</small>
     <table class="resp" style="margin-top:8px"><thead><tr><th>Role</th><th>Step</th><th>How</th><th>Evidence</th></tr></thead><tbody>${c.steps.map((s) => `<tr><td>${esc(s.role)}</td><td>${esc(s.step)}</td><td><span class="chip ${s.how === "manual" ? "" : "ok"}">${esc(s.how)}</span></td><td><small>${esc(s.evidence)}</small></td></tr>`).join("")}</tbody></table></div>`;
 }
 
@@ -1318,7 +1343,7 @@ async function coverageCard() {
 async function start() {
   S.cfg = await api("/api/config");
   wireCmdBar();
-  if (!location.hash || location.hash === "#/") location.hash = S.role === "doctor" ? "#/patients" : "#/queue";
+  if (!location.hash || location.hash === "#/") location.hash = homeHash();
   render();
 }
 (async function boot() {

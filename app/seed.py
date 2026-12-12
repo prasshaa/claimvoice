@@ -8,7 +8,7 @@ from __future__ import annotations
 
 import datetime as dt
 
-from . import bis, db, drafts
+from . import bis, db, drafts, journey
 from . import packages as P
 
 DOCTORS = {
@@ -224,7 +224,76 @@ def build() -> list[dict]:
     out.append(c)
     for c in out:
         _seed_signoffs(c)
+    _seed_nursing_and_notices(out)
     return out
+
+
+NURSE = "Sister Lakshmi (Ward nurse)"
+
+
+def _chart(c: dict, vitals=(), meds=(), notes=()) -> None:
+    """Nursing chart entries for the demo; (hours_ago, ...) tuples. Abnormal vitals raise an open alert for the doctor, like a real save."""
+    from . import nursing
+    for h, v in vitals:
+        nursing.apply(c, {"vitals": v, "raw": "demo entry"}, NURSE)
+        n = nursing.chart(c)
+        n["vitals"][-1]["at"] = _ago(hours=h)
+        if n["alerts"] and n["alerts"][-1]["entry"] == n["vitals"][-1]["id"]:
+            n["alerts"][-1]["at"] = _ago(hours=h)
+    for h, drug, dose, route, status in meds:
+        nursing.apply(c, {"meds": [{"drug": drug, "dose": dose, "route": route, "status": status}]}, NURSE)
+        nursing.chart(c)["meds"][-1]["at"] = _ago(hours=h)
+    for h, text in notes:
+        nursing.apply(c, {"notes": [text]}, NURSE)
+        nursing.chart(c)["notes"][-1]["at"] = _ago(hours=h)
+
+
+def _notice(c: dict, to: str, text: str, by: str, role: str, **ago) -> None:
+    c.setdefault("notices", []).append({"at": _ago(**ago), "to": to, "text": text, "by": by, "from": role})
+
+
+def _seed_nursing_and_notices(out: list[dict]) -> None:
+    """Each role's 'Waiting on me' gets realistic items at different steps of the six-step journey (times are relative to now)."""
+    by = {c["id"]: c for c in out}
+    desk, dr = "Arogya Mitra (Swathi)", "Dr. Ananya Rao"
+    # step 1 (c4: desk verifies) and step 2 (c1: doctor dictates)
+    _chart(by["c1"], vitals=[(2.5, {"temp": 99.0, "pulse": 112, "resp": 24, "bp": "100/70", "spo2": 97, "sugar": 486})], meds=[(2.5, "Insulin (Actrapid)", "6 units", "IV", "given")])
+    _notice(by["c1"], "doctor", "Registered and verified · handed to the doctor: dictate the admission note", desk, "desk", hours=19)
+    _chart(by["c4"], vitals=[(3.0, {"temp": 98.6, "pulse": 96, "resp": 18, "bp": "104/66", "spo2": 98})])
+    # step 3 (c5: payer query, desk has 2 h)
+    _chart(by["c5"], vitals=[(0.5, {"temp": 98.4, "pulse": 104, "resp": 20, "bp": "150/90", "spo2": 95})], meds=[(1.0, "Aspirin", "300 mg", "PO", "given"), (1.0, "Clopidogrel", "300 mg", "PO", "given")],
+           notes=[(1.0, "Chest pain better, on monitor, ECG repeated")])
+    _notice(by["c5"], "desk", "Payer raised a query · the desk has 2 hours to reply", "Simulated PPD", "payer", minutes=70)
+    _chart(by["c9"], vitals=[(1.2, {"temp": 98.2, "pulse": 80, "resp": 16, "bp": "124/78", "spo2": 99})])
+    # step 4 (c2: SpO2 alert for the doctor, medicine round overdue; c6: vitals overdue)
+    _chart(by["c2"], vitals=[(7.0, {"temp": 100.6, "pulse": 104, "resp": 26, "bp": "130/80", "spo2": 91, "o2": "3 L/min"}), (3.6, {"temp": 99.8, "pulse": 98, "resp": 24, "bp": "128/80", "spo2": 90, "o2": "3 L/min"})],
+           meds=[(9.5, "Ceftriaxone", "1 g", "IV", "given"), (9.5, "Azithromycin", "500 mg", "IV", "given")],
+           notes=[(3.5, "Breathless on mild exertion, taking oral feeds")])
+    _notice(by["c2"], "doctor", "Nurse alert · SpO2 90% is low (Venkat Rao, Ward A / Bed 9)", NURSE, "nurse", hours=3.5)
+    _notice(by["c2"], "doctor", "Pre-auth approved · patient is in treatment: doctor rounds, nurse vitals and medicines", "Simulated PPD", "payer", days=3)
+    _chart(by["c6"], vitals=[(5.2, {"temp": 99.2, "pulse": 92, "resp": 18, "bp": "116/74", "spo2": 98}), (1.0 + 4.4, {"temp": 99.0, "pulse": 90, "resp": 18, "bp": "118/76", "spo2": 98})],
+           meds=[(2.0, "Paracetamol", "1 g", "IV", "given"), (2.0, "Pantoprazole", "40 mg", "IV", "given")], notes=[(5.0, "POD 1, passed flatus, drain 30 ml serous")])
+    _notice(by["c6"], "nurse", "Pre-auth approved · patient is in treatment: chart vitals and medicines", "Simulated PPD", "payer", days=2)
+    # step 5 (c3: discharge planned; the drug chart is still empty, so the nurse is flagged)
+    c3 = by["c3"]
+    c3["discharge_planned"] = _ago(hours=2)
+    _chart(c3, vitals=[(2.0, {"temp": 98.6, "pulse": 80, "resp": 16, "bp": "114/72", "spo2": 98}), (7.0, {"temp": 99.4, "pulse": 88, "resp": 18, "bp": "110/70", "spo2": 98})],
+           meds=[(5.0, "Normal saline", "500 ml", "IV", "given"), (5.0, "Paracetamol", "650 mg", "PO", "given")])
+    _notice(c3, "doctor", "Discharge planned · doctor: dictate the summary", dr, "doctor", hours=2)
+    _notice(c3, "nurse", "Charts are incomplete before discharge or claim · nurse: complete them", "ClaimVoice", "system", hours=2)
+    # step 6 (c7: discharged, claim due; nursing charts incomplete; c8: review window)
+    _chart(by["c7"], vitals=[(24 * 14, {"temp": 98.6, "pulse": 80, "resp": 16, "bp": "122/80", "spo2": 99}), (24 * 13.5, {"temp": 99.0, "pulse": 84, "resp": 16, "bp": "120/78", "spo2": 99}),
+                             (24 * 13, {"temp": 98.4, "pulse": 78, "resp": 16, "bp": "118/76", "spo2": 99})])
+    _notice(by["c7"], "desk", "Discharged · claim handed to the desk", "Dr. M. Prasad", "doctor", days=12)
+    _chart(by["c8"], vitals=[(24 * 23, {"temp": 101.5, "pulse": 118, "resp": 22, "bp": "86/60", "spo2": 95}), (24 * 22, {"temp": 100.0, "pulse": 100, "resp": 20, "bp": "100/70", "spo2": 96}),
+                             (24 * 21.5, {"temp": 98.8, "pulse": 88, "resp": 18, "bp": "112/74", "spo2": 98})],
+           meds=[(24 * 23, "Ceftriaxone", "2 g", "IV", "given")], notes=[(24 * 22, "Afebrile for 24 hours, taking oral diet")])
+    for c in out:   # remember each case's tasks now, so the first real save after the seed makes the right hand-off notice
+        journey.sync(c)
+    for c in out:   # old demo entries are history, not open alerts
+        if c["id"] in ("c7", "c8"):
+            for a in (c.get("nursing") or {}).get("alerts", []):
+                a["ack"] = {"by": dr, "at": a["at"]}
 
 
 def _seed_signoffs(c: dict) -> None:

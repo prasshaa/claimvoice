@@ -212,6 +212,14 @@ SCHEME_DOCS = {
     ],
     "claim": [D("hospital_bill", "Final hospital bill (number, date, amount)", "invoice", src="TMS manual v12")],
 }
+# Nursing charts built by the nurse's dictation. Required in a PM-JAY claim file (TPR chart, treatment / drug chart, nursing notes), but shown as a
+# flag to the nurse rather than a hard stop for the desk (demo default): "soft" items are listed in the checklist and never block a claim.
+NURSING_DOCS = [
+    {**D("tpr_chart", "TPR / vitals chart (nursing)", "auto", src="HBP 2022 / TMS claim file: nursing records"), "soft": True},
+    {**D("drug_chart", "Drug administration chart (nursing)", "auto", src="HBP 2022 / TMS claim file: treatment chart"), "soft": True},
+    {**D("nursing_notes", "Nursing notes", "auto", src="HBP 2022 / TMS claim file: nursing records"), "soft": True},
+]
+SCHEME_DOCS["claim"] = SCHEME_DOCS["claim"] + NURSING_DOCS
 
 
 def discharge_docs(dtype: str) -> list[dict]:

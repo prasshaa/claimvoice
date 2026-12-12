@@ -1,5 +1,5 @@
 {
- "base": "http://localhost:3400",
+ "base": "http://localhost:3464",
  "set": "heldout",
  "dictation": [
   {
@@ -108,7 +108,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.01
+   "s": 0.0
   },
   {
    "id": "h13",
@@ -126,7 +126,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.01
+   "s": 0.0
   },
   {
    "id": "h15",
@@ -165,7 +165,7 @@
  },
  "latency_p50_s": 0.01,
  "latency_max_s": 0.01,
- "commands_pass": 14,
+ "commands_pass": 15,
  "commands_total": 15,
  "commands": [
   {
@@ -224,10 +224,8 @@
   },
   {
    "id": "hk10",
-   "ok": false,
-   "fails": [
-    "intent unknown≠reply_query"
-   ],
+   "ok": true,
+   "fails": [],
    "engine": "rules"
   },
   {
@@ -261,101 +259,6 @@
    "engine": "rules"
   }
  ],
- "fuzz_requests": 2508,
- "fuzz_problems": [],
- "fuzz_by_kind": {},
- "double_clicks": [
-  {
-   "scenario": "rounds save",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "enhancement",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "note",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "send query reply",
-   "statuses": [
-    409,
-    409
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "upload",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "register",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "sign-off",
-   "statuses": [
-    409,
-    409
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "cancel registration",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "undo",
-   "statuses": [
-    409,
-    409
-   ],
-   "ok": true,
-   "problems": []
-  },
-  {
-   "scenario": "reset",
-   "statuses": [
-    200,
-    200
-   ],
-   "ok": true,
-   "problems": []
-  }
- ],
- "reset_s": 0.06,
- "elapsed_s": 10.7
+ "reset_s": 0.07,
+ "elapsed_s": 0.7
 }

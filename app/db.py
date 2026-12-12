@@ -5,6 +5,7 @@ so cases, uploads and the audit trail survive restarts.
 """
 from __future__ import annotations
 
+import contextvars
 import datetime as dt
 import json
 import os
@@ -74,7 +75,15 @@ def all_cases() -> list[dict]:
     return [json.loads(r[0]) for r in rows]
 
 
+ACTOR: contextvars.ContextVar = contextvars.ContextVar("cv_actor", default=None)   # {"name", "role"} of the request's user (for hand-off notices)
+
+
 def put(case: dict) -> dict:
+    try:   # hand-off notices for the other roles (never blocks a save)
+        from . import journey
+        journey.sync(case)
+    except Exception:  # noqa: BLE001
+        pass
     case["_rev"] = int(case.get("_rev") or 0) + 1  # lets "undo" refuse if someone changed the case since
     with _lock:
         db().execute("INSERT OR REPLACE INTO cases (id, doc, updated) VALUES (?,?,?)", (case["id"], json.dumps(case), iso()))

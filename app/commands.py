@@ -10,7 +10,7 @@ import difflib
 import logging
 import re
 
-from . import db, engine, llm, speech
+from . import db, engine, journey, llm, speech
 
 log = logging.getLogger("claimvoice")
 
@@ -21,7 +21,10 @@ INTENTS = {
     "reply_query": "Reply to the open query (then dictate the reply)",
     "mark_discharged": "Discharge: dictate (doctor) or update discharge (desk)",
     "approve_sign": "Approve and sign (asks for the PIN)",
-    "pending": "What's pending today",
+    "pending": "What's waiting on me (your tasks, most urgent first)",
+    "next_task": "Take me to my next task",
+    "chart": "Nurse: chart vitals / medicines for a bed",
+    "start_sweep": "Nurse: start a bedside sweep (several beds in one dictation)",
     "undo": "Undo the last rounds save",
     "add_note": "Add a daily note",
     "extend_stay": "Extend stay / enhancement",
@@ -36,7 +39,9 @@ EXAMPLES = [
     ("start rounds", "rounds shuru karo · rounds start cheyyi"), ("next patient", "agla patient · taruvata patient"),
     ("reply to query: ECG attached, troponin positive", "query ka jawab do · query ki reply ivvu"),
     ("mark discharged", "discharge kar do · discharge cheyyi"), ("approve and sign", "sign kar do · sign cheyyi"),
-    ("what's pending today", "aaj kya pending hai · ivala pending enti"), ("undo", "undo karo · venakki"),
+    ("what's waiting on me", "aaj kya pending hai · ivala pending enti · meri list"), ("next task", "agla kaam · taruvata pani"),
+    ("undo", "undo karo · venakki"),
+    ("chart bed 4: temp 99, pulse 88, BP 110/70, SpO2 97 (nurse)", "bed 4 ka bukhar 101, nadi 98 · inj pan 40 diya"), ("start sweep (nurse)", "vitals round shuru karo"),
     ("note for bed 9: SpO2 94 on 2 litres", "bed 9 ke liye note ..."), ("send pre-auth", "pre-auth bhejo · claim pampu (asks first)"),
     ("mark ready", "ready kar do"), ("extend stay for bed 9 by 2 days", "bed 9 do din aur"),
     ("open documents", "documents dikhao · pre-auth kholo · go to queue"),
@@ -45,7 +50,7 @@ TABS = {"overview": r"overview|summary", "preauth": r"pre[- ]?auth|preauth|admis
         "queries": r"quer(?:y|ies)", "treatment": r"treatment|enhancement|notes?", "discharge": r"discharge|claim", "review": r"review",
         "special": r"more actions|cancel|exception|implants?|arbitration|reimbursement", "handoffs": r"hand[- ]?offs?|pdf|fhir|packet",
         "audit": r"audit", "cashless": r"cashless|tpa|insurer|final bill"}
-PAGES = {"queue": r"queue|desk|home|list", "patients": r"my patients|patients|patient list", "rounds": r"rounds", "evals": r"evals?|evaluation",
+PAGES = {"sweep": r"sweep|nursing round|vitals round|bedside round", "waiting": r"waiting on me|my tasks|my list|home", "queue": r"queue|desk|home|list", "patients": r"my patients|patients|patient list", "rounds": r"rounds", "evals": r"evals?|evaluation",
          "about": r"what'?s simulated|about|simulated", "admin": r"admit|import|admin|register", "try": r"try it|guide|how to|tour"}
 OPEN = r"(?:open|show|go to|goto|take me to|pull up|display|see|kholo|khol do|dikhao|dikha do|chalo|teru|terichu|chupinchu|chupinchandi|choopinchu|open cheyyi|open karo)"
 
@@ -96,30 +101,17 @@ def _find_patient(low: str, cases: list[dict]) -> tuple[dict | None, str]:
 
 
 def _pending(role: str, doctor_key: str | None) -> list[dict]:
+    """What is waiting on this role (same list as the 'Waiting on me' home screen), most urgent first."""
+    r = role if role in ("doctor", "nurse") else "desk"
     rows = []
-    for c in _ward(role, doctor_key):
-        if c["stage"] in ("paid", "closed", "cancelled"):
-            continue
-        v = engine.view(c, full=False)
-        nxt = v.get("next") or ""
-        due = v.get("urgent") or next(iter(v.get("timers") or []), None)
-        urgent = bool(due and due.get("state") not in (None, "ok"))
-        if role == "doctor":
-            so = engine.view(c).get("signoff") or {}
-            need = [k for k, s in so.items() if s is None]
-            if need or c["stage"] in ("registered", "eligible", "preauth_query"):
-                what = ("Sign " + ", ".join(need)) if need else nxt
-                rows.append({"case_id": c["id"], "patient": c["patient"]["name"], "bed": c["patient"].get("bed"), "what": what,
-                             "due": (f"{due['label']} by {due['due_ist']}" if due else None), "left_s": (due or {}).get("seconds_left"), "urgent": urgent})
-        else:
-            if nxt:
-                rows.append({"case_id": c["id"], "patient": c["patient"]["name"], "bed": c["patient"].get("bed"), "what": nxt,
-                             "due": (f"{due['label']} by {due['due_ist']}" if due else None), "left_s": (due or {}).get("seconds_left"), "urgent": urgent})
-    rows.sort(key=lambda r: (not r["urgent"], r["left_s"] if r["left_s"] is not None else 10 ** 9))
+    for it in journey.waiting(r, doctor_key if r == "doctor" else None):
+        t = it.get("timer")
+        rows.append({"case_id": it["case_id"], "patient": it["patient"], "bed": it["bed"], "what": it["text"], "why": it["why"], "route": it["route"], "step_label": it["step_label"],
+                     "due": (f"{t['label']} by {t['due_ist']}" if t else None), "left_s": (t or {}).get("seconds_left"), "urgent": it["state"] in ("overdue", "warn")})
     return rows
 
 
-def _rules(low: str, cases: list[dict], ctx: dict) -> dict | None:
+def _rules(low: str, cases: list[dict], ctx: dict, role: str = "desk") -> dict | None:
     t = low.strip(" .!?")
     if not t:
         return None
@@ -131,13 +123,21 @@ def _rules(low: str, cases: list[dict], ctx: dict) -> dict | None:
         return {"intent": "undo", "confirm": True}
     if re.search(r"\b(?:start|begin|shuru)\b.{0,12}\brounds?\b|\brounds?\b.{0,14}\b(?:start|shuru|begin|cheyyi|chalu|karo|kar do|mode)\b|^rounds$", t):
         return {"intent": "start_rounds"}
-    if re.search(r"pending|due today|what'?s due|aaj kya|kya baaki|baaki hai|ivala|enti pending|to ?do|what do i have", t):
+    if re.fullmatch(r"(?:(?:go to |take me to |show |what'?s |give me )?(?:my )?next (?:task|job|item|work)(?: please)?|what (?:should i|do i|to) do next|agla kaam|next kaam|agla task|taruvata pani|taruvata task|next task please)", t):
+        return {"intent": "next_task"}
+    if re.search(r"pending|due today|what'?s due|aaj kya|kya baaki|baaki hai|ivala|enti pending|to ?do|what do i have|waiting (?:on|for) me|my tasks?|my list|meri list|naa pani|what should i do", t):
         return {"intent": "pending"}
+    if role == "nurse" and re.search(r"\b(?:start|begin|shuru)\b.{0,14}\b(?:sweep|vitals round|nursing round|round)\b|\b(?:sweep|vitals round|nursing round)\b.{0,12}\b(?:start|shuru|cheyyi|karo|chalu)\b|^(?:sweep|vitals round|nursing round)$", t):
+        return {"intent": "start_sweep"}
     if re.fullmatch(r"(?:next|next patient|next one|agla|agla patient|agle patient|taruvata|taruvata patient|tarvata patient)(?: please| karo| chalo)?", t):
         return {"intent": "next_patient"}
     if re.fullmatch(r"(?:previous|previous patient|prev|back|pichla|pichla patient|pichhla patient|mundu patient|mundu)(?: please)?", t):
         return {"intent": "prev_patient"}
     pat, heard = _find_patient(t, cases)
+    if role == "nurse" and (re.search(r"\b(?:chart|record|enter|log|vitals?|tpr)\b", t) or re.search(r"\b(?:temp(?:erature)?|pulse|bp|spo2|sugar|grbs|bukhar|nadi|jwaram)\b\s*(?:is|:)?\s*\d", t)
+                       or re.search(r"\b(?:inj|injection|tab|tablet|syp|neb)\b\.?\s+[a-z]", t)):
+        body = re.sub(r"^(?:please\s+)?(?:chart|record|enter|log)\s+(?:the\s+)?(?:vitals?|tpr|medicines?|meds?)?\s*(?:for|of|on)?\s*", "", t).strip(" :,-")
+        return {"intent": "chart", "case": pat, "text": body or t}
     m = re.search(r"\b(?:reply|answer|respond|jawab|javab|reply ivvu|samadhanam)\b.{0,20}\b(?:query|queries|quary|kweri)\b|\b(?:query|queries)\b.{0,20}\b(?:reply|answer|jawab|javab|ivvu)\b", t)
     if m:
         rest = re.split(r"[:,-]\s*|\bsaying\b|\bthat\b|\bki\b\s", t[m.end():], maxsplit=1)
@@ -180,7 +180,7 @@ def _rules(low: str, cases: list[dict], ctx: dict) -> dict | None:
 
 
 AI_SYSTEM = """You map a hospital user's short dictated command (English, Hinglish or Telugu-English, from speech-to-text) to ONE intent.
-Intents: open_case, start_rounds, next_patient, prev_patient, reply_query, mark_discharged, approve_sign, pending, undo, add_note,
+Intents: open_case, start_sweep, next_task, chart, start_rounds, next_patient, prev_patient, reply_query, mark_discharged, approve_sign, pending, undo, add_note,
 extend_stay, send, mark_ready, go, help, logout, unknown. For go also give "tab" (overview, preauth, documents, queries, treatment, discharge, review,
 special, handoffs, audit, cashless) or "page" (queue, patients, rounds, evals, about, admin, try). If the command names a patient,
 give "patient_id" ONLY from the ward list (by bed number or name); otherwise null. For reply_query / add_note give the dictated
@@ -198,7 +198,7 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
     cases = _ward(role, doctor_key)
     clean, corr = speech.clean(raw, sorted({t for c in cases for t in c["patient"]["name"].split() if len(t) > 2}))
     low = clean.lower()
-    r = _rules(low, cases, ctx)
+    r = _rules(low, cases, ctx, role)
     engine_used = "rules"
     if r is None and llm.available():
         try:
@@ -227,7 +227,7 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
     out = {"engine": engine_used, "corrections": corr, **r}
     if pat:
         out.update(case_id=pat["id"], patient=pat["patient"]["name"], bed=pat["patient"].get("bed"))
-    elif r["intent"] in ("reply_query", "mark_discharged", "approve_sign", "add_note", "extend_stay", "send", "mark_ready", "go") and ctx.get("case_id"):
+    elif r["intent"] in ("reply_query", "mark_discharged", "approve_sign", "add_note", "extend_stay", "send", "mark_ready", "go", "chart") and ctx.get("case_id"):
         c = next((c for c in cases if c["id"] == ctx["case_id"]), None)
         if c:
             out.update(case_id=c["id"], patient=c["patient"]["name"], bed=c["patient"].get("bed"))
@@ -239,9 +239,12 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
                      "approve_sign": "sign bed 12", "add_note": "note for bed 9: SpO2 94", "extend_stay": "extend stay for bed 9 by 2 days",
                      "send": "send pre-auth for bed 12", "mark_ready": "mark ready bed 12"}[it] + "”."
         out["intent"] = "need_patient"
-    elif it == "pending":
+    elif it in ("pending", "next_task"):
         out["items"] = _pending(role, doctor_key)
-        out["say"] = f"{len(out['items'])} thing(s) pending" + (f", {sum(i['urgent'] for i in out['items'])} urgent." if out["items"] else ". All clear.")
+        if it == "next_task":
+            out["say"] = (f"Next: {out['items'][0]['patient']} · {out['items'][0]['what']}" if out["items"] else "Nothing is waiting on you. All clear.")
+        else:
+            out["say"] = f"{len(out['items'])} thing(s) waiting on you" + (f", {sum(i['urgent'] for i in out['items'])} urgent." if out["items"] else ". All clear.")
     elif it == "help":
         out["examples"] = EXAMPLES
         out["say"] = "Here's what you can say."
@@ -255,6 +258,6 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
                       "reply_query": f"Reply to the query for {who}" + (": text filled in, check and save" if out.get("text") else ": dictate the reply"),
                       "mark_discharged": f"Discharge for {who}", "approve_sign": f"Sign off for {who}: enter your PIN", "undo": "Undo the last rounds save?",
                       "add_note": f"Daily note for {who}", "send": f"Send {(out.get('target') or '').replace('_', ' ') or 'this step'} for {who}?",
-                      "mark_ready": f"Mark the pre-auth ready for {who}?", "extend_stay": f"Extend stay for {who}", "logout": "Logging out",
+                      "mark_ready": f"Mark the pre-auth ready for {who}?", "chart": f"Chart for {who or 'the bed'}: check the values, then save", "start_sweep": "Starting the bedside sweep", "extend_stay": f"Extend stay for {who}", "logout": "Logging out",
                       "go": f"Opening {out.get('tab') or out.get('page')}" + (f" for {who}" if who and out.get("tab") else "")}.get(it, "OK")
     return out

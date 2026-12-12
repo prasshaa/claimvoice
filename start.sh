@@ -67,5 +67,5 @@ if [ "$BROWSER" = 1 ]; then
         if command -v open >/dev/null 2>&1; then open "$URL"; elif command -v xdg-open >/dev/null 2>&1; then xdg-open "$URL" >/dev/null 2>&1; fi; exit 0; fi
       sleep 0.5; done ) &
 fi
-say "ClaimVoice → $URL   (logins: dr.rao / swathi / admin · password demo123 · PIN 1234)   Ctrl+C to stop"
+say "ClaimVoice → $URL   (logins: dr.rao / sister.lakshmi / swathi / admin · password demo123 · PIN 1234)   Ctrl+C to stop"
 exec .venv/bin/python -m uvicorn app.main:app --host 127.0.0.1 --port "$PORT"

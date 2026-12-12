@@ -1,5 +1,5 @@
 {
- "base": "http://localhost:3400",
+ "base": "http://localhost:3464",
  "set": "dev",
  "dictation": [
   {
@@ -360,7 +360,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.05
+   "s": 0.06
   },
   {
    "id": "a41",
@@ -396,7 +396,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.0
+   "s": 0.01
   },
   {
    "id": "r03",
@@ -423,7 +423,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.01
+   "s": 0.0
   },
   {
    "id": "r06",
@@ -432,7 +432,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.01
+   "s": 0.0
   },
   {
    "id": "r07",
@@ -486,7 +486,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.01
+   "s": 0.0
   },
   {
    "id": "r13",
@@ -567,7 +567,7 @@
    "ok": true,
    "fails": [],
    "status": 200,
-   "s": 0.03
+   "s": 0.01
   },
   {
    "id": "n02",
@@ -872,7 +872,7 @@
    "engine": "rules"
   }
  ],
- "fuzz_requests": 2508,
+ "fuzz_requests": 2568,
  "fuzz_problems": [],
  "fuzz_by_kind": {},
  "double_clicks": [
@@ -968,5 +968,5 @@
   }
  ],
  "reset_s": 0.06,
- "elapsed_s": 11.7
+ "elapsed_s": 12.3
 }

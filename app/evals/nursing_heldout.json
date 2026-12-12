@@ -1,0 +1,202 @@
+{
+ "about": "Ward-nurse dictations (written 12 Dec 2026) for /api/nursing/parse, against the seeded demo ward. expect.parts = what the nurse meant, in order.",
+ "items": [
+  {
+   "id": "h01",
+   "cat": "clean",
+   "text": "Kavitha Reddy bed 7 temperature 98.8 pulse rate 76 BP 112/74 SpO2 99",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c6",
+     "vitals": {
+      "temp": 98.8,
+      "pulse": 76,
+      "bp": "112/74",
+      "spo2": 99
+     },
+     "flags": []
+    }
+   ]
+  },
+  {
+   "id": "h02",
+   "cat": "hinglish",
+   "text": "bed 4 ka BP 150 by 95 aur pulse 104 hai, sugar 260",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c3",
+     "vitals": {
+      "bp": "150/95",
+      "pulse": 104,
+      "sugar": 260
+     },
+     "flags": [
+      "pulse",
+      "sugar"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h03",
+   "cat": "correction",
+   "text": "bed 12 sugar 180 sorry 210 pulse 90",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c1",
+     "vitals": {
+      "sugar": 210,
+      "pulse": 90
+     },
+     "corrections": true
+    }
+   ]
+  },
+  {
+   "id": "h04",
+   "cat": "sweep",
+   "text": "bed 7 pulse 80 SpO2 98, next bed 9 pulse 100 temp 99.5, then bed 2 temp 98.4",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c6",
+     "vitals": {
+      "pulse": 80,
+      "spo2": 98
+     }
+    },
+    {
+     "case": "c2",
+     "vitals": {
+      "pulse": 100,
+      "temp": 99.5
+     }
+    },
+    {
+     "case": "c4",
+     "vitals": {
+      "temp": 98.4
+     }
+    }
+   ]
+  },
+  {
+   "id": "h05",
+   "cat": "meds",
+   "text": "bed 7 inj pantoprazole 40 mg IV given at 8 am",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c6",
+     "meds": [
+      "pantoprazole"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h06",
+   "cat": "meds-refused",
+   "text": "bed 4 patient refused tab atorvastatin 20 mg",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c3",
+     "meds": [
+      "atorvastatin"
+     ],
+     "med_status": {
+      "atorvastatin": "refused"
+     }
+    }
+   ]
+  },
+  {
+   "id": "h07",
+   "cat": "note",
+   "text": "Anjali Sharma room 204 slept well, no pain, wound dressing dry",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c9",
+     "notes": true
+    }
+   ]
+  },
+  {
+   "id": "h08",
+   "cat": "low-values",
+   "text": "bed 9 BP 84/50 pulse 48",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c2",
+     "vitals": {
+      "bp": "84/50",
+      "pulse": 48
+     },
+     "flags": [
+      "bp",
+      "pulse"
+     ]
+    }
+   ]
+  },
+  {
+   "id": "h09",
+   "cat": "number-words",
+   "text": "bed 2 SpO2 ninety eight pulse seventy six temp ninety eight point six",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c4",
+     "vitals": {
+      "spo2": 98,
+      "pulse": 76,
+      "temp": 98.6
+     }
+    }
+   ]
+  },
+  {
+   "id": "h10",
+   "cat": "telugu",
+   "text": "bed 9 pulse 96 undi, BP 120 80, jwaram ledu",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c2",
+     "vitals": {
+      "pulse": 96,
+      "bp": "120/80"
+     }
+    }
+   ]
+  },
+  {
+   "id": "h11",
+   "cat": "no-numbers",
+   "text": "bed 4 please check on him later",
+   "page_case": null,
+   "expect": []
+  },
+  {
+   "id": "h12",
+   "cat": "absurd",
+   "text": "bed 4 pulse 9000 BP 999/10",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c3",
+     "no_vitals": [
+      "pulse",
+      "bp"
+     ]
+    }
+   ]
+  }
+ ]
+}

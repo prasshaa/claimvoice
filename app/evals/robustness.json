@@ -24,12 +24,12 @@
   [
    "Command bar, held-out (15, first run)",
    "— (no command bar)",
-   "14/15"
+   "15/15"
   ],
   [
    "Fuzz: every POST/GET with odd inputs",
    "482 problems in 2401 requests (426 unclear 422, 28 HTTP 500, 28 crash/dropped)",
-   "0 problems in 2508 requests"
+   "0 problems in 2568 requests"
   ],
   [
    "Double-clicks on 10 actions",

@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, bis, db, drafts, engine, exports, lifecycle, llm, rounds, seed, simulate, tpa
+from . import auth, bis, db, drafts, engine, exports, journey, lifecycle, llm, nursing, rounds, seed, simulate, tpa
 from . import packages as P
 from .checks import say_items
 from .engine import Blocked
@@ -44,6 +44,7 @@ def _blocked(_: Request, e: Blocked):
 
 
 OPEN_API = {"/api/login", "/api/logout", "/api/session", "/api/demo-users"}
+NURSE_POST_OK = ("/api/nursing/", "/api/command", "/api/structure")   # everything else a nurse may only read
 FIELD_NAMES = {"text": "the dictation", "age": "age", "days": "days", "extra_days": "extra days", "bill_amount": "bill amount", "qty": "quantity",
                "unit_price": "price", "copay_pct": "co-pay %", "room_rate": "room rate", "sum_insured": "sum insured", "balance_si": "balance",
                "room_limit": "room-rent limit", "stay_hours": "stay hours", "codes": "packages", "segments": "rounds parts", "items": "items"}
@@ -91,6 +92,12 @@ async def _session(request: Request, call_next):
     path = request.url.path
     if path.startswith("/api/") and path not in OPEN_API and not request.state.user:
         return JSONResponse({"detail": "Please log in."}, status_code=401)
+    u = request.state.user
+    db.ACTOR.set({"name": u["name"], "role": u["role"]} if u else None)
+    if u and u["role"] == "nurse" and request.method not in ("GET", "HEAD") and path.startswith("/api/") and path not in OPEN_API \
+            and not path.startswith(NURSE_POST_OK):
+        return JSONResponse({"detail": "Nurses can chart vitals and medicines and read every case, but can't sign off, send anything to the payer or change a claim. "
+                                       "Ask the doctor or the desk for this step."}, status_code=403)
     key = None
     if request.method in ("POST", "DELETE") and path.startswith("/api/") and not path.endswith(_NO_DEDUPE) and not any(x in path for x in _NO_DEDUPE):
         body = await request.body()
@@ -137,7 +144,7 @@ def who(request: Request, *roles: str) -> tuple[str, str]:
     """(role, display name) of the logged-in user; 403 if their role isn't allowed here."""
     u = request.state.user
     if roles and u["role"] not in roles and u["role"] != "admin":
-        names = {"doctor": "a doctor", "desk": "the Arogya Mitra desk", "admin": "an admin"}
+        names = {"doctor": "a doctor", "desk": "the Arogya Mitra desk", "admin": "an admin", "nurse": "a nurse"}
         raise HTTPException(403, f"Only {' or '.join(names[r] for r in roles)} can do this. You're logged in as {u['name']}.")
     return u["role"], u["name"]
 
@@ -156,6 +163,9 @@ def full(c: dict) -> dict:
     v["tms_form"] = drafts.tms_preauth(c) if c.get("preauth") else None
     v["ai"] = llm.enabled()
     v["ai_status"] = llm.status()
+    v["journey"] = journey.journey(c)
+    v["nursing_summary"] = {"counts": nursing.counts(c), "missing": nursing.charts_missing(c), "open_alerts": nursing.open_alerts(c),
+                            "last_vitals": nursing.last(c, "vitals"), "thresholds": nursing.THRESHOLDS_TEXT}
     return v
 
 
@@ -196,7 +206,7 @@ def command(body: CommandIn, request: Request):
     """Voice command bar: rules first, AI only when no rule matches (and the AI is up). The UI asks before anything that changes a claim."""
     from . import commands
     u = request.state.user
-    role = "doctor" if u["role"] == "doctor" else "desk"
+    role = u["role"] if u["role"] in ("doctor", "nurse") else "desk"
     return commands.interpret(body.text, role, u.get("doctor_key"), {"route": body.route, "case_id": body.case_id})
 
 
@@ -262,9 +272,122 @@ def cases(doctor: str | None = None):
     for c in db.all_cases():
         if doctor and c["patient"].get("doctor_key") != doctor:
             continue
-        out.append(engine.view(c, full=False))
+        v = engine.view(c, full=False)
+        v["journey"] = journey.brief(c)
+        out.append(v)
     return out
 
+
+
+# ---------------------------------------------------------------------------
+# One workflow: "Waiting on me" per role, and nurse charting
+# ---------------------------------------------------------------------------
+
+@app.get("/api/waiting")
+def waiting(request: Request, role: str | None = None):
+    """Prioritised list of what is waiting on the logged-in role across cases (admin can look at any role with ?role=)."""
+    u = request.state.user
+    r = u["role"]
+    if r == "admin":
+        r = role if role in ("doctor", "nurse", "desk") else "desk"
+    lifecycle.sweep_all()
+    cs = db.all_cases()
+    dk = u.get("doctor_key") if r == "doctor" else None
+    items = journey.waiting(r, dk, cs)
+    return {"role": r, "role_label": journey.ROLE_LABEL[r], "items": items, "handoffs": journey.handoffs_for(r, dk, cases=cs),
+            "counts": {"total": len(items), "urgent": sum(1 for i in items if i["state"] in ("overdue", "warn"))}}
+
+
+@app.get("/api/nursing/ward")
+def nursing_ward(request: Request):
+    """The nurse's home: every patient still in a bed, with the last vitals, what is due and what is missing from the charts."""
+    out = []
+    for c in db.all_cases():
+        if c["stage"] not in nursing.BED_STAGES:
+            continue
+        vd, md = journey._nurse_due(c)
+        lv = nursing.last(c, "vitals")
+        out.append({"case_id": c["id"], "patient": c["patient"]["name"], "bed": c["patient"].get("bed", ""), "age": c["patient"].get("age"), "sex": c["patient"].get("sex"),
+                    "payer": c["payer"], "stage_label": engine.stage_label(c), "last_vitals": lv, "last_meds": nursing.last(c, "meds"),
+                    "vitals_due": vd["timer"] if vd else None, "meds_due": md["timer"] if md else None, "counts": nursing.counts(c),
+                    "missing": nursing.charts_missing(c) if (c.get("discharge_planned") or c.get("discharge")) else [], "alerts": nursing.open_alerts(c),
+                    "doctor": c["patient"].get("doctor", "").split(" (")[0]})
+    out.sort(key=lambda x: min([t["seconds_left"] for t in (x["vitals_due"], x["meds_due"]) if t] or [10 ** 9]))
+    return {"patients": out, "thresholds": nursing.THRESHOLDS_TEXT}
+
+
+class NurseParseIn(BaseModel):
+    text: str = Field(default="", max_length=20000)
+    case_id: str | None = None
+
+
+@app.post("/api/nursing/parse")
+def nursing_parse(body: NurseParseIn, request: Request):
+    """Dry run: split a bedside dictation (one bed or a sweep) into per-patient vitals / medicines / notes. Nothing is saved."""
+    who(request, "nurse")
+    if not body.text.strip():
+        raise HTTPException(400, "Say or type the vitals and medicines first, for example “bed 4 temp 99, pulse 88, BP 110/70, SpO2 97, inj pantoprazole 40 mg given”.")
+    cases_ = [c for c in db.all_cases() if c["stage"] in nursing.BED_STAGES]
+    if body.case_id and not any(c["id"] == body.case_id for c in cases_):
+        raise HTTPException(404, "That patient isn't in a bed any more, so nothing can be charted.")
+    items = nursing.sweep(body.text, cases_, only=body.case_id)
+    for it in items:
+        it["has_data"] = bool(it["vitals"] or it["meds"] or it["notes"])
+    msg = None if any(i["has_data"] for i in items) else ("Didn't hear any vitals or medicines. Try “temp 99, pulse 88, BP 110/70, SpO2 97” or “inj ceftriaxone 1 g IV given”, "
+                                                          "or fill the chart by hand below.")
+    return {"items": items, "message": msg, "engine": items[0]["engine"] if items else "rules", "thresholds": nursing.THRESHOLDS_TEXT}
+
+
+class NurseEntryIn(BaseModel):
+    case_id: str = Field(max_length=40)
+    vitals: dict | None = None
+    meds: list[dict] = Field(default_factory=list, max_length=20)
+    notes: list[str] = Field(default_factory=list, max_length=10)
+    raw: str = Field(default="", max_length=2000)
+
+
+class NurseSaveIn(BaseModel):
+    entries: list[NurseEntryIn] = Field(min_length=1, max_length=40)
+
+
+@app.post("/api/nursing/save")
+def nursing_save(body: NurseSaveIn, request: Request):
+    """Confirmed entries go onto each patient's TPR chart, drug chart and nursing notes. Abnormal vitals raise an alert for the doctor."""
+    role, user = who(request, "nurse")
+    saved, skipped = [], []
+    for e in body.entries:
+        c = db.get(e.case_id)
+        if not c:
+            skipped.append({"case_id": e.case_id, "why": "Patient not found"}); continue
+        if c["stage"] not in nursing.BED_STAGES:
+            skipped.append({"case_id": e.case_id, "why": f"{c['patient']['name']} is no longer in a bed ({engine.stage_label(c)})"}); continue
+        added = nursing.apply(c, e.model_dump(), user, role)
+        if not (added["vitals"] or added["meds"] or added["notes"]):
+            skipped.append({"case_id": e.case_id, "why": "Nothing believable to save for " + c["patient"]["name"]}); continue
+        bits = [x for x in (f"{added['vitals']} vitals" if added["vitals"] else "", f"{added['meds']} medicine(s)" if added["meds"] else "", f"{added['notes']} note(s)" if added["notes"] else "") if x]
+        db.audit(c["id"], role, user, "Nursing chart: " + ", ".join(bits), "; ".join([a["text"] for a in added["alerts"]] or [(e.raw or "")[:300]])[:1500])
+        for a in added["alerts"]:
+            journey.alert_notice(c, f"{a['text']} ({c['patient']['name']}, {c['patient'].get('bed', '')})", user)
+        db.put(c)
+        saved.append({"case_id": c["id"], "patient": c["patient"]["name"], "bed": c["patient"].get("bed", ""), **{k: added[k] for k in ("vitals", "meds", "notes")}, "alerts": added["alerts"]})
+    if not saved:
+        raise HTTPException(400, "Nothing was saved: " + ("; ".join(x["why"] for x in skipped) or "no believable values") + ".")
+    return {"saved": saved, "skipped": skipped}
+
+
+class AckIn(BaseModel):
+    alert_id: str | None = None
+
+
+@app.post("/api/cases/{cid}/nursing/ack")
+def nursing_ack(cid: str, body: AckIn, request: Request):
+    role, user = who(request, "doctor")
+    c = load(cid)
+    n = nursing.acknowledge(c, user, body.alert_id)
+    if not n:
+        raise HTTPException(404, "There is no open nurse alert on this patient.")
+    db.audit(cid, role, user, "Nurse alert acknowledged", f"{n} alert(s) seen by the doctor")
+    return save(c)
 
 @app.get("/api/cases/{cid}")
 def case(cid: str):

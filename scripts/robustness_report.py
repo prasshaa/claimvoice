@@ -55,5 +55,22 @@ md = ["# Off-script robustness", "",
       "and from an unknown bed type / add-on package code (KeyError). 426 validation errors came back as raw JSON lists. All now get a plain sentence "
       "(\"Couldn't use this: … Nothing was saved.\"), a 400/422, and nothing is stored.", "",
       "Raw runs: `docs/robustness/*.json`. Sets: `app/evals/adversarial*.json`, `app/evals/commands*.json`."]
+nd, nh = (json.loads(Path(f"docs/robustness/nursing_{k}.json").read_text()) for k in ("dev", "held")) if Path("docs/robustness/nursing_dev.json").exists() else (None, None)
+if nd:
+    md += ["", "## Ward nurse (added 12 Dec 2026, evening)", "",
+           "Dictated vitals, medicines and notes for `/api/nursing/parse`, rules path with the AI off. Sets: `app/evals/nursing.json` (24, with messy ones: number words, typos, "
+           "Hinglish and Telugu-English words, \"no wait\" corrections, no bed heard, garbage, prompt-injection text, impossible values) and `app/evals/nursing_heldout.json` (12, written "
+           "before the first run on it). Runner: `scripts/nursing_eval.py`.", "",
+           "| Measure | First run | After fixes |", "|---|---|---|",
+           f"| Nurse dictations, dev set | 19/24 | {nd['ok']}/{nd['n']} |",
+           f"| Nurse dictations, held-out | 9/12 | {nh['ok']}/{nh['n']} |",
+           f"| \"What's waiting on me\" / \"next task\" in 13 phrasings × 3 roles | 33/39 | {sum(x['ok'] for x in nd['commands'])}/{len(nd['commands'])} |",
+           f"| Nurse-role fuzz (every POST with odd strings and numbers) | n/a | {nd['fuzz']['requests']} requests, {len(nd['fuzz']['problems'])} problems |", "",
+           "What the first runs missed, and what changed: a brand name was expected but the app (correctly) charts the generic (furosemide, my expectation was wrong); "
+           "\"temprature\" and \"BP 110 70\" (no slash) weren't read; a name or a stray sentence with nothing to chart became an empty part (now dropped, with a plain message); "
+           "\"bay 2\" attached to Ward Bed 2 instead of CCU Bay 2 (bed/bay are now told apart in rounds too); \"patient refused tab X\" (verb before the drug) was charted as given; "
+           "\"what should I do next\" and \"next job please\" weren't recognised as next-task. In the held-out set one expectation was wrong (BP 150/95 is below the documented flag thresholds) and was corrected; "
+           "the other two misses (verb-first refusal, impossible values giving an empty part) were fixed in the app, so the held-out set is no longer unseen.",
+           "", "Raw: `docs/robustness/nursing_dev.json`, `docs/robustness/nursing_held.json`."]
 Path("docs/ROBUSTNESS.md").write_text("\n".join(md) + "\n")
 print("\n".join(f"{a}: {b} → {c}" for a, b, c in rows))

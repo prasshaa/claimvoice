@@ -69,14 +69,21 @@ def _strip_lead(chunk: str, match: dict | None) -> str:
     return (t[0].upper() + t[1:]) if t else chunk
 
 
+def _bed_cases(cases: list[dict], word: str, num: str) -> list[str]:
+    """Cases at bed number `num`; "bay 2" prefers a bay (CCU / Bay 2), "bed 2" prefers a ward bed, whichever is the only match otherwise."""
+    hit = [c for c in cases if _bed_no(c["patient"].get("bed", "")) == num]
+    same = [c for c in hit if ("bay" in c["patient"].get("bed", "").lower()) == (word.lower().startswith("bay"))]
+    return [c["id"] for c in (same or hit)]
+
+
 def _heard(text: str, cases: list[dict]) -> tuple[list[str], list[str]]:
     """Patients whose bed number / name is heard in this text (in order of first mention)."""
     low = parser.normalise(text).lower()
     beds, names = [], []
     for m in re.finditer(BED_RX, low):
-        for c in cases:
-            if _bed_no(c["patient"].get("bed", "")) == m.group(1) and c["id"] not in beds:
-                beds.append(c["id"])
+        for cid in _bed_cases(cases, m.group(0), m.group(1)):
+            if cid not in beds:
+                beds.append(cid)
     words = re.findall(r"[a-z]+", low)
     wt = _ward_tokens(cases)
     for c in cases:
@@ -113,7 +120,7 @@ def _rules_parts(text: str, cases: list[dict]) -> list[str]:
     low = norm.lower()
     markers: list[tuple[int, int, str, str | None]] = []   # (start, end, kind, case id)
     for m in re.finditer(BED_RX, low):
-        cid = next((c["id"] for c in cases if _bed_no(c["patient"].get("bed", "")) == m.group(1)), None)
+        cid = next(iter(_bed_cases(cases, m.group(0), m.group(1))), None)
         markers.append((m.start(), m.end(), "bed", cid))
     for m in re.finditer(NEXT_RX, low):
         markers.append((m.start(), m.end(), "next", None))

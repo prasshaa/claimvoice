@@ -88,7 +88,7 @@ CUE = (r"(?:no wait|no,? no|no sorry|sorry,? i mean|sorry|i mean|i meant|correct
        r"nahi nahi|nahin nahin|nahi|galat|kaadu|kadu|kaadhu|kaadhu kaadhu)")
 CUE_RX = re.compile(r"[,.;]?\s*\b" + CUE + r"\b[,.:]?\s*(?:(?:make|change) (?:that|it)(?: to)?\s*|it'?s\s+|it is\s+)?", re.I)
 MAKE_RX = re.compile(r"[,.;]?\s*\b(?:make|change) (?:that|it)(?: to)?\b[,:]?\s*", re.I)
-VITAL = r"(?:bp|blood pressure|pulse|heart rate|hr|spo2|sats?|sugar|grbs|rbs|platelets?|sodium|potassium|crp|hb|wbc|temperature|temp|rr|creatinine)"
+VITAL = r"(?:bp|blood pressure|pulse rate|pulse|heart rate|hr|spo2|sats?|sugar|grbs|rbs|platelets?|sodium|potassium|crp|hb|wbc|temperature|temp|respiratory rate|resp|rr|creatinine)"
 SLOTS = [
     ("bed", r"(?:bed|bay)\s*(?:no\.?|number)?\s*\d{1,3}\b"),
     ("vital", VITAL + r"\s*(?:is|of|was)?\s*\d{2,3}(?:/\d{2,3}|\.\d+)?\b"),
@@ -182,7 +182,7 @@ def apply_corrections(text: str, names: list[str] | None = None) -> tuple[str, l
 
 
 # --------------------------------------------------------------------------- typos / homophones
-HOMOPHONES = {"mail": "male", "femail": "female", "fee male": "female", "die a betic": "diabetic", "pesheint": "patient", "pashent": "patient",
+HOMOPHONES = {"temprature": "temperature", "temperture": "temperature", "tempreture": "temperature", "temprature.": "temperature.", "mail": "male", "femail": "female", "fee male": "female", "die a betic": "diabetic", "pesheint": "patient", "pashent": "patient",
               "patience": "patient", "plate lets": "platelets", "keto acidosis": "ketoacidosis", "gastro enteritis": "gastroenteritis",
               "hyper tension": "hypertension", "lap chole": "lap chole", "appy": "appendicectomy", "lap appy": "lap appendectomy"}
 VOCAB = sorted(set("""

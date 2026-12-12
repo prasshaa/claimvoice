@@ -8,7 +8,7 @@ import datetime as dt
 import difflib
 import re
 
-from . import bis, db
+from . import bis, db, nursing
 from . import packages as P
 from .scheme import PMJAY, PRIVATE, scheme_for
 
@@ -340,6 +340,9 @@ def _auto_done(case: dict, did: str) -> bool:
         return bool(dis.get("summary"))
     if did in ("icps", "vitals_chart"):
         return len(case.get("notes", [])) >= 1
+    if did in ("tpr_chart", "drug_chart", "nursing_notes"):
+        c = nursing.counts(case)
+        return {"tpr_chart": c["vitals"] >= nursing.MIN_TPR_ENTRIES, "drug_chart": c["meds"] >= 1, "nursing_notes": c["notes"] >= 1}[did]
     return False
 
 
@@ -352,6 +355,8 @@ def checklist(case: dict, stage: str) -> dict:
         if d["kind"] == "auto":
             status = "done" if _auto_done(case, d["id"]) else "missing"
             how = "Filled by ClaimVoice from the dictation" if status == "done" else "Comes from the doctor's dictation"
+            if d["id"] in ("tpr_chart", "drug_chart", "nursing_notes"):
+                how = "Built from the nurse's dictated charts" if status == "done" else "Nurse: dictate the " + ("vitals" if d["id"] == "tpr_chart" else "medicines" if d["id"] == "drug_chart" else "nursing notes") + " (flagged on the nurse's list)"
         elif up and up.get("status") == "uploaded":
             status, how = "uploaded", f"{up.get('name', 'file')} · {db.ist(up.get('at'))}"
         elif d.get("say") and re.search(d["say"], text):
@@ -513,8 +518,8 @@ def claim_blockers(case: dict) -> list[str]:
         for d in checklist(case, "claim")["missing"]:
             if d["id"] == "hospital_bill" and cl.get("bill_no"):
                 continue
-            if d["id"] == "hpe":
-                continue  # may follow within 7 days of discharge
+            if d["id"] == "hpe" or d.get("soft"):
+                continue  # HPE may follow within 7 days of discharge; nursing charts are flagged to the nurse, not a hard stop
             b.append(f"Document: {d['label']}" + (" (said, not uploaded)" if d["status"] == "said" else ""))
     tl = {x["key"]: x for x in timers(case)}
     if "claim_hard" in tl and tl["claim_hard"]["state"] == "overdue":
@@ -646,7 +651,8 @@ def view(case: dict, full: bool = True) -> dict:
     }
     if not full:
         ck = checklist(case, "claim" if ORDER.index(case["stage"]) >= ORDER.index("discharged") else "preauth")
-        base["docs"] = {"done": ck["done"], "total": ck["total"]}
+        hard = [i for i in ck["items"] if not i.get("soft")]
+        base["docs"] = {"done": sum(i["status"] in ("done", "uploaded") for i in hard), "total": len(hard)}
         base["issues"] = sum(1 for m in mismatches(case) if m["level"] == "block")
         return base
     base.update({

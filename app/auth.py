@@ -26,6 +26,7 @@ USERS = {
     "dr.srinivas": {"name": "Dr. K. Srinivas", "role": "doctor", "doctor_key": "srinivas"},
     "dr.prasad": {"name": "Dr. M. Prasad", "role": "doctor", "doctor_key": "prasad"},
     "swathi": {"name": "Swathi (Arogya Mitra)", "role": "desk"},
+    "sister.lakshmi": {"name": "Sister Lakshmi (Ward nurse)", "role": "nurse"},
     "admin": {"name": "Hospital admin", "role": "admin"},
 }
 for _u in USERS.values():

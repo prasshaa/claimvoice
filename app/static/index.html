@@ -5,13 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>ClaimVoice · PM-JAY claims from the doctor's voice</title>
   <meta name="theme-color" content="#0f766e">
-  <link rel="stylesheet" href="/static/styles.css?v=5">
+  <link rel="stylesheet" href="/static/styles.css?v=8">
 </head>
 <body>
   <header class="top">
     <a class="brand" href="#/"><span class="logo">CV</span><span><b>ClaimVoice</b><small id="hosp">PM-JAY desk</small></span></a>
     <nav id="nav" class="nav"></nav>
-    <div id="cmdbar" class="cmdbar" hidden><span class="mic" aria-hidden="true">🎙</span><input id="cmd" placeholder="Say a command… “open bed 4” · “what's pending today” (Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Voice command"><button id="cmdgo" class="btn sm pri" type="button">Go</button></div>
+    <div id="cmdbar" class="cmdbar" hidden><span class="mic" aria-hidden="true">🎙</span><input id="cmd" placeholder="Say a command… “open bed 4” · “what's waiting on me” (Ctrl+K)" autocomplete="off" spellcheck="false" aria-label="Voice command"><button id="cmdgo" class="btn sm pri" type="button">Go</button></div>
     <div class="top-right">
       <button id="trybtn" class="btn sm" type="button" hidden>Try it yourself</button>
       <span id="ai" class="chip"></span>
@@ -24,6 +24,7 @@
   <nav id="bottom" class="bottom" hidden></nav>
   <div id="toast" class="toast" role="status" hidden></div>
   <dialog id="dlg"><form method="dialog" id="dlgBody"></form></dialog>
-  <script src="/static/app.js?v=5"></script>
+  <script src="/static/app.js?v=8"></script>
+  <script src="/static/flow.js?v=8"></script>
 </body>
 </html>

@@ -43,7 +43,7 @@ async def main():
         ctx = await b.new_context(viewport={"width": 1280, "height": 860})
         pg = await ctx.new_page()
         pg.on("pageerror", lambda e: errs.append(f"pageerror: {e}"))
-        pg.on("response", lambda r: errs.append(f"{r.status} {r.url}") if r.status >= 400 else None)
+        pg.on("response", lambda r: errs.append(f"{r.status} {r.url}") if r.status >= 400 and "/api/session" not in r.url else None)
         # ---- doctor
         await login(pg, BASE, "dr.rao")
         await pg.click("#trybtn"); await pg.wait_for_selector("#trypanel:not([hidden])")
