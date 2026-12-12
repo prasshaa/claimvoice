@@ -299,3 +299,15 @@ function refreshPurpose() {
 }
 new MutationObserver(() => requestAnimationFrame(refreshPurpose)).observe(document.getElementById("app"), { childList: true, subtree: true });
 window.addEventListener("hashchange", () => setTimeout(refreshPurpose, 0));
+
+/* ---------- command bar: ward answers and the friendlier "didn't catch that" card ---------- */
+function runChip(text) { const i = document.getElementById("cmd"); if (i) i.value = text; runCommand(text); }
+function askCard(a) {
+  const pts = (a.patients || []).map((p) => `<a class="chip ${p.urgent ? "warn" : "pri"}" href="${esc(p.route)}" title="${esc(p.note || "")}"><b>${esc(p.patient)}</b> · ${esc((p.bed || "").split("/").pop().trim())}</a>` + (p.note ? ` <small>${esc(p.note)}</small>` : "")).join("<br>");
+  cmdSay(`<b>${esc(a.headline)}</b>${pts ? `<div class="askpts">${pts}</div>` : ""}${(a.lines || []).map((l) => `<br><small>${esc(l)}</small>`).join("")}<br><small class="muted">Answered from the saved cases only. Tap a name to open the patient.</small> <button class="btn ghost sm" id="ask_x" type="button">Close</button>`, false, 45000);
+  const x = document.getElementById("ask_x"); if (x) x.onclick = () => (document.getElementById("cmdout").hidden = true);
+}
+function missCard(r) {
+  cmdSay(`${esc(r.say)}<div class="askpts">${(r.chips || []).map((c) => `<button class="chip pri chipbtn" type="button" data-say="${esc(c)}">${esc(c)}</button>`).join(" ")}</div>`, false, 30000);
+  document.querySelectorAll("#cmdout [data-say]").forEach((b) => (b.onclick = () => runChip(b.dataset.say)));
+}

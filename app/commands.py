@@ -10,7 +10,7 @@ import difflib
 import logging
 import re
 
-from . import db, engine, journey, llm, speech
+from . import ask, db, engine, journey, llm, speech
 
 log = logging.getLogger("claimvoice")
 
@@ -22,6 +22,7 @@ INTENTS = {
     "mark_discharged": "Discharge: dictate (doctor) or update discharge (desk)",
     "approve_sign": "Approve and sign (asks for the PIN)",
     "pending": "What's waiting on me (your tasks, most urgent first)",
+    "ask": "Ask the ward (read-only): how many patients, any fever/alerts, which claims are due, how many claims pending",
     "next_task": "Take me to my next task",
     "chart": "Nurse: chart vitals / medicines for a bed",
     "start_sweep": "Nurse: start a bedside sweep (several beds in one dictation)",
@@ -41,6 +42,8 @@ EXAMPLES = [
     ("mark discharged", "discharge kar do · discharge cheyyi"), ("approve and sign", "sign kar do · sign cheyyi"),
     ("what's waiting on me", "aaj kya pending hai · ivala pending enti · meri list"), ("next task", "agla kaam · taruvata pani"),
     ("undo", "undo karo · venakki"),
+    ("how many patients are under me", "mere kitne patient hain · kitne patients hain"), ("any fever or alerts", "koi alert hai · kisi ko bukhar hai kya"),
+    ("which claims are due today", "claims ke deadlines · aaj kaun se claim due hain"), ("how many claims are pending", "kitne claims pending hain"),
     ("chart bed 4: temp 99, pulse 88, BP 110/70, SpO2 97 (nurse)", "bed 4 ka bukhar 101, nadi 98 · inj pan 40 diya"), ("start sweep (nurse)", "vitals round shuru karo"),
     ("note for bed 9: SpO2 94 on 2 litres", "bed 9 ke liye note ..."), ("send pre-auth", "pre-auth bhejo · claim pampu (asks first)"),
     ("mark ready", "ready kar do"), ("extend stay for bed 9 by 2 days", "bed 9 do din aur"),
@@ -125,7 +128,11 @@ def _rules(low: str, cases: list[dict], ctx: dict, role: str = "desk") -> dict |
         return {"intent": "start_rounds"}
     if re.fullmatch(r"(?:(?:go to |take me to |show |what'?s |give me )?(?:my )?next (?:task|job|item|work)(?: please)?|what (?:should i|do i|to) do next|agla kaam|next kaam|agla task|taruvata pani|taruvata task|next task please)", t):
         return {"intent": "next_task"}
-    if re.search(r"pending|due today|what'?s due|aaj kya|kya baaki|baaki hai|ivala|enti pending|to ?do|what do i have|waiting (?:on|for) me|my tasks?|my list|meri list|naa pani|what should i do", t):
+    if not re.search(r"^(?:please\s+)?(?:send|submit|mark|sign|approve|reply|answer|note|add|discharge|extend|chart|open|go to|bhejo|pampu)\b|\bbed\s*\d", t):
+        k = ask.kind_of(t)
+        if k:
+            return {"intent": "ask", "kind": k, "text": t}
+    if re.search(r"pending|due today|what'?s due|aaj kya|kya baaki|baaki hai|ivala|enti pending|to ?do|what do i have|waiting (?:on|for) me|who needs me|kaun intezaar|my tasks?|my list|meri list|naa pani|what should i do", t):
         return {"intent": "pending"}
     if role == "nurse" and re.search(r"\b(?:start|begin|shuru)\b.{0,14}\b(?:sweep|vitals round|nursing round|round)\b|\b(?:sweep|vitals round|nursing round)\b.{0,12}\b(?:start|shuru|cheyyi|karo|chalu)\b|^(?:sweep|vitals round|nursing round)$", t):
         return {"intent": "start_sweep"}
@@ -181,10 +188,16 @@ def _rules(low: str, cases: list[dict], ctx: dict, role: str = "desk") -> dict |
 
 AI_SYSTEM = """You map a hospital user's short dictated command (English, Hinglish or Telugu-English, from speech-to-text) to ONE intent.
 Intents: open_case, start_sweep, next_task, chart, start_rounds, next_patient, prev_patient, reply_query, mark_discharged, approve_sign, pending, undo, add_note,
-extend_stay, send, mark_ready, go, help, logout, unknown. For go also give "tab" (overview, preauth, documents, queries, treatment, discharge, review,
+extend_stay, send, mark_ready, go, help, logout, ask, unknown. For ask also give "kind": count_patients (how many patients), alerts (fever, alerts, abnormal vitals), claims_due (claims due today), deadlines (what is due soon), claims_pending (how many claims pending); the answer is computed from saved data, never by you. For go also give "tab" (overview, preauth, documents, queries, treatment, discharge, review,
 special, handoffs, audit, cashless) or "page" (queue, patients, rounds, evals, about, admin, try). If the command names a patient,
 give "patient_id" ONLY from the ward list (by bed number or name); otherwise null. For reply_query / add_note give the dictated
 "text" after the command words, else "". Answer JSON only: {"intent": "...", "patient_id": null, "tab": null, "page": null, "text": ""}"""
+
+
+def _chips(role: str) -> list[str]:
+    return {"doctor": ["how many patients are under me", "any fever or alerts", "what's waiting on me", "start rounds"],
+            "nurse": ["how many patients in my ward", "any fever or alerts", "what's waiting on me", "start sweep"]}.get(
+        role, ["what's waiting on me", "which claims are due today", "how many claims are pending", "open bed 4"])
 
 
 def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = None) -> dict:
@@ -209,16 +222,18 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
                 pid = a.get("patient_id")
                 pat = next((c for c in cases if c["id"] == pid), None)
                 r = {"intent": it, "case": pat, "tab": a.get("tab") if a.get("tab") in TABS else None,
-                     "page": a.get("page") if a.get("page") in PAGES else None, "text": str(a.get("text") or "")[:2000],
+                     "page": a.get("page") if a.get("page") in PAGES else None, "text": str(a.get("text") or "")[:2000], "kind": a.get("kind") if a.get("kind") in ask.KINDS else None,
                      "confirm": it in ("approve_sign", "mark_discharged", "undo", "send", "mark_ready")}
                 if it == "go" and not (r["tab"] or r["page"]):
+                    r = None
+                if it == "ask" and not r["kind"]:
                     r = None
                 engine_used = "ai" if r else "rules"
         except Exception as e:  # noqa: BLE001  AI down: the rules answer stands
             log.warning("AI command fallback failed: %s", e)
     if r is None:
-        return {"intent": "unknown", "engine": "rules", "corrections": corr,
-                "say": f"Didn't catch a command in “{raw[:80]}”. Try “open bed 4”, “show Ramesh's case”, “what's pending today” or say “help”."}
+        return {"intent": "unknown", "engine": "rules", "corrections": corr, "chips": _chips(role),
+                "say": "I can open patients, answer ward questions, add notes, start rounds… Try:"}
     pat = r.pop("case", None)
     if r.get("text") and engine_used == "rules":   # keep the doctor's capitals ("ECG", "Trop I")
         i = low.find(r["text"])
@@ -245,6 +260,9 @@ def interpret(text: str, role: str, doctor_key: str | None, ctx: dict | None = N
             out["say"] = (f"Next: {out['items'][0]['patient']} · {out['items'][0]['what']}" if out["items"] else "Nothing is waiting on you. All clear.")
         else:
             out["say"] = f"{len(out['items'])} thing(s) waiting on you" + (f", {sum(i['urgent'] for i in out['items'])} urgent." if out["items"] else ". All clear.")
+    elif it == "ask":
+        out["answer"] = ask.answer(out.get("kind") or "", role, doctor_key, out.pop("text", "") or raw)
+        out["say"] = out["answer"]["headline"]
     elif it == "help":
         out["examples"] = EXAMPLES
         out["say"] = "Here's what you can say."

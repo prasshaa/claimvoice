@@ -159,3 +159,4 @@ table.chart{width:100%;border-collapse:collapse;font-size:.84rem}table.chart th,
 /* "What this screen is for" one-liners */
 .purpose{margin:0 0 10px;padding:6px 10px;border-left:3px solid var(--pri);background:var(--pri-soft);color:var(--pri-2);border-radius:0 8px 8px 0;font-size:.82rem;line-height:1.35;font-weight:500}
 #mode>.purpose,#tab>.purpose{margin-bottom:12px}
+.askpts{margin-top:6px;line-height:1.9}.askpts a.chip{text-decoration:none}.chipbtn{border:0;cursor:pointer;font:inherit;font-weight:600;font-size:.82rem;margin:0 4px 4px 0}

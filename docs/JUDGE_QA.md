@@ -84,7 +84,7 @@ Telugu and Hindi. On the held-out Telugu and Hindi set, rules read fields at 54.
 *If pressed:* AI use is kept lean: it assists only, responses are cached, and all AI eval runs so far total 265 calls on a free-tier key.
 
 **18. How accurate is it?**
-Held-out v2 (24 notes, 8 rounds, never tuned on): package top-1 100% for rules, AI and hybrid; field extraction 95.8% rules, 100% hybrid. Rounds patient assignment is 100% wherever rounds exist. Robustness on the rules path: messy dictations 66/66 dev and 16/16 held-out; commands 42/42 dev; 0 problems in 2,568 fuzz requests; 73 tests.
+Held-out v2 (24 notes, 8 rounds, never tuned on): package top-1 100% for rules, AI and hybrid; field extraction 95.8% rules, 100% hybrid. Rounds patient assignment is 100% wherever rounds exist. Robustness on the rules path: messy dictations 66/66 dev and 16/16 held-out; commands 42/42 dev; 0 problems in 2,568 fuzz requests; 108 tests.
 
 **19. What are the honest limits of those numbers?**
 - The data is synthetic or written by the same team, so it is easier than real ward speech.
@@ -149,7 +149,7 @@ I built and ran it end to end: product, rules engine, evals, robustness and the 
 *If pressed:* being solo is also a limit; pilots and integrations will need a team.
 
 **32. What did you build, and how do we know it works?**
-One six-step workflow for desk, doctor and nurse, with a journey bar and *Waiting on me* on every role. Evidence: the evals page, `docs/ROBUSTNESS.md`, `docs/GAP_AUDIT.md`, 73 passing tests, and a fresh-clone check with `./start.sh`. Please try to break it.
+One six-step workflow for desk, doctor and nurse, with a journey bar and *Waiting on me* on every role. Evidence: the evals page, `docs/ROBUSTNESS.md`, `docs/GAP_AUDIT.md`, 108 passing tests, and a fresh-clone check with `./start.sh`. Please try to break it.
 
 **33. What's next?**
 Pilots first: intros to 3 PM-JAY hospitals, a 2-week pilot on 30 to 50 claims measuring time to approval and query rate. Then private TPAs, then live NHCX. On the product side: real ward speech in evals, shift hand-over and order integration for nurses, and hospital SSO.
@@ -175,7 +175,7 @@ ClaimVoice shows dictation turning into finished back-office work in Indian hosp
 | Messy dictations | 66/66 dev, 16/16 held-out | ROBUSTNESS.md |
 | Nurse dictations | 24/24 dev, 12/12 held-out (first run 19/24, 9/12), rules path only | ROBUSTNESS.md |
 | Fuzz | 482 problems in 2,401 → 0 in 2,568 | ROBUSTNESS.md |
-| Tests | 73 | README |
+| Tests | 108 | README |
 | Gap audit | 49 working, 11 simulated, 1 partial, 0 missing (of 70) | GAP_AUDIT.md |
 | PM-JAY hospitals | 37,413 (30 Jun 2026) | Lok Sabha answer |
 | Disallowed by insurers | ₹18,521 crore, FY 2024-25 | IRDAI |

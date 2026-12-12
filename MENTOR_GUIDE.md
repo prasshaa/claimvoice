@@ -43,6 +43,7 @@ Every screen has a **command bar** (always visible; `Ctrl+K` / `⌘K` or `/` jum
 | “what's waiting on me” · “aaj kya pending hai” · “ivala pending enti” | your tasks, most urgent first, with the reason |
 | “next task” · “agla kaam” | jumps to the next task on your list |
 | nurse: “chart bed 4: temp 99, pulse 88, BP 110/70” · “start sweep” | opens the chart preview / the bedside sweep |
+| “how many patients are under me” · “mere kitne patient hain” · “any fever / alerts” · “which claims are due today” · “how many claims pending” | answers from the saved cases only (your own patients for the doctor, the ward for the nurse, the queue for the desk), with tappable patient links |
 | “reply to query for Syed Imran: ECG attached, troponin positive” | opens the query with your words in the reply box |
 | “approve and sign bed 12” | asks for the PIN, then signs |
 | “extend stay for bed 9 by 2 days” | opens the enhancement with 2 days filled; dictate why |

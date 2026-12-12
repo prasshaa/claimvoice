@@ -1154,9 +1154,9 @@ async function guardVoice(btn) {
 }
 
 /* Command bar: always visible; Ctrl/Cmd+K or "/" to focus; Wispr Flow types the command, Enter runs it. */
-function cmdSay(msg, bad = false) {
+function cmdSay(msg, bad = false, ms = 0) {
   const o = $("#cmdout"); o.innerHTML = msg; o.className = "cmdout" + (bad ? " bad" : ""); o.hidden = false;
-  clearTimeout(o._h); o._h = setTimeout(() => (o.hidden = true), bad ? 9000 : 5000);
+  clearTimeout(o._h); o._h = setTimeout(() => (o.hidden = true), ms || (bad ? 9000 : 5000));
 }
 document.addEventListener("keydown", (e) => {
   const tag = (document.activeElement?.tagName || "").toLowerCase();
@@ -1188,6 +1188,8 @@ async function runCommand(text) {
   const corr = (r.corrections || []).map((c) => `<br><small>Doctor said: “${esc(c.said)}” → ${esc(c.to)}</small>`).join("");
   const say = (bad = false) => cmdSay(esc(r.say || "") + (r.engine === "ai" ? ' <small class="muted">(AI)</small>' : "") + corr, bad);
   const id = r.case_id;
+  if (r.intent === "ask" && r.answer) return askCard(r.answer);
+  if (r.intent === "unknown" && r.chips) return missCard(r);
   switch (r.intent) {
     case "open_case": say(); return nav(caseRoute(id));
     case "start_rounds": say(); return nav("#/rounds", () => focusDict("#rounds"));
@@ -1222,6 +1224,7 @@ async function runCommand(text) {
       });
     case "send": case "mark_ready": {
       const [tab, sel] = r.intent === "mark_ready" ? ["preauth", "#ready"] : (SEND_TARGET[r.target] || [null, null]);
+      if (S.role === "nurse") { cmdSay("Nurses can chart vitals and medicines, but can't send anything to the payer or sign off. Ask the doctor or the desk for this step.", true); return; }
       if (S.role === "doctor") { cmdSay("Sending is done by the desk. Your part is the dictation and the sign-off (say “approve and sign”).", true); return; }
       say();
       const go = async () => {

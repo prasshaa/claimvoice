@@ -153,7 +153,7 @@ Give the mentor the laptop with the app open at the login page, and `MENTOR_GUID
 7. **Rounds with several patients:** `dr.rao` → *Start rounds* → *Use sample* → **Split**; a part it is unsure about stays unassigned until someone picks the patient.
 8. **Evidence:** the **Evals** page (rules vs AI vs hybrid), *What's simulated*, `docs/ROBUSTNESS.md`.
 
-What to say about reliability, if asked: fuzzing every endpoint found 482 problems in 2,401 requests before the fixes and 0 in 2,568 after; double-click duplicates went from 2 to 0; messy dictations 66/66 dev and 16/16 held-out; 73 tests. A slow or failed AI call gives up after 6 s and the rules answer; the chip shows the AI status.
+What to say about reliability, if asked: fuzzing every endpoint found 482 problems in 2,401 requests before the fixes and 0 in 2,568 after; double-click duplicates went from 2 to 0; messy dictations 66/66 dev and 16/16 held-out; 108 tests. A slow or failed AI call gives up after 6 s and the rules answer; the chip shows the AI status.
 
 If the mentor finds a bug: note it, say what you think caused it, and don't patch live unless asked.
 
