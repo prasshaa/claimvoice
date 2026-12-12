@@ -124,7 +124,7 @@ async function loginPage() {
   try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
   const label = { doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" };
   $("#app").innerHTML = `<div class="login-wrap"><div class="card"><h1>Log in to ClaimVoice</h1>
-    <small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
+    <p class="purpose">ⓘ Pick who you are. Desk (swathi): registers, verifies, sends pre-auth and claims. Doctor (dr.rao): dictates and signs. Nurse (sister.lakshmi): charts vitals and medicines. Admin: resets the demo.</p><small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
     <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao, sister.lakshmi or swathi">
       <label style="margin-top:8px">Password</label><input id="lp" type="password" autocomplete="current-password">
       <button class="btn pri big" style="margin-top:12px;width:100%">Log in</button></form>
@@ -1274,7 +1274,7 @@ async function runCommand(text) {
 }
 async function helpDialog(examples) {
   if (!examples) examples = (await api("/api/commands").catch(() => ({ examples: [] }))).examples;
-  await modal(`<h2>What you can say</h2><small class="muted">Click the command bar (or press Ctrl+K), dictate with Wispr Flow, press Enter. English, Hinglish and Telugu-English all work. Anything that changes a claim asks first; sign-off asks for the PIN.</small>
+  await modal(`<h2>What you can say</h2><p class="purpose">ⓘ Command bar help: short spoken or typed commands that open a patient, list your tasks or start a step. Anything that changes a claim asks first.</p><small class="muted">Click the command bar (or press Ctrl+K), dictate with Wispr Flow, press Enter. English, Hinglish and Telugu-English all work. Anything that changes a claim asks first; sign-off asks for the PIN.</small>
     <table class="resp" style="margin-top:10px"><tbody>${examples.map(([a, b]) => `<tr><td><b>${esc(a)}</b></td><td><small>${esc(b)}</small></td></tr>`).join("")}</tbody></table>
     <div class="row" style="justify-content:flex-end;margin-top:10px"><button class="btn pri" data-v="ok" autofocus>Got it</button></div>`, { wide: true });
 }

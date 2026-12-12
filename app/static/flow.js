@@ -221,3 +221,81 @@ const STORY = [
   ["doctor", "dr.rao", "Doctor sees the alert, does rounds, discharges", "Acknowledge the alert; say “note for bed 2: …”; Discharge → dictate the summary, set the surgery date → sign (PIN 1234).", "#/p/c4/discharge"],
   ["desk", "swathi", "Desk builds the pack and claims", "Discharge & claim: photo + feedback form → update discharge → submit the claim (day 15) → payer reply is SIMULATED.", "#/case/c4/discharge"],
 ];
+
+/* ---------- "What this screen is for" notes ----------
+   One plain-English line at the top of each screen, tab and doctor mode. Added after render by a tiny idempotent observer, so no page code changes.
+   Text only: nothing here changes behaviour. */
+const PURPOSE = {
+  queue: "Insurance desk (Arogya Mitra): every insured patient and what is due next. Start with “Waiting on me”; click a patient to open the case.",
+  deskcase: "One patient's whole claim. The bar shows the 6 steps, whose turn it is and the next action; the tabs below hold the desk's work.",
+  tab: {
+    overview: "Overview · desk: check the patient's insurance card (eligibility) and fix any mismatches before pre-auth.",
+    preauth: "Pre-auth · desk: confirm the package, tick off what the payer needs, then send the request (payer reply is simulated).",
+    cashless: "Cashless · desk: the private-insurer (TPA) bill, deductions, patient share and settlement (all simulated).",
+    documents: "Documents · desk: upload the papers the payer asks for. Red = missing, green = done.",
+    queries: "Queries · desk: the payer asked something. Reply inside the timer (2 h for pre-auth) using the doctor's words.",
+    treatment: "Treatment & enhancement · desk: extend the stay or change bed if the doctor asks; shows what the payer approved.",
+    discharge: "Discharge & claim · desk: after the doctor signs the discharge summary, build the pack, enter the bill and file the claim (due by day 15).",
+    review: "Review · desk: ask the payer to look again after a deduction or rejection (once, within 15 days).",
+    special: "More actions · desk: rare cases (cancel, package change, transfer, LAMA/death, arbitration). Most patients never need this.",
+    handoffs: "Hand-offs · desk: who passed this case to whom, and when.",
+    audit: "Audit trail · desk: every action on this case, who did it and when.",
+  },
+  doctor: "Doctor home: your patients and what each needs from you. Start with “Waiting on me”, or dictate the whole round at once.",
+  rounds: "Doctor · rounds: dictate every patient in one go. ClaimVoice splits it by patient and you confirm; nothing is saved before that.",
+  doccase: "Doctor · one patient: dictate, check the draft, then sign with your registration number and PIN. The bar shows the 6 steps.",
+  mode: {
+    admission: "Admission note: say or paste what you found and the plan. It drafts the pre-auth and lists what the payer still needs.",
+    query: "Answer query: the payer asked for more information. Dictate your reply; the desk sends it.",
+    note: "Daily note: today's findings and plan. It goes into the claim file and may flag a nurse alert for review.",
+    enhancement: "Extend stay: ask for more days or a bed change. The desk sends it to the payer.",
+    discharge: "Discharge: dictate the hospital course and plan, check the draft, then sign. Signing hands the pack to the desk.",
+    review: "Review grounds: say why the payer's deduction or rejection is wrong. The desk files the review.",
+    resub: "Resubmission: sign the changed package so the desk can send it again.",
+  },
+  nurse: "Ward nurse: vitals and medicines for your ward. Start with “Waiting on me”. You can chart and read, but not sign off or send to the payer.",
+  sweep: "Ward nurse · bedside sweep: dictate vitals and medicines for one or many beds; you check the preview, then save. Abnormal values alert the doctor (alert only).",
+  nursecase: "Ward nurse · one patient: their TPR chart, drug chart and nursing notes (these are PM-JAY claim documents).",
+  admin: "Admin: admit a patient, import from the hospital system, or reset the demo ward. Not part of the clinical workflow.",
+  evals: "Evals: measured accuracy of the rules and the AI on test dictations (synthetic data) and the robustness checks. For reviewers, not daily work.",
+  about: "What's simulated: which parts are real and which are demo stand-ins (payer replies, Aadhaar check, NHCX). Also the voice-coverage score.",
+};
+function purposeText() {
+  const [, page, id, tab] = (location.hash || "").split("/");
+  if (!S.user) return {};
+  const out = {};
+  if (page === "patients") out.page = PURPOSE.doctor;
+  else if (page === "rounds") out.page = PURPOSE.rounds;
+  else if (page === "p") { out.page = PURPOSE.doccase; const m = document.querySelector("#app .pills [data-m].on")?.dataset.m || (tab || ""); out.mode = PURPOSE.mode[m] || (document.querySelector("#mode #adm") ? PURPOSE.mode.admission : document.querySelector("#mode #dis") ? PURPOSE.mode.discharge : document.querySelector("#mode #note") ? PURPOSE.mode.note : ""); }
+  else if (page === "nurse") out.page = PURPOSE.nurse;
+  else if (page === "sweep") out.page = PURPOSE.sweep;
+  else if (page === "n") out.page = PURPOSE.nursecase;
+  else if (page === "case" && S.role === "desk") { out.page = PURPOSE.deskcase; out.tab = PURPOSE.tab[tab || "overview"]; }
+  else if (page === "case" && S.role === "doctor") out.page = PURPOSE.doccase;
+  else if (page === "case" && S.role === "nurse") out.page = PURPOSE.nursecase;
+  else if (page === "evals") out.page = PURPOSE.evals;
+  else if (page === "admin") out.page = PURPOSE.admin;
+  else if (page === "about") out.page = PURPOSE.about;
+  else out.page = S.role === "doctor" ? PURPOSE.doctor : S.role === "nurse" ? PURPOSE.nurse : PURPOSE.queue;
+  return out;
+}
+function putPurpose(host, key, text) {
+  if (!host) return;
+  let el = host.querySelector(`:scope > .purpose[data-k="${key}"]`);
+  if (!text) { if (el) el.remove(); return; }
+  if (el && el.textContent === "ⓘ " + text) return;
+  if (!el) { el = document.createElement("p"); el.className = "purpose"; el.dataset.k = key; host.prepend(el); }
+  el.textContent = "ⓘ " + text;
+}
+let _purposeBusy = false;
+function refreshPurpose() {
+  if (_purposeBusy) return; _purposeBusy = true;
+  try {
+    const p = purposeText(), app = document.getElementById("app");
+    putPurpose(app, "page", p.page);
+    putPurpose(app.querySelector("#tab"), "tab", p.tab);
+    putPurpose(app.querySelector("#mode"), "mode", p.mode);
+  } finally { _purposeBusy = false; }
+}
+new MutationObserver(() => requestAnimationFrame(refreshPurpose)).observe(document.getElementById("app"), { childList: true, subtree: true });
+window.addEventListener("hashchange", () => setTimeout(refreshPurpose, 0));
