@@ -204,7 +204,7 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Private: 24-hour stay rule ![](docs/screenshots/g09_private_24h_rule.png) | Reimbursement pack after denial ![](docs/screenshots/g10_reimbursement_pack.png) |
 | Arbitration filed ![](docs/screenshots/g11_arbitration_filed.png) | |
 
-**Walkthrough video (111 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
+**Walkthrough video (145 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
 
 ## What's real and what's simulated
 

@@ -130,7 +130,7 @@ Play `docs/claimvoice_walkthrough.mp4` and narrate the same seven beats. The scr
 >
 > **(0:22–0:32, desk)** The desk confirms the package and sends pre-auth inside the 48-hour clock. The payer reply is simulated and labelled.
 >
-> **(0:32–0:44, nurse `sister.lakshmi`)** The nurse dictates a sweep: *'Bed 2 Suresh Babu, temp 101.4, pulse 104, no wait 102, BP 118/76, SpO2 97; inj ceftriaxone 1 gram IV given.'* It builds the TPR and drug charts, and the fever alerts the doctor.
+> **(0:32–0:44, nurse `sister.lakshmi`)** The nurse dictates a sweep: *'Bed 2 Suresh Babu, temp 101.4, pulse 104, no wait 102, BP 118/76, SpO2 97; inj ceftriaxone 1 gram IV given, patient comfortable.'* It builds the TPR and drug charts, and the fever alerts the doctor.
 >
 > **(0:44–0:55, doctor, then desk)** The doctor signs the discharge summary; the desk builds the pack, which now includes the nurse's charts, and submits the claim before day 15.
 >
