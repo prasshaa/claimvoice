@@ -17,6 +17,8 @@ errs = []
 
 async def shot(pg, name, full=True):
     await pg.wait_for_timeout(450)
+    if full:   # sticky bars would be drawn mid-page in a full-page capture
+        await pg.add_style_tag(content=".top,.bottom,.cmdout{position:static!important}")
     await pg.screenshot(path=f"{OUT}/{name}.png", full_page=full)
     print("shot", name)
 

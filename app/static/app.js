@@ -311,7 +311,7 @@ function wireDict(root, samples = {}) {
 function clearDraft(id) { delete S.drafts[id]; }
 function corrNote(list) { return (list || []).length ? `<div class="note info said" style="margin-bottom:10px">${list.map((c) => `<b>Doctor said:</b> “${esc(c.said)}” → used <b>${esc(c.to)}</b> (not ${esc(c.from)})`).join("<br>")}</div>` : ""; }
 function aiNote(pr) { return corrNote(pr?.corrections) + _aiNote(pr); }
-function _aiNote(pr) { return pr?.warning ? `<div class="note warn" style="margin-bottom:10px"><b>AI unavailable.</b> ${esc(pr.warning)}. Nothing was lost; check the fields below.</div>` : ""; }
+function _aiNote(pr) { return pr?.warning ? `<div class="note warn" style="margin-bottom:10px"><b>AI unavailable.</b> ${esc(String(pr.warning).replace(/^AI unavailable\s*/i, "").replace(/\.$/, ""))}. Nothing was lost; check the fields below.</div>` : ""; }
 function sayChips(items) { return `<div class="say">${items.map((i) => `<span class="${i.done ? "done" : ""}" data-item="${esc(i.key)}" title="Say e.g. “${esc(i.example)}”">${esc(i.label)}</span>`).join("")}</div>`; }
 function liveGuide(root, cid, taId, outId) {
   const t = $("#" + taId, root), out = $("#" + outId, root);

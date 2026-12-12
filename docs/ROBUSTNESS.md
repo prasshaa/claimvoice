@@ -13,7 +13,7 @@ Adversarial set: wrong order, Hindi/Telugu/English mix, abbreviations, half-sent
 | Command bar, held-out (15, first run) | — (no command bar) | 14/15 |
 | Fuzz: every POST/GET with odd inputs | 482 problems in 2401 requests (426 unclear 422, 28 HTTP 500, 28 crash/dropped) | 0 problems in 2508 requests |
 | Double-clicks on 10 actions | 2 duplicate bug(s) (rounds save, register) | 0 duplicate bug(s) |
-| Slowest reply (rules path) | 0.04 s | 0.07 s |
+| Slowest reply (rules path) | 0.04 s | 0.06 s |
 | Reset demo | 0.04 s | 0.06 s |
 
 Held-out command miss on first run: hk10 "answer the query for bed 2 bay" opened Ward bed 2 instead of CCU Bay 2. Fixed afterwards ("bay" prefers a bay; for a query reply the bed with the open query wins), so that set is no longer unseen.

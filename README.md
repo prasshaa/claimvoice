@@ -216,7 +216,7 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Command bar, dev (42) / held-out (15) | no command bar | **42/42** / **14/15** first run |
 | Fuzz, every endpoint with odd inputs | 482 problems in 2,401 requests (28 HTTP 500, 28 dropped connections, 426 unreadable errors) | **0 in 2,508** |
 | Double-clicks on 10 actions | 2 duplicates (rounds save, register) | **0** |
-| Slowest reply / Reset demo | 0.04 s / 0.04 s | 0.07 s / 0.06 s |
+| Slowest reply / Reset demo | 0.04 s / 0.04 s | 0.06 s / 0.06 s |
 
 ## Gap audit (10-11 Dec 2026)
 
