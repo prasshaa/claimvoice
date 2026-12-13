@@ -126,7 +126,6 @@ async function loginPage() {
   try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
   const label = { doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" };
   $("#app").innerHTML = `<div class="login-wrap"><div class="card"><h1>Log in to ClaimVoice</h1>
-    <p class="purpose">ⓘ Pick who you are. Desk (swathi): registers, verifies, sends pre-auth and claims. Doctor (dr.rao): dictates and signs. Nurse (sister.lakshmi): charts vitals and medicines.</p><small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
     <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao, sister.lakshmi or swathi">
       <label style="margin-top:8px">Password</label><input id="lp" type="password" autocomplete="current-password">
       <button class="btn pri big" style="margin-top:12px;width:100%">Log in</button></form>
