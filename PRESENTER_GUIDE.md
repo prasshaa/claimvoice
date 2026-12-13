@@ -62,7 +62,7 @@ naa kinda entha mandi patients unnaru
 ### A.1 Timed script (2:30)
 
 **Step 1 · 0:00–0:10 · Window 1 (desk)**
-- SAY: "Doctors and nurses speak; the insurance desk retypes it, under hard clocks: pre-auth within 48 hours, payer queries in 2. In PM-JAY, 60% of rejected pre-auths in one audited state were avoidable. ClaimVoice fixes that at the bedside. This is one patient, Suresh Babu, Bed 2."
+- SAY: "Doctors and nurses speak; the insurance desk retypes it, against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours. In PM-JAY, 60% of rejected pre-auths in one audited state were avoidable. ClaimVoice fixes that at the bedside. This is one patient, Suresh Babu, Bed 2."
 - DO: nothing; desk home with the **Waiting on me · desk** list is on screen.
 
 **Step 2 · 0:10–0:20 · Window 1 (desk)**
@@ -147,7 +147,7 @@ Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (se
 - SAY: "I'm Prathyusha. ClaimVoice: the doctor speaks once, and the PM-JAY claim builds itself."
 
 **Slide 2 · The user** (0:08–0:18)
-- SAY: "Our user: the billing desk and the treating doctor at a 20-to-150-bed private PM-JAY hospital. The desk re-types the doctor's notes under hard clocks: 48 hours, 2 hours, day 15."
+- SAY: "Our users are three people in a 20-to-150-bed private PM-JAY hospital: the doctor, the ward nurse and the insurance desk. The desk re-types their notes against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours, the claim by day 15."
 
 **Slide 3 · What it costs** (0:18–0:28)
 - SAY: "It costs real money: 18,521 crore rupees cut from claims in a year, and in Bihar 72% of paid PM-JAY claims were paid late. Our 50-bed value is a hypothesis the pilot tests."

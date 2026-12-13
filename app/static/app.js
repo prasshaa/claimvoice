@@ -126,7 +126,7 @@ async function loginPage() {
   try { demo = await (await fetch("/api/demo-users")).json(); } catch { /* offline */ }
   const label = { doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" };
   $("#app").innerHTML = `<div class="login-wrap"><div class="card"><h1>Log in to ClaimVoice</h1>
-    <p class="purpose">ⓘ Pick who you are. Desk (swathi): registers, verifies, sends pre-auth and claims. Doctor (dr.rao): dictates and signs. Nurse (sister.lakshmi): charts vitals and medicines. Admin: resets the demo.</p><small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
+    <p class="purpose">ⓘ Pick who you are. Desk (swathi): registers, verifies, sends pre-auth and claims. Doctor (dr.rao): dictates and signs. Nurse (sister.lakshmi): charts vitals and medicines.</p><small class="muted">Demo login: fixed demo users, password <b class="mono">${esc(demo.password)}</b>, doctor sign-off PIN <b class="mono">${esc(demo.pin)}</b>. Not production authentication.</small>
     <form id="lf" style="margin-top:12px"><label>Username</label><input id="lu" autocomplete="username" placeholder="e.g. dr.rao, sister.lakshmi or swathi">
       <label style="margin-top:8px">Password</label><input id="lp" type="password" autocomplete="current-password">
       <button class="btn pri big" style="margin-top:12px;width:100%">Log in</button></form>
@@ -1325,7 +1325,7 @@ function tryPanel(open) {
   const sdone = JSON.parse(localStorage.getItem("cv_story") || "[]");
   const who = { doctor: "a doctor (phone-sized works best)", nurse: "the ward nurse (phone-sized works best)", desk: "the insurance desk" }[S.role];
   p.innerHTML = `<div class="row between"><h2 style="margin:0">Try it yourself</h2><button class="btn ghost sm" id="try_x">Close</button></div>
-    <small class="muted">Logged in as ${who}. Demo data; every payer response is SIMULATED. Switch user with Log out (dr.rao / sister.lakshmi / swathi / admin, password demo123, PIN 1234).</small>
+    <small class="muted">Logged in as ${who}. Demo data; every payer response is SIMULATED. Switch user with Log out (dr.rao / sister.lakshmi / swathi, password demo123, PIN 1234).</small>
     <details class="story" open><summary><b>One patient, start to finish (6 steps, 4 logins)</b></summary>
     <ol class="trylist">${STORY.map(([role, user, t, d, href], i) => `<li class="${sdone.includes(i) ? "done" : ""}"><label><input type="checkbox" data-s="${i}" ${sdone.includes(i) ? "checked" : ""}> <b>${esc(t)}</b></label> <span class="chip t-${role}">${esc(user)}</span><div><small>${esc(d)}</small>${role === S.role || S.admin ? ` <a href="${href}">Go →</a>` : ""}</div></li>`).join("")}</ol></details>
     <h3 style="margin-top:12px">Tips for this role</h3>
