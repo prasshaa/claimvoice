@@ -86,7 +86,7 @@ naa kinda entha mandi patients unnaru
 **Step 7 · 1:20–1:57 · Window 3 (nurse), then window 2 (doctor). THE STRONGEST FEATURE.**
 - DO (nurse): Cmd+Tab to window 3. Click nav **Bedside sweep**. Click the box under **Dictate the sweep**, dictate the mixed line (A.0), or click **Use sample** (same text). Click **Split by bed and read**. Point at two lines: **You said: "nahi 102" → used 102 (not 104)** and the red **Abnormal, the doctor will be alerted: Temperature 101.4 °F is high; Pulse 102 is high**. Click **Save to the chart (2 beds)**. Toast **Saved to 2 charts · 1 alert sent to the doctor**.
 - DO (doctor): Cmd+Tab to window 2. Press **Ctrl/⌘+K**, type `evariki jwaram undi`, Enter. Card: **2 patient(s) with a fever alert under you** (Venkat Rao, Suresh Babu). Click **Close**. Press Ctrl/⌘+K, type `naa kinda entha mandi patients unnaru`, Enter. Card: **4 patient(s) in the ward under you, and 1 discharged with claims in progress**. Tap **Suresh Babu**'s name.
-- SAY: "Now the ward nurse, mixing Telugu, Hindi and English the way a ward really speaks: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu-English (or Hindi: `kisko bukhar hai` works too). Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2. The answer is counted from saved data, never invented. Three roles, one workflow."
+- SAY: "Now the ward nurse, mixing Telugu, Hindi and English the way a ward really speaks: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu (or Hindi: `kisko bukhar hai` works too). Our first hospitals are in AP, Telangana and Karnataka, where wards mix Telugu, Hindi and English; the Hindi belt is phase 2. The answer is counted from saved data, never invented. Three roles, one workflow."
 
 **Step 8 · 1:57–2:05 · Window 2 (doctor)**
 - DO: stay on the answer.
@@ -189,12 +189,12 @@ Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (se
 - SAY: "Signed. The pre-auth goes back to the desk with the payer checklist and a ready-to-send packet; I'll skip that click and go to the ward rounds, where the nurse and doctor spend their day." (No desk step: go straight to the nurse.)
 
 **Step 12.4 · 0:50–1:15 · Window 3 (nurse)**
-- DO: **Bedside sweep** → click the box → dictate the Telugu-English nurse line (A.0) → **Split by bed and read** → **Save to the chart (2 beds)**.
-- SAY: "The nurse, in Telugu-English, two beds, one sentence. The fever raises an alert for the doctor."
+- DO: **Bedside sweep** → click the box → dictate the mixed Telugu-Hindi-English nurse line (A.0), or click **Use sample** → **Split by bed and read** → **Save to the chart (2 beds)**.
+- SAY: "The nurse, mixing Telugu, Hindi and English, two beds, one sentence. The fever raises an alert for the doctor."
 
 **Step 12.5 · 1:15–1:30 · Window 2 (doctor)**
 - DO: Ctrl/⌘+K, type `evariki jwaram undi`, Enter; tap **Suresh Babu**.
-- SAY: "The doctor asks the ward in Telugu-English. The answer is counted from saved data, never invented."
+- SAY: "The doctor asks the ward in Telugu; Hindi works too. The answer is counted from saved data, never invented."
 
 **If Wispr or wifi fails:** say "ClaimVoice just reads the text box", paste from `lines.txt`. Never play a video.
 Then advance to slide 13.
