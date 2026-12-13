@@ -177,7 +177,7 @@ Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (se
 - SAY: "34 of 44 core steps already run on voice, in English, Telugu-English and Hinglish. Let me show you."
 - DO: switch to the app window (window 2, doctor) now.
 
-**Slide 11 · LIVE DEMO (90 s, not a video)** (1:48–3:18) · start on window 2 at "Doctor's turn". On the slide the notes still mention Hinglish; **use the Telugu-English line below** (it is the tested one).
+**Slide 11 · LIVE DEMO (90 s, not a video)** (1:48–3:18) · start on window 2 at "Doctor's turn". **Use the Telugu-English line below** (it is the tested one).
 
 **Step 11.1 · 0:00–0:08 · Window 2 (doctor)**
 - DO: **Waiting on me** → click **Suresh Babu** (Dictate the admission note). (Fallback: Ctrl/⌘+K, `open bed 2`.)
