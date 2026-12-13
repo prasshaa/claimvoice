@@ -38,14 +38,27 @@ If anything looks off: reset, hard-refresh (Ctrl/Cmd+Shift+R).
 **Doctor, admission note (Wispr Flow):**
 > Suresh Babu, 33 year old male, pain in the right lower abdomen for 2 days with vomiting and fever. BP 120/80, pulse 92, temperature 100.4. USG abdomen shows an inflamed appendix 9 mm with a faecolith. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy tomorrow, stay 3 days, general ward.
 
-**Nurse, bedside sweep, Hinglish (Wispr Flow):**
+**Nurse, bedside sweep, Telugu-English (primary line; Wispr Flow):**
+> Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, kaadu 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV ichanu, patient baagunnaru. Bed 4 Ramesh pulse 84, sugar 142, bhojanam baaga tinnaru.
+
+*(Checked rules-only: Suresh temp 101.4, pulse 102 (the "kaadu 102" correction is understood, like "no wait"), BP 118/76, SpO2 97, ceftriaxone 1 gram IV given, note "Patient baagunnaru"; Ramesh pulse 84, sugar 142, note "Bhojanam baaga tinnaru". Temperature and pulse are flagged high, so the doctor gets an alert. Variants that also work: "kadu 102", "ledu 102", "kaadu kaadu 102", "jvaram", "bagunnaru", "manchiga unnaru", "annam".)*
+
+**Nurse, the same sweep in Hinglish (alternative: "and it also works in Hinglish"):**
 > Bed 2 Suresh Babu ka bukhar 101.4, nabz 104, nahi 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV diya, mareez theek hai. Bed 4 Ramesh ka nabz 84, sugar 142, khana achhe se khaya.
 
-*(Checked rules-only: Suresh temp 101.4, pulse 102 (the "nahi 102" correction is understood), BP 118/76, SpO2 97, ceftriaxone 1 gram IV given; Ramesh pulse 84, sugar 142, note "took food well". Temperature and pulse are flagged high, so the doctor gets an alert.)*
+**Doctor, admission note (keep English: safest for Wispr accuracy on medical terms).** Optional flourish, the same note in Telugu-English (checked rules-only: suggests SG017B, 3 days, ₹20,000; only the WBC count is left as a gap):
+> Suresh Babu, 33 years male, 2 rojulu nundi kudi vaipu kadupu noppi, vanthulu, jwaram. BP 120/80, pulse 92, temperature 100.4. USG lo appendix inflamed 9 mm faecolith undi. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy repu, 3 rojulu stay, general ward.
 
-**Doctor, ward questions (typed or dictated into the command bar, Ctrl/⌘+K):**
-> any fever or alerts
-> mere kitne patient hain
+**Doctor, ward questions, Telugu-English (typed or dictated into the command bar, Ctrl/⌘+K). Pick two:**
+> evariki jwaram undi
+> naa kinda entha mandi patients unnaru
+> emaina alerts unnaya
+
+*(Checked rules-only, in demo order, after the nurse has saved: "evariki jwaram undi" answers "2 patient(s) with a fever alert under you" (Venkat Rao, seeded, and Suresh Babu); "naa kinda entha mandi patients unnaru" answers 4 patients in the ward under you plus 1 discharged; "emaina alerts unnaya" answers 3 patients with an open alert. Desk: "ee roju claims emaina due unnaya" answers what is due. English and Hinglish questions still work.)*
+
+**Talk track (one line, say it with the nurse step):** "Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2."
+
+**Language note:** the app reads English, Hinglish and Telugu-English in **Roman letters** (as Wispr Flow types them). Telugu **script** has a known miss (a STEMI written in Telugu script was read as a urinary tract infection by the rules); the package was still right and a check warns the desk.
 
 ### A.2 Timed script
 
@@ -58,19 +71,19 @@ If anything looks off: reset, hard-refresh (Ctrl/Cmd+Shift+R).
 | **0:50–1:05** | 2 doctor | The page shows **Suggested package SG017B · 5 of 7 items covered**. Two chips are not ticked: **History / since when** and **WBC count**. In *Fill a gap by voice* pick **WBC count**, say **"WBC 14500"**, click **Add**: it becomes **6 of 7**. | "The package comes from the diagnosis, with its fixed rate, ₹20,000. The two unticked chips are what the payer would query. I say just that item, and it's covered, before sending instead of after a query." |
 | **1:05–1:17** | 2 doctor | Sign: reg. no. `TSMC/2011/04471`, PIN `1234`, **Sign off**. | "The doctor signs; the pre-auth goes to the desk." |
 | **1:17–1:45** | 1 desk | Cmd+Tab. *Waiting on me* has the hand-off. Open Suresh → **Documents** → upload `demo.png` on the three red items (card, bed photo, USG report) → **Pre-auth** → **Confirm package** → **Mark ready to send** → **Download PDF** (the pre-auth form in TMS layout opens). | "The desk sees exactly which documents are missing and uploads them. The pack is ready. This PDF follows the TMS form order, so the desk can copy it across; the real TMS is not connected, that part is simulated. Core task done: from voice to a pre-auth pack, with the payer checklist, in about a minute and a half." |
-| **1:45–2:22** | 3 nurse → 2 doctor | **Strongest feature.** Window 3: **Bedside sweep** → click the box → **dictate the Hinglish line** (A.1) → **Split by bed and read**. Point at the line "You said: nahi 102 → used 102 (not 104)" and the red "Abnormal, the doctor will be alerted". **Save to the chart**. Cmd+Tab to window 2, command bar: **`any fever or alerts`**, then **`mere kitne patient hain`**. Tap Suresh's name. | "Now the ward nurse, in Hinglish: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, English or Hinglish. The answer is counted from saved data, never invented. Three roles, one workflow." |
+| **1:45–2:22** | 3 nurse → 2 doctor | **Strongest feature.** Window 3: **Bedside sweep** → click the box → **dictate the Telugu-English line** (A.1; Hinglish also works) → **Split by bed and read**. Point at the line "You said: kaadu 102 → used 102 (not 104)" and the red "Abnormal, the doctor will be alerted". **Save to the chart**. Cmd+Tab to window 2, command bar: **`evariki jwaram undi`**, then **`naa kinda entha mandi patients unnaru`**. Tap Suresh's name. | "Now the ward nurse, in Telugu-English: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu-English. Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2. The answer is counted from saved data, never invented. Three roles, one workflow." |
 | **2:22–2:30** | 2 doctor | Stay on the answer card. | "Everything you saw also works typed, with no AI and no internet. We want three PM-JAY hospitals for a two-week pilot." |
 
 Checked on 13 Dec in three separate browsers, rules only, no page errors: after the save the page says "5 of 7 items covered", "WBC 14500" makes it 6 of 7 and "vomiting since 2 days, known diabetic" makes it 7 of 7; the nurse preview shows the correction and the high-temperature box; "any fever or alerts" answers "2 patient(s) with a fever alert under you" (Venkat Rao, who is seeded with one, and Suresh Babu); "mere kitne patient hain" answers 4 patients in the ward plus 1 discharged.
 
 **If you are running late, cut in this order:** (1) the three uploads (say "the desk uploads these, I'll skip ahead" and just show the checklist and the **Download PDF** button), (2) the *WBC 14500* gap-fill, (3) the second ward question, (4) the verify step (do it before the slot). Never cut the doctor dictation or the nurse sweep.
 
-### A.3 Why the nurse Hinglish round is the strongest feature (my recommendation)
+### A.3 Why the nurse Telugu-English round is the strongest feature (my recommendation)
 
 - **It shows what a chatbot cannot:** three different people, three different screens, one shared task list, with an alert crossing from nurse to doctor and a question answered from the hospital's own data.
 - **It is the safest live feature:** it runs rules-only and was checked on this exact line, so it does not depend on wifi, Gemini or Wispr.
 - **The alternative, a messy dictation turned into a complete claim with missing-item chips, is already inside the core step** (the chips appear right after the doctor saves). Showing it again would repeat. Keep it as the **mentor-asks-for-more** option (see A.5).
-- **It fits the theme** ("India Runs on Voice"): Hinglish, self-correction, two patients in one breath.
+- **It fits the theme and the market** ("India Runs on Voice", first hospitals in AP, Telangana and Karnataka): Telugu-English, self-correction, two patients in one breath; Hinglish is the same feature for phase 2.
 
 ### A.4 60-second backup path (Wispr or wifi fails)
 
@@ -78,7 +91,7 @@ ClaimVoice runs on localhost; only Wispr Flow needs the internet. **Say:** "Wisp
 
 1. **0:00–0:20** Window 2 (doctor): paste the admission note from `lines.txt` into the box → **Save admission note** → show the chips → sign (`TSMC/2011/04471`, `1234`).
 2. **0:20–0:35** Window 1 (desk): open Suresh → **Pre-auth** → **Download PDF**. (Skip the uploads.)
-3. **0:35–0:55** Window 3 (nurse): paste the Hinglish line → **Split by bed and read** → **Save to the chart**.
+3. **0:35–0:55** Window 3 (nurse): paste the Telugu-English line → **Split by bed and read** → **Save to the chart**.
 4. **0:55–1:00** Window 2: type `any fever or alerts` → tap Suresh.
 
 If the laptop itself fails: play `docs/walkthroughs/04_desk_discharge_claim.mp4` or the per-role videos and narrate; say it is a recording.
@@ -105,7 +118,7 @@ Total 6:00 = **4:10 of talk and live demo** + **1:50 of Q&A**. (If the stage man
 | **0:10–0:30** | 2. User and pain | "The user is a 20 to 150-bed private hospital on PM-JAY or insurance. Three people share every claim: the doctor, the ward nurse and the desk. The doctor says the story out loud and the desk retypes it into TMS under hard clocks: pre-auth in 48 hours, payer queries in 2, claim by day 15." |
 | **0:30–0:50** | 3. Stats | "Insurers paid only 71% of what was claimed in FY 2024-25 (IRDAI). In PM-JAY, the CAG's audit of Bihar found 60% of rejected pre-auths were avoidable: wrong package, started late, queries ignored. And 46% of rejected claims were the hospital's own paperwork lapses. This is the scale: 12.69 crore admissions, 37,413 hospitals (PIB)." |
 | **0:50–1:05** | 4. Evidence | "We measured it: 115 automated tests, 66 of 66 messy dictations and 16 of 16 held-out with the AI off, and zero problems in 2,568 fuzz requests. These are our own synthetic sets, not real ward speech; I'll say that again under unknowns." |
-| **1:05–1:15** | 5. Market | "Start with PM-JAY hospitals in Andhra Pradesh, Telangana and Karnataka, then private TPAs. We do not claim a market size we have not measured." |
+| **1:05–1:15** | 5. Market | "Start with PM-JAY hospitals in Andhra Pradesh (2,493), Telangana (1,425) and Karnataka (3,560): 7,478 hospitals, public and private (Rajya Sabha Q2035, 1 Mar 2025). Telangana's list is mostly public: 507 private of 1,525. Then private TPAs." |
 | **1:15–1:35** | 6. Competition, why switch, moat | "Voice scribes like Augnito stop at the clinical note and coding suggestions; claims tools start from documents. We start at the bedside and carry the PM-JAY payer checklist, the deadlines and the hand-offs between three roles. Why switch: the gaps are found before the pre-auth is sent, not after a query. The moat is not the AI. It is the payer rules per state and package, and the habit of three people using one task list; a big vendor could copy the code, not the rule upkeep quickly." |
 | **1:35–1:45** | 7. Adoption | "Adoption starts with the desk, who owns the pain, then the doctor. The pilot: two weeks, 30 to 50 claims, free; we measure desk minutes per claim, query rate and claims filed inside the deadline." |
 | **1:45–3:15** | **8. LIVE DEMO (90 s)** | See B.1 below. |
@@ -122,8 +135,8 @@ Total 6:00 = **4:10 of talk and live demo** + **1:50 of Q&A**. (If the stage man
 | 0:08–0:35 | Dictate the admission note (A.1). Click **Save admission note**. | (silent while speaking) "Rules read it first; the AI is off. Package SG017B and its rate come from the diagnosis, and these chips are what the payer will ask for." |
 | 0:35–0:45 | Sign: `TSMC/2011/04471`, `1234`. | "Signed. It goes to the desk." |
 | 0:45–1:00 | Window 1 (desk): *Waiting on me* → Suresh → **Pre-auth** → **Download PDF**. | "The desk gets the checklist and a TMS-order packet to copy across. The TMS side is simulated." |
-| 1:00–1:20 | Window 3 (nurse): Hinglish sweep → **Split by bed and read** → **Save**. | "The nurse, in Hinglish, two beds, one sentence. She confirms, then it's saved. The fever raises an alert for the doctor." |
-| 1:20–1:30 | Window 2: type `any fever or alerts`; tap Suresh. | "And the doctor can ask the ward. The answer is counted from saved data, never invented." |
+| 1:00–1:20 | Window 3 (nurse): Telugu-English sweep → **Split by bed and read** → **Save**. | "The nurse, in Telugu-English, two beds, one sentence. She confirms, then it's saved. The fever raises an alert for the doctor." |
+| 1:20–1:30 | Window 2: type `evariki jwaram undi`; tap Suresh. | "And the doctor can ask the ward. The answer is counted from saved data, never invented." |
 
 If the demo breaks, do not joke or apologise at length. Say: "That's why we built a typing path and a rules-only mode," switch to the backup in A.4, and keep going.
 
@@ -158,7 +171,7 @@ There is no chat. It is a workflow with state: six steps, deadlines, roles and h
 Wards already run by speaking, and the doctor's time is the scarcest. In a survey of over 2,000 respondents, 73.9% reported excessive clerical workload (FAIMA, via Medical Dialogues, Nov 2025); that is a survey, not a time study. Voice gets the information from the person who knows it at the moment they know it, which is what the payer's checklist needs.
 
 **6. Hinglish and Telugu: what works and where does it miss?**
-Hinglish and Telugu-English in Roman letters work in the rules for the lines we tested, including self-corrections like "nahi 102". The known weak spot is Telugu and Hindi fields in rules-only mode: on our held-out Telugu/Hindi set the rules read fields at 54.8%, and with the AI assist it is 97.6%. One miss we left in: a STEMI dictated in Telugu script was read as a urinary tract infection by the rules; the package was still right and a check warns the desk. We have not measured Wispr Flow's own Telugu accuracy; our tests are on text.
+Hinglish and Telugu-English in Roman letters work in the rules for the lines we tested, including self-corrections like "nahi 102" and "kaadu 102". Telugu-English is the primary demo language because our first hospitals are in AP, Telangana and Karnataka. The known weak spot is Telugu and Hindi fields in rules-only mode: on our held-out Telugu/Hindi set the rules read fields at 54.8%, and with the AI assist it is 97.6%. One miss we left in: a STEMI dictated in Telugu script was read as a urinary tract infection by the rules; the package was still right and a check warns the desk. We have not measured Wispr Flow's own Telugu accuracy; our tests are on text.
 
 **7. Who are the competitors and why do you win?**
 Voice scribes such as Augnito do clinical documentation and suggest codes and say they help reduce claim denials, from their own site; claims-automation tools start from documents. We start at the bedside and own the PM-JAY pre-auth checklist, the deadlines and the nurse-doctor-desk hand-offs. I have not used Augnito's product, so I compare only what their public pages say.
@@ -185,16 +198,19 @@ It runs on the hospital's own computer; the database is local. ClaimVoice never 
 Today we produce the files a desk copies into TMS (PDF packets in TMS order and FHIR bundles in the NHCX style), and we label every payer reply as simulated. We do not have TMS or NHCX access. The path is a pilot hospital's own TMS login first, which is copy-and-paste for the desk, then an NHA sandbox or an integration partner; I do not know the timeline.
 
 **15. Did you talk to real users?**
-Not yet, in person. This is built from desk research and published audits (CAG, IRDAI, surveys), and from [add one concrete thing you see in your own work today that you are comfortable saying]. The two-week pilot is our first real test.
+I interviewed a doctor at Manipal Hospital, Bengaluru: about 5 minutes of a ~20-minute visit goes on typing notes that must be grammatically correct, with no keyword help or autofill, and he said scribes help. Published voices from FAIMA, TPAs and Telangana's hospital association back it; I haven't yet sat with an Arogyamitra, and that's my first pilot step.
 
 **16. What don't you know yet?**
 Whether real doctors will dictate in this structure on a busy ward; accuracy on real speech and accents; how often real payers send queries; whether a hospital will pay; how quickly we can get TMS or NHCX access. The nurse features were built in one evening and no real nurse has used them.
 
 **17. Why you?**
-I am a solo builder and an AI product manager; I built and tested this end to end in about two weeks, and I can tell you exactly what is real and what is simulated. [Add one sentence of your own background that makes you credible on hospital operations or claims.]
+At Arintra, a Y Combinator-backed startup that makes US insurance claims accurate, I was the sole PM for the AI that reads doctors' notes and assigns the procedure codes a claim needs to get paid; I took it to production and raised automation from 88% to 95%. If the documentation is right, the claim gets paid; if not, it's denied. ClaimVoice brings that to PM-JAY hospitals, by voice, at the bedside.
 
 **18. What is the biggest risk that could kill it?**
 Access and trust. Without hospitals willing to run it on real claims and give integration access, the product stays a demo; and one wrong, unreviewed suggestion would cost the desk's trust. That is why every save is confirmed by a person and why the first step is a small pilot, not a big launch.
+
+**19. Why south first?**
+Five southern states hold 17% of Ayushman cards but 53% of PM-JAY patients, and about 70% of AP scheme patients were treated in private hospitals (Indian Express, 9 Mar 2024); Karnataka has the most PM-JAY admissions, 153 lakh by 30 Jun 2026 (Lok Sabha Q2111), and Aarogyasri began in AP in 2007. I am a Telugu speaker with roots in Andhra, based in Bengaluru, so I can sit with these hospitals and hear the ward as it speaks. The Hindi belt is phase 2: Hinglish already works, and the Bihar CAG audit found 60% of pre-auth rejections avoidable.
 
 **Extra: "which parts did you do vs the AI coding tools?"** Answer straight: if you used AI coding tools, say so. The design, the rules and the testing are yours; the code was written with assistance. Do not deny it.
 

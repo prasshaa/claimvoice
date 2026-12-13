@@ -197,6 +197,66 @@
      ]
     }
    ]
+  },
+  {
+   "id": "h13",
+   "cat": "tenglish",
+   "text": "Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, ledu 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV icchanu, patient manchiga unnaru. Bed 4 Ramesh pulse 84, sugar 142, bhojanam tinnaru.",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c4",
+     "vitals": {
+      "temp": 101.4,
+      "pulse": 102,
+      "bp": "118/76",
+      "spo2": 97
+     },
+     "meds": [
+      "ceftriaxone"
+     ],
+     "notes": true,
+     "corrections": true
+    },
+    {
+     "case": "c3",
+     "vitals": {
+      "pulse": 84,
+      "sugar": 142
+     },
+     "notes": true
+    }
+   ]
+  },
+  {
+   "id": "h14",
+   "cat": "tenglish",
+   "text": "Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, kaadu kaadu 102, BP 118/76, SpO2 97. Inj ceftriaxone 1 gram IV ichaanu, patient baaga unnaru. Bed 4 Ramesh pulse 84, sugar 142, bhojanam baagaa tinnaaru.",
+   "page_case": null,
+   "expect": [
+    {
+     "case": "c4",
+     "vitals": {
+      "temp": 101.4,
+      "pulse": 102,
+      "bp": "118/76",
+      "spo2": 97
+     },
+     "meds": [
+      "ceftriaxone"
+     ],
+     "notes": true,
+     "corrections": true
+    },
+    {
+     "case": "c3",
+     "vitals": {
+      "pulse": 84,
+      "sugar": 142
+     },
+     "notes": true
+    }
+   ]
   }
  ]
 }

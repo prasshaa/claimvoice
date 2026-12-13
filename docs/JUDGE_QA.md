@@ -23,8 +23,8 @@ Speaking is how wards already work, and typing claim forms competes with patient
 PM-JAY is package-based, document-heavy and has standardised rules and fixed timelines, and it is a large network: 37,413 empanelled hospitals as of 30 Jun 2026. Private TPA cashless runs on the same six-step workflow and comes next.
 
 **4. How big is the market?**
-TAM: cashless claim documentation across Indian hospitals, 3.26 crore health claims paid by insurers in FY 2024-25 and 12.69 crore PM-JAY admissions authorised since launch. Beachhead: PM-JAY hospitals in Andhra Pradesh (2,456), Telangana (1,391) and Karnataka (3,888); that state split is from a secondary listing and needs confirming.
-*If pressed:* a 3-year target of about 80 to 230 hospitals (1 to 3% of the beachhead) is an estimate, not a forecast.
+TAM: cashless claim documentation across Indian hospitals, 3.26 crore health claims paid by insurers in FY 2024-25 and 12.69 crore PM-JAY admissions authorised since launch. Beachhead: PM-JAY hospitals in Andhra Pradesh (2,493), Telangana (1,425) and Karnataka (3,560), total 7,478, public and private (Rajya Sabha Q2035, 1 Mar 2025). Telangana's list is mostly public: 507 private of 1,525 (Lok Sabha Q314, Feb 2026).
+*If pressed:* a 3-year target of about 75 to 224 hospitals (1 to 3% of the 7,478 beachhead hospitals) is an estimate, not a forecast.
 
 **5. Who is the buyer, and who pays?**
 The hospital. It creates the documents and bears the delay: beds stay occupied, cash is stuck, and the desk chases doctors. Hospitals can also be reached one at a time, while insurers need enterprise procurement. This is a hypothesis to validate in interviews.
@@ -179,3 +179,19 @@ ClaimVoice shows dictation turning into finished back-office work in Indian hosp
 | Gap audit | 49 working, 11 simulated, 1 partial, 0 missing (of 70) | GAP_AUDIT.md |
 | PM-JAY hospitals | 37,413 (30 Jun 2026) | Lok Sabha answer |
 | Disallowed by insurers | ₹18,521 crore, FY 2024-25 | IRDAI |
+
+## Why south first? (added 13 Dec 2026)
+
+Five southern states hold 17% of Ayushman cards but 53% of PM-JAY patients, and about 70% of AP scheme patients were treated in private hospitals (Indian Express, 9 Mar 2024). Karnataka has the most PM-JAY admissions, 153 lakh by 30 Jun 2026 (Lok Sabha Q2111), and Aarogyasri began in AP in 2007. The founder is a Telugu speaker with roots in Andhra, based in Bengaluru, so she can sit with these hospitals and hear the ward as it speaks; the app reads Telugu-English (romanised). The Hindi belt is phase 2: Hinglish already works, and the Bihar CAG audit found 60% of pre-auth rejections avoidable. (We do not claim UP has a lower private share.)
+
+## Did you talk to real users?
+
+I interviewed a doctor at Manipal Hospital, Bengaluru: about 5 minutes of a ~20-minute visit goes on typing notes that must be grammatically correct, with no keyword help or autofill, and he said scribes help. Published voices from FAIMA, TPAs and Telangana's hospital association back it; I haven't yet sat with an Arogyamitra, and that's my first pilot step.
+
+## Why you?
+
+At Arintra, a Y Combinator-backed startup that makes US insurance claims accurate, I was the sole PM for the AI that reads doctors' notes and assigns the procedure codes a claim needs to get paid; I took it to production and raised automation from 88% to 95%. If the documentation is right, the claim gets paid; if not, it's denied. ClaimVoice brings that to PM-JAY hospitals, by voice, at the bedside.
+
+## Languages
+
+English, Hinglish and Telugu-English (romanised, as Wispr Flow types it). Telugu script has a known miss: held-out v3 t06, a STEMI written in Telugu script, was read as "Urinary tract infection" by the rules; the package was still right and the diagnosis-vs-package check warns the desk.

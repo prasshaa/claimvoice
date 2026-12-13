@@ -98,7 +98,7 @@ SHORTHAND = [
     (r"\b(?:ammayi|ammai|aavida|aamey|amma garu)\b", " female "), (r"\b(?:abbayi|abbai|aayana|peddayana|thatha)\b", " male "),
     (r"\b(\d+)\s*(?:rojulu|roju|rojula)\s*(?:nundi|nunchi)\b", r" since \1 days "), (r"\b(\d+)\s*(?:rojulu|roju)\b", r" \1 days "),
     (r"\b(\d+)\s*(?:gantalu|gantala)\s*(?:nundi|nunchi)\b", r" since \1 hours "),
-    (r"\bjwaram(?:u)?\b", " fever "), (r"\bvanthulu\b|\bvaanthulu\b", " vomiting "), (r"\bkadupu ?noppi\b", " abdominal pain "),
+    (r"\bj(?:wa|va)ram(?:u)?\b", " fever "), (r"\bvanthulu\b|\bvaanthulu\b", " vomiting "), (r"\bkadupu ?noppi\b", " abdominal pain "),
     (r"\baayasam\b|\bayasam\b", " breathlessness "), (r"\b(?:gunde|chaathi|chathi) ?noppi\b|\bchest noppi\b", " chest pain "),
     (r"\btala ?noppi\b", " headache "), (r"\bdaggu\b", " cough "), (r"\bvirechanalu\b|\bmotions\b", " loose motions "),
     (r"\bneerasam\b|\bnirasam\b", " weakness "), (r"\bkaamerlu\b|\bkamerlu\b", " jaundice "),
@@ -314,7 +314,7 @@ def parse_labs(low: str) -> tuple[dict, list[str]]:
     grab("ns1", r"\b(?:ns1|ns 1|dengue igm|igm)\D{0,6}(positive|negative|reactive|non reactive)")
     grab("troponin", r"\btroponin\D{0,8}(positive|negative|raised|elevated|normal|[\d.]+)")
     grab("ecg", r"\becg\D{0,12}((?:shows )?[a-z ]{0,30}?(?:st elevation|st depression|normal|lbbb|t inversion))")
-    grab("usg", r"\b(?:usg|ultrasound)[a-z ]{0,15}?(?:shows|showing|showed|reveals|mein|me|suggestive of|s/o)\s+([a-z][a-z ]{2,44})", _finding)
+    grab("usg", r"\b(?:usg|ultrasound)[a-z ]{0,15}?(?:shows|showing|showed|reveals|mein|me|lo|suggestive of|s/o)\s+([a-z][a-z ]{2,44})", _finding)
     grab("xray", r"\b(?:chest x ?ray|cxr|x ?ray)[a-z ]{0,8}?(?:shows|showing|showed|reveals|mein|me)\s+([a-z][a-z ]{2,54})", _finding)
     grab("widal", r"\bwidal\D{0,8}(positive|negative|[\d:/]+)")
     grab("malaria", r"\b(?:malaria test|mp|rdt)\D{0,8}(positive|negative)")

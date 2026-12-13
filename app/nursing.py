@@ -45,7 +45,7 @@ REFUSED = r"(?:refused|refuses|declined|patient refused|nahi liya|teesukoledu|te
 OBS = (r"drowsy|sleepy|restless|vomit\w*|nausea\w*|loose motion\w*|diarrh\w*|pain\w*|comfortable|sleeping|slept|took (?:diet|food|feeds?|orally)|taking (?:diet|oral|feeds?)|\bate\b|eating|"
        r"bleed\w*|swelling|bedsore|pressure sore|catheter|urine output|\buop\b|passed urine|passed stool|stool|dressing|wound|afebrile|febrile|cough\w*|breathless\w*|giddiness|dizz\w*|"
        r"seizure\w*|fall\b|fell\b|fainted|ambulat\w*|walked|mobili[sz]\w*|sat up|cannula|iv site|phlebitis|rash|itching|palpitation\w*|chest pain|conscious|oriented|agitated|"
-       r"neend|dard|ulti|motions?|khana|khaya|nidra|noppi|vanthi|tinnadu|tinnaru")
+       r"neend|dard|ulti|motions?|khana|khaya|nidra|noppi|vanthi|tinnadu|tinnaru|tinnaru|baagunna\w*|bagunna\w*|manchiga unna\w*|baaga unna\w*|bhojanam|bhojanamu|annam")
 NUM = r"(\d{2,3}(?:\.\d)?)(?!\s*(?:days?|din|dino|rojulu|roju|hours?|hrs?|weeks?|years?|yrs?|months?))"
 LAB = r"\s*(?:is|of|was|:|-|=)?\s*"
 

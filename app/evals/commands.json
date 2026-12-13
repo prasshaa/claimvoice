@@ -276,6 +276,55 @@
    "role": "desk",
    "text": "log out",
    "intent": "logout"
+  },
+  {
+   "id": "k43",
+   "role": "doctor",
+   "text": "naa kinda entha mandi patients unnaru",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k44",
+   "role": "doctor",
+   "text": "nenu entha mandi patients ni chustunnanu",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k45",
+   "role": "doctor",
+   "text": "evariki jwaram undi",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k46",
+   "role": "doctor",
+   "text": "emaina alerts unnaya",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k47",
+   "role": "nurse",
+   "text": "naa ward lo entha mandi patients unnaru",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k48",
+   "role": "desk",
+   "text": "ee roju claims emaina due unnaya",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "k49",
+   "role": "desk",
+   "text": "entha mandi claims pending unnayi",
+   "intent": "ask",
+   "cat": "tenglish"
   }
  ]
 }

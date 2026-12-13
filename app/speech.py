@@ -85,7 +85,7 @@ def words_to_numbers(text: str) -> str:
 
 # --------------------------------------------------------------------------- corrections
 CUE = (r"(?:no wait|no,? no|no sorry|sorry,? i mean|sorry|i mean|i meant|correction|scratch that|wait|actually|"
-       r"nahi nahi|nahin nahin|nahi|galat|kaadu|kadu|kaadhu|kaadhu kaadhu)")
+       r"nahi nahi|nahin nahin|nahi|galat|kaadu kaadu|kaadu|kadu|kaadhu|ledu|ledhu)")
 CUE_RX = re.compile(r"[,.;]?\s*\b" + CUE + r"\b[,.:]?\s*(?:(?:make|change) (?:that|it)(?: to)?\s*|it'?s\s+|it is\s+)?", re.I)
 MAKE_RX = re.compile(r"[,.;]?\s*\b(?:make|change) (?:that|it)(?: to)?\b[,:]?\s*", re.I)
 VITAL = r"(?:bp|blood pressure|pulse rate|pulse|heart rate|hr|spo2|sats?|sugar|grbs|rbs|platelets?|sodium|potassium|crp|hb|wbc|temperature|temp|respiratory rate|resp|rr|creatinine)"

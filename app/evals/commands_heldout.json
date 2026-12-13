@@ -100,6 +100,48 @@
    "role": "desk",
    "text": "the weather is nice",
    "intent": "unknown"
+  },
+  {
+   "id": "hk16",
+   "role": "doctor",
+   "text": "naa kinda enta mandi patients unnaaru",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "hk17",
+   "role": "doctor",
+   "text": "evariki jvaram undi",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "hk18",
+   "role": "doctor",
+   "text": "emaina alert unda",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "hk19",
+   "role": "desk",
+   "text": "ee roju claims yemi due unnaya",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "hk20",
+   "role": "desk",
+   "text": "eeroju claims emaina due unnaaya",
+   "intent": "ask",
+   "cat": "tenglish"
+  },
+  {
+   "id": "hk21",
+   "role": "nurse",
+   "text": "evariki jwaram undi",
+   "intent": "ask",
+   "cat": "tenglish"
   }
  ]
 }

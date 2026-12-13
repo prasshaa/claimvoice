@@ -23,11 +23,11 @@ AFTER_WARD = CLAIM_STAGES + ("review_upheld", "arbitration", "reimbursement")
 
 # ---- phrasing (English, Hinglish, Telugu-English) -> kind. Order matters: claims before the generic patient count.
 _RX = [
-    ("claims_pending", r"how many (?:claims?|files?)|(?:claims?|files?)\b.{0,16}\b(?:pending|baaki|remaining|waiting|outstanding|open|unpaid)\b|\bpending claims?\b|\bkitne claims?\b|\bclaims? kitne\b|\bclaims? entha\b|\bentha claims?\b|number of claims?"),
+    ("claims_pending", r"how many (?:claims?|files?)|(?:claims?|files?)\b.{0,16}\b(?:pending|baaki|remaining|waiting|outstanding|open|unpaid)\b|\bpending claims?\b|\bkitne claims?\b|\bclaims? kitne\b|\bclaims? entha\b|\bentha claims?\b|claims? enta\b|\benta claims?\b|number of claims?"),
     ("claims_due", r"\bclaims?\b.{0,28}\b(?:due|deadline|today|aaj|ivala|late|overdue|expir\w*|last date)\b|\b(?:due|deadline|overdue)\b.{0,20}\bclaims?\b|\bkaun se claims?\b|\bwhich claims?\b"),
     ("deadlines", r"\bdeadlines?\b|\bwhat(?:'s| is| are)? (?:overdue|running out)\b|\bwhich .{0,24}(?:due|overdue)\b|\boverdue\b|\btimers? running\b|\bclocks? running\b|\bdue soon\b|\bdeadline kya\b"),
-    ("alerts", r"\b(?:any|are there|is there|koi|emaina|ఏమైనా)\b.{0,24}\b(?:fever|alerts?|abnormal|critical|red flags?|bukhar|jwaram|high temp\w*|low spo2|sugar high)\b|\babnormal (?:vitals?|readings?|values?)\b|\b(?:who|which patients?|kisko|kis patient ko|evariki)\b.{0,24}\b(?:fever|bukhar|jwaram|alerts?|abnormal)\b|\b(?:nurse|vitals?) alerts?\b|\bred flags?\b|\bkoi alert\b|\balerts? (?:hain?|hai|unnaya|unnaya\?)\b|\bany alerts?\b|\bshow (?:me )?(?:the )?alerts?\b|\bfever (?:wale|patients?|cases?)\b|\bbukhar (?:wale|wala|hai kya|hai)\b"),
-    ("count_patients", r"how many (?:patients?|people|admissions?|beds?)|\b(?:number|count|total) of (?:my )?patients?\b|\bpatients?\b.{0,18}\b(?:count|number)\b|\bwho (?:are|is) (?:under me|my patients)|\bwhich patients? (?:do i have|are (?:under|with) me)\b|\b(?:mere |meri |mera |hamare )?kitne (?:patients?|mareez|mariz|marij|bemar)\b|\bpatients? kitne\b|\bwards? mein kitne\b|\bentha mandi\b|\bpatients? entha mandi\b|\bnaa patients?\b.{0,12}\bentha\b|\bwho(?:'s| is) admitted\b"),
+    ("alerts", r"\b(?:any|are there|is there|koi|emaina|ఏమైనా)\b.{0,24}\b(?:fever|alerts?|abnormal|critical|red flags?|bukhar|jwaram|jvaram|high temp\w*|low spo2|sugar high)\b|\babnormal (?:vitals?|readings?|values?)\b|\b(?:who|which patients?|kisko|kis patient ko|evariki)\b.{0,24}\b(?:fever|bukhar|jwaram|jvaram|alerts?|abnormal)\b|\b(?:nurse|vitals?) alerts?\b|\bred flags?\b|\bkoi alert\b|\balerts? (?:hain?|hai|unnaya|unnaya\?)\b|\bany alerts?\b|\bshow (?:me )?(?:the )?alerts?\b|\bfever (?:wale|patients?|cases?)\b|\bbukhar (?:wale|wala|hai kya|hai)\b"),
+    ("count_patients", r"how many (?:patients?|people|admissions?|beds?)|\b(?:number|count|total) of (?:my )?patients?\b|\bpatients?\b.{0,18}\b(?:count|number)\b|\bwho (?:are|is) (?:under me|my patients)|\bwhich patients? (?:do i have|are (?:under|with) me)\b|\b(?:mere |meri |mera |hamare )?kitne (?:patients?|mareez|mariz|marij|bemar)\b|\bpatients? kitne\b|\bwards? mein kitne\b|\b(?:entha|enta|yentha|yenta) mandi\b|\bpatients? (?:entha|enta) mandi\b|\bnaa patients?\b.{0,12}\bentha\b|\bwho(?:'s| is) admitted\b"),
 ]
 
 
@@ -83,7 +83,7 @@ def answer(kind: str, role: str, doctor_key: str | None, text: str = "") -> dict
                    (f", and {len(after)} discharged with claims in progress." if role == "doctor" else f" ({len(ward)} in hospital, {len(after)} at discharge or claim).")
             pts = [_pt(role, c, engine.stage_label(c)) for c in ward + after]
     elif kind == "alerts":
-        fever = bool(re.search(r"fever|bukhar|jwaram|temp", text.lower()))
+        fever = bool(re.search(r"fever|bukhar|jwaram|jvaram|temp", text.lower()))
         for c in cases:
             al = nursing.open_alerts(c)
             if fever:

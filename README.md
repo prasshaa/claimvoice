@@ -1,6 +1,6 @@
 # ClaimVoice: say it once, the claim writes itself
 
-**Doctors and nurses dictate in plain English, Hinglish or Telugu-English; ClaimVoice turns it into the PM-JAY / insurer pre-auth, daily notes, query replies and discharge claim, and tells the insurance desk exactly what is still missing and by when.**
+**Doctors and nurses dictate in plain English, Hinglish or Telugu-English (romanised Telugu mixed with English, as Wispr Flow types it); ClaimVoice turns it into the PM-JAY / insurer pre-auth, daily notes, query replies and discharge claim, and tells the insurance desk exactly what is still missing and by when.**
 
 Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. PM-JAY first (Telangana / HBP 2022 packages), plus a private insurer / TPA cashless flow on the same workflow.
 
@@ -19,6 +19,8 @@ Hospital claims fail on paperwork, not on medicine. All numbers below are quoted
 - **Insurers paid only 71% of the amount claimed** in FY 2024-25; ₹18,521 cr (14%) was disallowed and ₹11,412 cr (8.6%) repudiated. Source: [IRDAI Annual Report 2024-25, Table I.29](https://irdai.gov.in/documents/37343/366637/%E0%A4%86%E0%A4%88%E0%A4%86%E0%A4%B0%E0%A4%A1%E0%A5%80%E0%A4%8F%E0%A4%86%E0%A4%88+%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95+%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A5%8B%E0%A4%B0%E0%A5%8D%E0%A4%9F+_+IRDAI+Annual+Report+2024-25.pdf/06f02832-66a3-6308-a16f-f46a6640fc93). ("Disallowed" is mostly policy-term cuts, not all hospital loss.)
 - **60% of rejected PM-JAY pre-authorisations in Bihar were avoidable** (wrong package 24%, pre-auth started late 22%, queries ignored 13%), and **46% of rejected claims** failed on the hospital's own lapses (unanswered queries 14%, missing documents 9%, wrong package 6%, and others). Source: [CAG Report No. 4 of 2025 (Bihar), Tables 1.6 and 1.7](https://cag.gov.in/en/audit-report/download/124205). Bihar is one state's audit and mostly public hospitals; there is no published national PM-JAY rejection rate.
 - **The scale:** 12.69 crore PM-JAY admissions worth ₹1.92 lakh crore through 37,413 hospitals (30 Jun 2026). Source: [PIB / MoHFW, 4 Aug 2026](https://www.pib.gov.in/newsite/erelcontent.aspx?relid=292673&reg=3&lang=1).
+
+**Languages:** English, Hinglish and Telugu-English (romanised). Telugu **script** has a known miss: in held-out v3 (t06) a STEMI written in Telugu script was read as "Urinary tract infection" by the rules; the package was still right and a check warns the desk. First hospitals: AP, Telangana and Karnataka, 7,478 PM-JAY hospitals in total (Rajya Sabha Q2035, 1 Mar 2025).
 
 ## The user
 
