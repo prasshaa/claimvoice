@@ -40,7 +40,7 @@ def _styles():
 
 
 def _esc(s) -> str:
-    return str(s if s is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>")
+    return str(s if s is not None else "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;").replace("\n", "<br/>").replace("₹", "Rs. ")
 
 
 def _kv(rows, st) -> Table:
@@ -101,7 +101,7 @@ def packet_pdf(case: dict, kind: str) -> bytes:
             for e in enh:
                 eso = (case.get("signoffs") or {}).get(f"enhancement:{e['id']}")
                 el.append(_kv([("ID / status", f"{e['id']} · {e['status']}"), ("Reason type", e["reason_label"]), ("Change", e["basis"]),
-                               ("Amount", f"+₹{int(e['amount_delta']):,}"), ("Justification", e["justification"]),
+                               ("Amount", f"+Rs. {int(e['amount_delta']):,}"), ("Justification", e["justification"]),
                                ("Doctor sign-off", f"{eso['name']} · Reg. {eso['reg_no']} · {db.ist(eso['at'])}" if eso else "Not signed")], st))
                 el.append(Spacer(1, 4))
         qs = [q for q in case.get("queries", []) if q["stage"] == "preauth"]
@@ -113,7 +113,7 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         el += [Paragraph("Discharge summary", st["h2"]), _kv(list((d.get("summary") or {}).items()), st)]
         el += [Paragraph("DRG form items (drugs, implants, consumables)", st["h2"]), Paragraph(_esc(", ".join(d.get("drg", [])) or "None recorded"), st["b"])]
         if case.get("drg_items"):
-            el.append(_kv([(f"{x['item']} ({x['kind']})", f"× {x['qty']} · ₹{x['amount']:,}") for x in case["drg_items"]] + [("Listed total (inside the package rate)", f"₹{case['drg_total']:,}")], st))
+            el.append(_kv([(f"{x['item']} ({x['kind']})", f"× {x['qty']} · Rs. {x['amount']:,}") for x in case["drg_items"]] + [("Listed total (inside the package rate)", f"Rs. {case['drg_total']:,}")], st))
         ck = checklist(case, "claim")
         pack = {"items": [i for i in ck["items"] if i["id"] in engine_pack_ids(case) + ("discharge_summary",)]}
         el += [Paragraph("Discharge pack", st["h2"]), _docs_table(pack, st)]
@@ -124,20 +124,20 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         pk = case.get("package") or {}
         el += [Paragraph("Finance", st["h2"]), _kv([
             ("Package", f"{pk.get('code', '')} {(P.get(pk.get('code')) or {}).get('name', '')}"), ("Basis", pk.get("basis", "")),
-            *([("Procedures", "; ".join(f"{x['code']} ₹{x['rate']:,} × {x['share']}% = ₹{x['payable']:,}" for x in pk["lines"]))] if pk.get("lines") else []),
-            *([("Add-on implants", "; ".join(f"{i['name']} × {i['qty']} = ₹{i['amount']:,} (barcode {i['barcode'] or '-'}, invoice {i['invoice_no'] or '-'})" for i in case["implants"]))] if case.get("implants") else []),
-            *([("Separate surgeries", "; ".join(f"{x['id']} {db.ist(x['date'])[:11]}: {', '.join(x['codes'])} = ₹{x['total']:,} ({x['status']}, {x['ref']})" for x in case["sessions"]))] if case.get("sessions") else []),
+            *([("Procedures", "; ".join(f"{x['code']} Rs. {x['rate']:,} × {x['share']}% = Rs. {x['payable']:,}" for x in pk["lines"]))] if pk.get("lines") else []),
+            *([("Add-on implants", "; ".join(f"{i['name']} × {i['qty']} = Rs. {i['amount']:,} (barcode {i['barcode'] or '-'}, invoice {i['invoice_no'] or '-'})" for i in case["implants"]))] if case.get("implants") else []),
+            *([("Separate surgeries", "; ".join(f"{x['id']} {db.ist(x['date'])[:11]}: {', '.join(x['codes'])} = Rs. {x['total']:,} ({x['status']}, {x['ref']})" for x in case["sessions"]))] if case.get("sessions") else []),
             *([("SHA exception", f"{case['exception']['id']} {case['exception']['status']} ({case['exception'].get('ref', '')})")] if case.get("exception") else []),
-            *([("DRG items listed", f"{len(case['drg_items'])} lines · ₹{case['drg_total']:,}")] if case.get("drg_items") else []),
-            ("Amount claimed", f"₹{int(cl.get('claimed') or package_total(case)):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
-            ("Hospital bill amount", f"₹{int(cl.get('bill_amount') or 0):,}"), ("Late submission justification", cl.get("late_justification", "")),
-            ("Approved", f"₹{int(cl['approved']):,}" if cl.get("approved") is not None else "Pending"), ("Deduction reason", cl.get("reason", ""))], st)]
+            *([("DRG items listed", f"{len(case['drg_items'])} lines · Rs. {case['drg_total']:,}")] if case.get("drg_items") else []),
+            ("Amount claimed", f"Rs. {int(cl.get('claimed') or package_total(case)):,}"), ("Hospital bill no. / date", f"{cl.get('bill_no', '')} / {cl.get('bill_date', '')}"),
+            ("Hospital bill amount", f"Rs. {int(cl.get('bill_amount') or 0):,}"), ("Late submission justification", cl.get("late_justification", "")),
+            ("Approved", f"Rs. {int(cl['approved']):,}" if cl.get("approved") is not None else "Pending"), ("Deduction reason", cl.get("reason", ""))], st)]
         if case["payer"] != "PM-JAY":
             from . import tpa
             se = tpa.settle(case)
             if se:
                 el += [Paragraph("Final bill and settlement (cashless)", st["h2"]),
-                       _kv([(x["label"], f"₹{x['amount']:,}" if x["amount"] >= 0 else f"−₹{-x['amount']:,}") for x in se["lines"]], st)]
+                       _kv([(x["label"], f"Rs. {x['amount']:,}" if x["amount"] >= 0 else f"−Rs. {-x['amount']:,}") for x in se["lines"]], st)]
         el += [Paragraph("Claim documents (HBP 2022 + scheme)", st["h2"]), _docs_table(checklist(case, "claim"), st)]
         if case.get("review"):
             el += [Paragraph("Review request", st["h2"]), Paragraph(_esc(case["review"]["text"]), st["b"])]
@@ -174,7 +174,7 @@ def cashless_pdf(case: dict) -> bytes:
           Paragraph(f"To: {t['insurer']} / {t['tpa_name']} · {t['email']} · From: {HOSPITAL['name']}, {HOSPITAL['city']} · Generated {db.ist(db.iso())}", st["small"]),
           Paragraph("Details of the insured patient", st["h2"]),
           _kv([("Name", pt["name"]), ("Gender / age", f"{pt['sex']} / {pt['age']} years"), ("Insurer ID card no.", (case.get("eligibility") or {}).get("card", {}).get("card_id", pt.get("policy", ""))),
-               ("Policy number", t["policy_no"]), ("Sum insured / balance", f"₹{t['sum_insured']:,} / ₹{t['balance_si']:,}"),
+               ("Policy number", t["policy_no"]), ("Sum insured / balance", f"Rs. {t['sum_insured']:,} / Rs. {t['balance_si']:,}"),
                ("Other health insurance", "None declared"), ("Contact", "On file at the TPA desk (demo)")], st),
           Paragraph("To be filled by the treating doctor", st["h2"]),
           _kv([("Treating doctor", pt["doctor"]), ("Nature of illness / presenting complaints", fv(f, "history") or ""),
@@ -185,9 +185,9 @@ def cashless_pdf(case: dict) -> bytes:
           Paragraph("Details of the admission", st["h2"]),
           _kv([("Date / time of admission", db.ist(case.get("admitted_at") or case["times"].get("registered"))), ("Admission type", case.get("admission_type", "Emergency")),
                ("Expected days in hospital", str(est["_days"]) + (f" · planned stay {t['stay_hours']} h" if t.get("stay_hours") is not None else "")),
-               ("Day-care procedure (no 24 h stay needed)", "Yes" if t.get("day_care") else "No"), ("Room type / rent per day", f"{t['room_type']} · ₹{t['room_rate']:,} (policy limit ₹{t['room_limit']:,})")], st),
-          Paragraph("Estimated cost (₹)", st["h2"]),
-          _kv([(tpa.HEAD_LABEL[k], f"₹{v:,}") for k, v in est.items() if not k.startswith("_")] + [("Sum total expected cost of hospitalisation", f"₹{est['_total']:,}")], st),
+               ("Day-care procedure (no 24 h stay needed)", "Yes" if t.get("day_care") else "No"), ("Room type / rent per day", f"{t['room_type']} · Rs. {t['room_rate']:,} (policy limit Rs. {t['room_limit']:,})")], st),
+          Paragraph("Estimated cost (Rs. )", st["h2"]),
+          _kv([(tpa.HEAD_LABEL[k], f"Rs. {v:,}") for k, v in est.items() if not k.startswith("_")] + [("Sum total expected cost of hospitalisation", f"Rs. {est['_total']:,}")], st),
           Paragraph("Mandatory past history of chronic illness", st["h2"]),
           Paragraph("   ".join([f"{tick(yes('diabet', 'dm'))} Diabetes", f"{tick(yes('heart', 'cardiac'))} Heart disease", f"{tick(yes('hypertens', 'htn'))} Hypertension",
                                   f"{tick(yes('lipid'))} Hyperlipidaemia", f"{tick(yes('osteoarth'))} Osteoarthritis", f"{tick(yes('asthma', 'copd'))} Asthma / COPD",
