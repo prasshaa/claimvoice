@@ -1,13 +1,113 @@
 # ClaimVoice: say it once, the claim writes itself
 
-**A voice-first PM-JAY and private-insurance claim co-pilot for Indian hospitals.** The doctor dictates on rounds (with **Wispr Flow**, in English, Hinglish, Telugu-English or ward shorthand). ClaimVoice splits a whole round into per-patient notes, drafts the pre-auth, enhancement, query reply, discharge summary and review request in the shape the payer reads, and gives the insurance desk one queue with every deadline running. Hand-offs to TMS and NHCX are produced as files and **clearly labelled as simulated**.
+**Doctors and nurses dictate in plain English, Hinglish or Telugu-English; ClaimVoice turns it into the PM-JAY / insurer pre-auth, daily notes, query replies and discharge claim, and tells the insurance desk exactly what is still missing and by when.**
 
-Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. Scope: **PM-JAY first** (Telangana/HBP 2022 packages), plus a **private insurer / TPA cashless** flow (Star Health, HDFC ERGO) on the same workflow.
+Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. PM-JAY first (Telangana / HBP 2022 packages), plus a private insurer / TPA cashless flow on the same workflow.
 
-| Doctor on rounds (mobile) | Insurance desk (desktop) |
+| Doctor on rounds (phone): one dictation split per patient | Insurance desk: "Waiting on me", journey and turn per case |
 |---|---|
 | ![Rounds: one dictation split into patients](docs/screenshots/m03_rounds_split.png) | ![Desk home: Waiting on me, journey and turn per case](docs/screenshots/j01_desk_home_waiting_on_me.png) |
 
+| Ward nurse: bedside sweep preview, nothing saved until confirmed | Doctor sees the nurse's alert |
+|---|---|
+| ![Nurse sweep preview](docs/screenshots/j12_nurse_sweep_preview.png) | ![Doctor sees a nurse alert](docs/screenshots/j16_doctor_sees_nurse_alert.png) |
+
+## The problem
+
+Hospital claims fail on paperwork, not on medicine. All numbers below are quoted from public sources (each link opens the source; caveats are stated):
+
+- **Insurers paid only 71% of the amount claimed** in FY 2024-25; ₹18,521 cr (14%) was disallowed and ₹11,412 cr (8.6%) repudiated. Source: [IRDAI Annual Report 2024-25, Table I.29](https://irdai.gov.in/documents/37343/366637/%E0%A4%86%E0%A4%88%E0%A4%86%E0%A4%B0%E0%A4%A1%E0%A5%80%E0%A4%8F%E0%A4%86%E0%A4%88+%E0%A4%B5%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%B7%E0%A4%BF%E0%A4%95+%E0%A4%B0%E0%A4%BF%E0%A4%AA%E0%A5%8B%E0%A4%B0%E0%A5%8D%E0%A4%9F+_+IRDAI+Annual+Report+2024-25.pdf/06f02832-66a3-6308-a16f-f46a6640fc93). ("Disallowed" is mostly policy-term cuts, not all hospital loss.)
+- **60% of rejected PM-JAY pre-authorisations in Bihar were avoidable** (wrong package 24%, pre-auth started late 22%, queries ignored 13%), and **46% of rejected claims** failed on the hospital's own lapses (unanswered queries 14%, missing documents 9%, wrong package 6%, and others). Source: [CAG Report No. 4 of 2025 (Bihar), Tables 1.6 and 1.7](https://cag.gov.in/en/audit-report/download/124205). Bihar is one state's audit and mostly public hospitals; there is no published national PM-JAY rejection rate.
+- **The scale:** 12.69 crore PM-JAY admissions worth ₹1.92 lakh crore through 37,413 hospitals (30 Jun 2026). Source: [PIB / MoHFW, 4 Aug 2026](https://www.pib.gov.in/newsite/erelcontent.aspx?relid=292673&reg=3&lang=1).
+
+## The user
+
+A **20–150-bed private hospital** that treats PM-JAY or insurance patients. Three people share one case:
+
+| Who | Their pain today | What ClaimVoice does for them |
+|---|---|---|
+| **Doctor** (on rounds, phone) | Writes the same admission note, package justification and discharge summary again for the payer | Dictates once (Wispr Flow types into the box); the pre-auth, notes and discharge summary are drafted; one PIN sign-off |
+| **Ward nurse** | Vitals and medicines on paper, claim documents (TPR chart, drug chart) found missing at discharge | Dictates a bedside sweep for several beds; charts build themselves; abnormal values alert the doctor |
+| **Insurance desk (Arogya Mitra)** | Chases missing items, tracks 48 h / 2 h / day-15 deadlines in a notebook | One "Waiting on me" list across all cases, nearest deadline first, with the missing-item checklist per package |
+
+New to the screens? Each one now opens with a one-line "what this is for / who uses it" note, and there are short walkthrough videos per role in [`docs/walkthroughs/`](docs/walkthroughs/README.md).
+
+## What we built ourselves on top of the APIs
+
+The AI and the speech tool are small, replaceable parts. The product is the logic around them (about 7,600 lines of Python plus the web app and 115 automated tests, all written for this event):
+
+- **Rules engine for every dictation**: ICD / package matching, speech clean-up (numbers said as words, "no wait / nahi / kaadu" self-corrections, dictation typos), field extraction and a per-package **"what the payer needs said" checklist**.
+- **PM-JAY package and checklist logic**: HBP 2022 package rates and document lists, the 100/50/25% multiple-procedure ladder, bed-rate maths, implants, 48 h pre-auth / 2 h query / day-15 claim deadlines, LAMA / DAMA / death packs, arbitration, and a private TPA flow.
+- **Role model**: doctor, nurse, desk and admin; the nurse can chart but cannot sign or send; doctors sign with name, registration number and PIN; one task list per role ("Waiting on me") and hand-off notices.
+- **Nurse ward-round parser**: one bedside dictation for several beds, split per patient; temperature, pulse, BP, SpO2, sugar and medicines with "no wait" corrections; editable preview, abnormal-vitals alert (an alert only, never clinical advice).
+- **Rounds splitter**: one doctor dictation into per-patient notes using the ward list.
+- **Command bar** (Ctrl/⌘+K, English / Hinglish / Telugu-English): open a patient, start rounds, add a note, send, approve and sign, undo, plus **read-only ward questions** ("how many patients are under me", "any fever or alerts", "which claims are due today") answered from saved data only.
+- **PDF and FHIR generation**: TMS-order pre-auth, enhancement and claim packets as PDFs; NHCX-style FHIR bundles.
+- **Evals and fuzz harness**: generated and held-out dictation sets, rules vs AI vs hybrid scoring, endpoint fuzzing and double-click tests (`app/evals/`, `scripts/robustness.py`, `scripts/edge_cases.py`).
+- **Offline fallback**: the whole product works with no key and no internet.
+
+**What comes from others:** **Wispr Flow** turns speech into text on the user's own device and types it into ClaimVoice's text boxes (ClaimVoice never records audio). **Gemini** (`gemini-3.1-flash-lite`) is an optional assist: it can word a diagnosis, read Hindi/Telugu words and split a round, but every AI answer is checked against the dictated words and the checklist always comes from our rules.
+
+## How it works by voice, end to end
+
+1. **Desk** registers the patient and checks PM-JAY eligibility (simulated registry).
+2. **Doctor** opens the case and dictates the admission note with Wispr Flow; ClaimVoice structures it, suggests the package with reasons, and shows the **missing-item chips** (what the payer reads for). The doctor fills the gaps by voice and signs with a PIN. The pre-auth goes to the desk.
+3. **Desk** reviews and sends the pre-auth (the TMS reply is simulated); a 48 h timer runs.
+4. **Nurse** dictates the bedside sweep ("Bed 2 Suresh Babu, temp 101.4, pulse 104, no wait 102 …"); previews and confirms; charts build; a high temperature alerts the doctor.
+5. **Doctor** dictates rounds for the whole ward in one go and, at discharge, the discharge summary; signs.
+6. **Desk** gets the discharge pack, the claim packet and deadline timers, answers any payer query by dictation, and files by day 15 (simulated).
+
+Every step is also reachable by typing. Nothing is saved from a dictation until the person confirms it.
+
+## If voice or AI fails
+
+- **Wispr Flow or the microphone fails:** every dictation box is a plain text box. Type or paste the same words and the same flow runs.
+- **No AI key, no internet, or Gemini is slow or down:** **rules-only mode** does everything: structuring, package suggestion, checklists, rounds, nurse parsing, commands and ward questions. The AI call times out after **6 s** and the app then stays on the rules for a **45 s** cool-down instead of making every click wait. The header chip says **AI offline · rules only**; no error screen appears.
+- **Refresh in the middle of typing:** you stay logged in on the same screen and unsaved dictation text is kept for the tab. A reset forgets it.
+- **Wrong patient, bed or an unclear sentence:** a plain-language message, a "didn't catch that" card with tappable examples, or a preview where the person fixes the patient before anything is saved.
+- **Reset between demo runs:** admin, or `./start.sh --reset`.
+
+Tested: see `scripts/edge_cases.py` (empty and one-word dictations, Hinglish-only, wrong bed or name, double submits, nurse trying to send, AI failure and timeout, reset).
+
+## What is simulated (honest list)
+
+- **TMS / payer decisions, NHCX, insurer and TPA portals:** simulated; references start with `SIM-`. We produce the files a desk would copy into TMS; nothing is sent.
+- **Beneficiary check (BIS / Aadhaar), hospital system (HIS) import:** a small demo registry and a CSV paste.
+- **Login and sign-off:** demo-grade (fixed users, PIN). Not Aadhaar eSign or hospital SSO.
+- **Package master:** 13 real HBP 2022 packages and 10 demo implants, not the full list.
+- **Nurse features:** vitals and medicine intervals (4 h / 8 h) and flag thresholds are demo defaults, not clinical protocol; no real nurse has used them yet.
+- **Speech-to-text:** done by Wispr Flow outside ClaimVoice; we have not built a recorder.
+- **Not yet tried with real users;** all measurements below are on synthetic dictations written for the evals.
+
+The in-app **What's simulated** page lists the same.
+
+## Quick start (3 commands)
+
+```bash
+git clone https://github.com/prasshaa/claimvoice && cd claimvoice
+./start.sh --reset --no-ai          # macOS / Linux; Windows: start.bat. Needs Python 3.10+
+# open http://localhost:3000 and tap a quick-login button (password demo123, sign-off PIN 1234)
+```
+
+Logins: `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin`. Remove `--no-ai` and add a Gemini key only if you want the AI assist.
+
+## Test results (rules only, AI off, measured 13 Dec 2026 on a fresh clone)
+
+| Check | Result |
+|---|---|
+| Automated tests (`pytest tests`) | **115 passed** |
+| Messy dictations: dev set / held-out | **66/66** / **16/16** |
+| Command bar: dev / held-out | **42/42** / **15/15** |
+| Fuzz: every endpoint with odd inputs | **0 problems in 2,568 requests** |
+| Double-click on 10 actions | **0 duplicates** |
+| Reset demo / slowest reply (rules path) | 0.07 s / 0.06 s |
+| Rules vs AI on held-out Telugu/Hindi field extraction | rules 54.8%, hybrid 97.6% (the AI earns its place here; details below) |
+
+Details, sets and caveats: `docs/ROBUSTNESS.md`, `docs/GAP_AUDIT.md`, and the **Evals** page in the app.
+
+---
+
+# Details
 
 ## One workflow, three people (12 Dec 2026, evening)
 
@@ -34,8 +134,8 @@ Defaults taken while building (all easy to change): vitals due every 4 h and med
 
 | Criterion (weight) | Features | Evidence |
 |---|---|---|
-| **Build depth** (50%): logic, data and fallbacks beyond the APIs | Rules parser for every dictation (ICD/package match, HBP 2022 checklists, 100/50/25 ladder, bed-rate maths, PM-JAY/TPA deadlines, LAMA/DAMA/death packs, arbitration); speech clean-up (numbers as words, "no wait / nahi / kaadu" self-corrections, dictation typos); rounds splitter; AI only assists, validated against the text | `docs/GAP_AUDIT.md` (70 items: 49 working, 11 simulated, 1 partial), Evals page (held-out field accuracy, rules vs AI vs hybrid), 108 tests |
-| **Live reliability** (20%) | Plain-sentence errors, nothing half-saved, double-click replay, catch-all for the unexpected, 6 s AI timeout + 45 s cool-down + rules fallback, AI status chip, one-command start, reset in under 0.1 s | `docs/ROBUSTNESS.md`: fuzz 482 problems in 2,401 requests → 0 in 2,508; double-click duplicates 2 → 0; messy dictations 41/66 → 66/66 (held-out 12/16 → 16/16) |
+| **Build depth** (50%): logic, data and fallbacks beyond the APIs | Rules parser for every dictation (ICD/package match, HBP 2022 checklists, 100/50/25 ladder, bed-rate maths, PM-JAY/TPA deadlines, LAMA/DAMA/death packs, arbitration); speech clean-up (numbers as words, "no wait / nahi / kaadu" self-corrections, dictation typos); rounds splitter; AI only assists, validated against the text | `docs/GAP_AUDIT.md` (70 items: 49 working, 11 simulated, 1 partial), Evals page (held-out field accuracy, rules vs AI vs hybrid), 115 tests |
+| **Live reliability** (20%) | Plain-sentence errors, nothing half-saved, double-click replay, catch-all for the unexpected, 6 s AI timeout + 45 s cool-down + rules fallback, AI status chip, one-command start, reset in under 0.1 s | `docs/ROBUSTNESS.md`: fuzz 482 problems in 2,401 requests → 0 in 2,568; double-click duplicates 2 → 0; messy dictations 41/66 → 66/66 (held-out 12/16 → 16/16) |
 | **Voice-first flow** (15%) | Command bar on every screen (Ctrl/⌘+K) in English, Hinglish, Telugu-English: open, rounds, next, reply to query, approve and sign (PIN), discharge, extend, note, send, pending, undo, help; dictation + "Structure & check" + confirm on every desk free-text field | Voice coverage **77%** of the 44 core steps (doctor 87%, nurse 80%, desk 68%) on About/Evals; commands 42/42 dev, 14/15 held-out first run; `docs/screenshots/v*.png` |
 | **User fit for voice** (15%) | Doctor on rounds dictates one round for the whole ward; desk works mostly by typing but every reason/justification/reply is dictation-first; "Doctor said: …" shows how a correction was read | Walkthrough video, `MENTOR_GUIDE.md`, Try-it-yourself panel |
 | Round 2 (investor jury): problem and market, edge and moat, technical depth, risks | Problem and payer rules in the sections below; moat = payer-rule engine + dictation→claim data; risks and what's simulated listed in the app | Sections below, *What's simulated* page |
@@ -111,7 +211,7 @@ Reset first: log in as `admin` → **Admit / import → Reset demo**.
 
 6. **Off the happy path** (`swathi`, *More actions* tab on any case; the new demo cards `PMJAY-TS-9000-0001…0016` give you 16 more beneficiaries): cancel a registration (before pre-auth) or a pre-auth (until discharge); request an **SHA exception** for a medical + surgical pair (simulated decision, approval covers only the requested codes); add an **implant** (sticker + invoice added to the claim documents, capped at the demo ceiling) or a **separate, later surgery**; **resubmit** a changed package while the patient is in treatment (the doctor re-signs with the PIN); on a discharge pick *LAMA / DAMA / death / referred* (each needs its own stage, date and documents); after a claim rejection or upheld review file **arbitration**; on a private case denied cashless, build the **reimbursement pack** (private TPA). Leave a registered PM-JAY case untouched for 48 h (or shift the clock as `scripts/gap_audit.py` does) and it is auto-cancelled with an audit entry.
 
-Automated: `pip install pytest && pytest -q` (108 API tests, offline); `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` runs the off-script set (messy dictations, commands, OpenAPI fuzz, double-clicks; server with `CV_AI_OFF=1`), `python scripts/robustness_report.py …` regenerates `docs/ROBUSTNESS.md`; `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` runs the ward-nurse set; `python scripts/e2e_journey.py http://localhost:3400 docs/screenshots` clicks ONE patient through all six steps with four logins (`CHROME=/usr/bin/google-chrome`); `python scripts/e2e_voice_screenshots.py http://localhost:3113 docs/screenshots [ai-down-url]` clicks the voice layer; `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough (one patient, six steps, four logins).
+Automated: `pip install pytest && pytest -q` (115 API tests, offline); `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` runs the off-script set (messy dictations, commands, OpenAPI fuzz, double-clicks; server with `CV_AI_OFF=1`), `python scripts/robustness_report.py …` regenerates `docs/ROBUSTNESS.md`; `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` runs the ward-nurse set; `python scripts/e2e_journey.py http://localhost:3400 docs/screenshots` clicks ONE patient through all six steps with four logins (`CHROME=/usr/bin/google-chrome`); `python scripts/e2e_voice_screenshots.py http://localhost:3113 docs/screenshots [ai-down-url]` clicks the voice layer; `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough (one patient, six steps, four logins).
 
 ## The demo ward (one coherent story)
 

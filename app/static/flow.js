@@ -311,3 +311,6 @@ function missCard(r) {
   cmdSay(`${esc(r.say)}<div class="askpts">${(r.chips || []).map((c) => `<button class="chip pri chipbtn" type="button" data-say="${esc(c)}">${esc(c)}</button>`).join(" ")}</div>`, false, 30000);
   document.querySelectorAll("#cmdout [data-say]").forEach((b) => (b.onclick = () => runChip(b.dataset.say)));
 }
+
+/* ---------- unsaved dictation survives a refresh: mirror the drafts to this tab's sessionStorage ---------- */
+setInterval(() => { try { sessionStorage.setItem("cv_drafts", JSON.stringify(S.drafts || {})); } catch { /* private mode: skip */ } }, 1000);

@@ -5,7 +5,8 @@ const $ = (s, el = document) => el.querySelector(s);
 const $$ = (s, el = document) => [...el.querySelectorAll(s)];
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const inr = (n) => "₹" + Number(n || 0).toLocaleString("en-IN");
-const S = { cfg: null, user: null, role: "desk", doctor: "rao", queueGroup: "all", drafts: {} };
+const S = { cfg: null, user: null, role: "desk", doctor: "rao", queueGroup: "all",
+  drafts: (() => { try { return JSON.parse(sessionStorage.getItem("cv_drafts") || "{}") || {}; } catch { return {}; } })() };   // unsaved dictation survives a page refresh (this tab only)
 
 /* ---------- API ---------- */
 async function api(path, opts = {}) {
@@ -18,6 +19,7 @@ async function api(path, opts = {}) {
   let data = null;
   try { data = await res.json(); } catch { /* non-JSON */ }
   if (data && data.ai_status) { S.ai = data.ai_status; aiChip(); }
+  if (res.ok && path === "/api/demo/reset") { S.drafts = {}; try { sessionStorage.removeItem("cv_drafts"); } catch {} }   // a reset also forgets unsaved typing
   if (res.status === 401 && !path.startsWith("/api/login")) { S.user = null; loginPage(); throw new Error("Please log in."); }
   if (!res.ok) {
     const d = data?.detail;
@@ -101,7 +103,7 @@ function shell() {
   document.body.classList.remove("login");
   $("#who").hidden = false;
   $("#who").innerHTML = `<span class="chip" title="Logged in as ${esc(S.user.username)}">${esc(S.user.name)} · ${esc({ doctor: "Doctor", nurse: "Ward nurse", desk: "Arogya Mitra desk", admin: "Admin" }[S.user.role])}</span><button class="btn sm ghost" id="logout">Log out</button>`;
-  $("#logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); S.user = null; location.hash = ""; loginPage(); };
+  $("#logout").onclick = async () => { await fetch("/api/logout", { method: "POST" }); S.user = null; S.drafts = {}; try { sessionStorage.removeItem("cv_drafts"); } catch {} location.hash = ""; loginPage(); };
   const h = location.hash;
   const links = S.role === "doctor"
     ? [["#/patients", "My patients"], ["#/rounds", "Rounds"]]
