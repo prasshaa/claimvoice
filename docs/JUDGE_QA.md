@@ -37,7 +37,7 @@ Hypothesis: a per-hospital monthly subscription by bed count, with a free pilot,
 First 10 hospitals through warm intros via doctors, hospital admins and billing managers in AP, Telangana and Karnataka, targeting 20 to 150 bed private hospitals empanelled with PM-JAY. Channels: PM-JAY empanelment networks and state health agencies, TPA partnerships, hospital chains, HMIS vendors, and the Wispr Flow India ecosystem. Pilot offer: 2 weeks on 30 to 50 claims, measuring time to approval and query rate before and after.
 
 **8. Did you talk to users?**
-Not yet in formal interviews. The workflow is built from NHA manuals, the HBP package master, adjudication rules, TMS training videos, job descriptions and published studies. The pilot is the next step, and I would rather say that than invent interviews.
+I interviewed a doctor at Manipal Hospital, Bengaluru: about 5 minutes of a ~20-minute visit goes on typing notes, with no keyword help or autofill, and he said scribes help. Published voices from FAIMA, TPAs and Telangana's hospital association back it. I haven't yet sat with an Arogyamitra; that is my first pilot step. The workflow is also built from NHA manuals, the HBP package master and TMS training videos.
 
 **9. Why now?**
 IRDAI expects cashless authorisation within 1 hour and discharge authorisation within 3 hours (May 2024). NHCX is live and carries PM-JAY claims, and Indian voice AI is now good at Hinglish.
@@ -84,7 +84,7 @@ Telugu and Hindi. On the held-out Telugu and Hindi set, rules read fields at 54.
 *If pressed:* AI use is kept lean: it assists only, responses are cached, and all AI eval runs so far total 265 calls on a free-tier key.
 
 **18. How accurate is it?**
-Held-out v2 (24 notes, 8 rounds, never tuned on): package top-1 100% for rules, AI and hybrid; field extraction 95.8% rules, 100% hybrid. Rounds patient assignment is 100% wherever rounds exist. Robustness on the rules path: messy dictations 66/66 dev and 16/16 held-out; commands 42/42 dev; 0 problems in 2,568 fuzz requests; 108 tests.
+Held-out v2 (24 notes, 8 rounds, never tuned on): package top-1 100% for rules, AI and hybrid; field extraction 95.8% rules, 100% hybrid. Rounds patient assignment is 100% wherever rounds exist. Robustness on the rules path: messy dictations 66/66 dev and 16/16 held-out; commands 49/49 dev and 21/21 held-out; nurse dictations 26/26 dev and 14/14 held-out; 0 problems in 2,568 fuzz requests; 137 tests.
 
 **19. What are the honest limits of those numbers?**
 - The data is synthetic or written by the same team, so it is easier than real ward speech.
@@ -92,7 +92,7 @@ Held-out v2 (24 notes, 8 rounds, never tuned on): package top-1 100% for rules, 
 - The payer side (TMS, TPA decisions) is simulated and labelled.
 - Held-out v1 was used to fix the parser later, so it is no longer a clean held-out set; the nurse held-out set was also fixed after its first run (9/12 → 12/12).
 - One known miss remains: held-out v3 **t06**, STEMI dictated in Telugu script, where the rules read "Urinary tract infection" and hybrid keeps it. The package top-1 is still right and the diagnosis-vs-package check warns the desk. It was not tuned away because v3 is held out.
-- Nursing was tested on the **rules path only**; no AI-on nursing evals were run. Nurse dictations: 24/24 dev and 12/12 held-out after fixes (first run 19/24 and 9/12).
+- Nursing was tested on the **rules path only**; no AI-on nursing evals were run. Nurse dictations: 26/26 dev and 14/14 held-out after fixes (first run 19/24 and 9/12 on the earlier sets).
 
 **20. What happens if the AI is slow, down or over quota?**
 A call that takes over 6 seconds or fails is dropped and the rules answer; after a failure the app stays on rules for 45 seconds. The chip at the top shows *AI assist on*, *AI offline · rules only* or *AI off*. Without a key or without internet the whole app runs on rules.
@@ -132,7 +132,7 @@ Speech clean-up handles numbers as words, self-corrections and common typos; the
 The demo uses Telangana-style rules and HP base rates; rates and limits vary by state, tier and NABH status and are meant to be configurable per state. Only 13 packages and 10 demo implants are loaded; a real deployment loads the state's full master.
 
 **29. What are the biggest risks overall?**
-Accuracy on real ward speech, adoption by busy doctors, integration with hospital systems, privacy, and dependence on simulated payer flows until access is granted. Each has a guard on deck slide 11, and the app's *What's simulated* page lists what the demo hides.
+Accuracy on real ward speech, adoption by busy doctors, integration with hospital systems, privacy, and dependence on simulated payer flows until access is granted. Each has a guard on deck slide 12, and the app's *What's simulated* page lists what the demo hides.
 
 **30. Liability: what if a wrong package is suggested?**
 The desk always confirms the package from the top-3 with reasons, the diagnosis-vs-package check warns before sending, and every change is in the audit trail.

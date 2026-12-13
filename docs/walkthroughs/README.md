@@ -26,7 +26,7 @@ Videos 2–4 start from the point the story has reached (the earlier steps are f
 
 ## 00 · Full workflow script (rehearsal)
 
-`00_full_workflow_script.md` is a presenter script with timestamps for one video in workflow order (problem story, three sourced numbers, Suresh Babu's journey Desk → Doctor → Desk → Nurse → Doctor → Desk, other ways in, what's simulated). The screen part can be re-recorded with `scripts/walkthrough_voiced.py` (AI off, fresh reset). The narrated video itself is a local rehearsal aid and is not part of this repository.
+`00_full_workflow_script.md` is a presenter script with timestamps for one video in workflow order (problem story, three sourced numbers, Suresh Babu's journey Desk → Doctor → Desk → Nurse → Doctor → Desk, other ways in, what's simulated). The screen part can be re-recorded with `archive/scripts/walkthrough_voiced.py` (AI off, fresh reset). The narrated video itself is a local rehearsal aid and is not part of this repository.
 
 ## Who logs in for what
 

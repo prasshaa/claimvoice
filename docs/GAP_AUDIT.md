@@ -1,6 +1,6 @@
 # ClaimVoice gap audit
 
-Independent audit run on 10-11 Dec 2026 against the running app (real HTTP calls through the same API the UI uses; clock shifts for the deadline cases). `python scripts/gap_audit.py` reproduces the *after* column on a throw-away data dir; `scripts/e2e_gap_screenshots.py` clicks the new screens in a browser.
+Independent audit run on 10-11 Dec 2026 against the running app (real HTTP calls through the same API the UI uses; clock shifts for the deadline cases). `python scripts/gap_audit.py` reproduces the *after* column on a throw-away data dir; `archive/scripts/e2e_gap_screenshots.py` clicks the new screens in a browser.
 
 | Status | Before | After |
 |---|---|---|

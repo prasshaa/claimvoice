@@ -1,8 +1,28 @@
 # ClaimVoice: say it once, the claim writes itself
 
-**Doctors and nurses dictate in plain English, Hinglish or Telugu-English (romanised Telugu mixed with English, as Wispr Flow types it); ClaimVoice turns it into the PM-JAY / insurer pre-auth, daily notes, query replies and discharge claim, and tells the insurance desk exactly what is still missing and by when.**
+**What it is.** A voice-first claim co-pilot for PM-JAY and insurer hospitals: the doctor, ward nurse and insurance desk dictate in English, Hinglish or Telugu-English, and ClaimVoice builds the pre-auth, notes, query replies and discharge claim, with the payer checklist and deadlines enforced by rules.
+Built for the **India Runs on Voice** finale (Scaler × Wispr Flow). Payer, TMS and NHCX replies are **simulated and labelled**.
 
-Built for the **India Runs on Voice** finale (Scaler × Wispr Flow), healthcare track. PM-JAY first (Telangana / HBP 2022 packages), plus a private insurer / TPA cashless flow on the same workflow.
+## START HERE → [PRESENTER_GUIDE.md](PRESENTER_GUIDE.md)
+Exact words to say, exact clicks, exact text to dictate, for the 4-minute mentor round and the 6-minute stage round.
+
+## Run it in 3 commands
+```bash
+git clone https://github.com/prasshaa/claimvoice && cd claimvoice
+./start.sh --reset --no-ai --no-browser     # Windows: start.bat. Needs Python 3.10+
+# then open http://localhost:3000 and tap a quick-login button
+```
+**Logins** (password `demo123` for all): `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin` (reset demo). Doctor sign-off: registration no. `TSMC/2011/04471`, PIN `1234`. `--no-ai` = rules only (the safe demo mode); add a Gemini key only if you want the optional AI assist.
+
+## What's in this repo
+| Path | What |
+|---|---|
+| `PRESENTER_GUIDE.md` | The demo and stage script: setup, Round 1, Round 2, tough questions, allowed numbers |
+| `app/` | The product: FastAPI + SQLite + plain JavaScript (rules engine, flows, evals) |
+| `tests/` | 137 automated tests (offline) |
+| `scripts/` | Evals, fuzz and edge-case runners, gap audit, walkthrough-video recorder |
+| `docs/` | `JUDGE_QA.md` (30 answers), `ROBUSTNESS.md` and `GAP_AUDIT.md` (evidence), `SCOPE.md`, `walkthroughs/` (per-role videos), `screenshots/` |
+| `archive/` | Superseded drafts, old scripts and screenshots, kept for history only (see `archive/README.md`) |
 
 | Doctor on rounds (phone): one dictation split per patient | Insurance desk: "Waiting on me", journey and turn per case |
 |---|---|
@@ -36,7 +56,7 @@ New to the screens? Each one now opens with a one-line "what this is for / who u
 
 ## What we built ourselves on top of the APIs
 
-The AI and the speech tool are small, replaceable parts. The product is the logic around them (about 7,600 lines of Python plus the web app and 115 automated tests, all written for this event):
+The AI and the speech tool are small, replaceable parts. The product is the logic around them (about 7,600 lines of Python plus the web app and 137 automated tests, all written for this event):
 
 - **Rules engine for every dictation**: ICD / package matching, speech clean-up (numbers said as words, "no wait / nahi / kaadu" self-corrections, dictation typos), field extraction and a per-package **"what the payer needs said" checklist**.
 - **PM-JAY package and checklist logic**: HBP 2022 package rates and document lists, the 100/50/25% multiple-procedure ladder, bed-rate maths, implants, 48 h pre-auth / 2 h query / day-15 claim deadlines, LAMA / DAMA / death packs, arbitration, and a private TPA flow.
@@ -83,23 +103,14 @@ Tested: see `scripts/edge_cases.py` (empty and one-word dictations, Hinglish-onl
 
 The in-app **What's simulated** page lists the same.
 
-## Quick start (3 commands)
-
-```bash
-git clone https://github.com/prasshaa/claimvoice && cd claimvoice
-./start.sh --reset --no-ai          # macOS / Linux; Windows: start.bat. Needs Python 3.10+
-# open http://localhost:3000 and tap a quick-login button (password demo123, sign-off PIN 1234)
-```
-
-Logins: `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin`. Remove `--no-ai` and add a Gemini key only if you want the AI assist.
-
 ## Test results (rules only, AI off, measured 13 Dec 2026 on a fresh clone)
 
 | Check | Result |
 |---|---|
-| Automated tests (`pytest tests`) | **115 passed** |
+| Automated tests (`pytest tests`) | **137 passed** |
 | Messy dictations: dev set / held-out | **66/66** / **16/16** |
-| Command bar: dev / held-out | **42/42** / **15/15** |
+| Command bar: dev / held-out | **49/49** / **21/21** |
+| Nurse dictations: dev / held-out | **26/26** / **14/14** |
 | Fuzz: every endpoint with odd inputs | **0 problems in 2,568 requests** |
 | Double-click on 10 actions | **0 duplicates** |
 | Reset demo / slowest reply (rules path) | 0.07 s / 0.06 s |
@@ -139,7 +150,7 @@ Defaults taken while building (all easy to change): vitals due every 4 h and med
 | **Build depth** (50%): logic, data and fallbacks beyond the APIs | Rules parser for every dictation (ICD/package match, HBP 2022 checklists, 100/50/25 ladder, bed-rate maths, PM-JAY/TPA deadlines, LAMA/DAMA/death packs, arbitration); speech clean-up (numbers as words, "no wait / nahi / kaadu" self-corrections, dictation typos); rounds splitter; AI only assists, validated against the text | `docs/GAP_AUDIT.md` (70 items: 49 working, 11 simulated, 1 partial), Evals page (held-out field accuracy, rules vs AI vs hybrid), 115 tests |
 | **Live reliability** (20%) | Plain-sentence errors, nothing half-saved, double-click replay, catch-all for the unexpected, 6 s AI timeout + 45 s cool-down + rules fallback, AI status chip, one-command start, reset in under 0.1 s | `docs/ROBUSTNESS.md`: fuzz 482 problems in 2,401 requests → 0 in 2,568; double-click duplicates 2 → 0; messy dictations 41/66 → 66/66 (held-out 12/16 → 16/16) |
 | **Voice-first flow** (15%) | Command bar on every screen (Ctrl/⌘+K) in English, Hinglish, Telugu-English: open, rounds, next, reply to query, approve and sign (PIN), discharge, extend, note, send, pending, undo, help; dictation + "Structure & check" + confirm on every desk free-text field | Voice coverage **77%** of the 44 core steps (doctor 87%, nurse 80%, desk 68%) on About/Evals; commands 42/42 dev, 14/15 held-out first run; `docs/screenshots/v*.png` |
-| **User fit for voice** (15%) | Doctor on rounds dictates one round for the whole ward; desk works mostly by typing but every reason/justification/reply is dictation-first; "Doctor said: …" shows how a correction was read | Walkthrough video, `MENTOR_GUIDE.md`, Try-it-yourself panel |
+| **User fit for voice** (15%) | Doctor on rounds dictates one round for the whole ward; desk works mostly by typing but every reason/justification/reply is dictation-first; "Doctor said: …" shows how a correction was read | Walkthrough videos (`docs/walkthroughs/`), Try-it-yourself panel |
 | Round 2 (investor jury): problem and market, edge and moat, technical depth, risks | Problem and payer rules in the sections below; moat = payer-rule engine + dictation→claim data; risks and what's simulated listed in the app | Sections below, *What's simulated* page |
 | Best UX / Best Use of Voice | Command bar + confirm-before-save, phone-first doctor screens, deadlines first | Screenshots `v01`–`v12`, video |
 
@@ -151,7 +162,7 @@ start.bat                        # Windows
 docker compose up --build        # or Docker → http://localhost:3000
 ```
 
-`./start.sh --reset` gives a fresh demo ward, `--no-ai` forces rules only, `--no-browser` skips opening a tab, `PORT=3005` picks another port (it also moves to the next free port by itself). If `.secrets/gemini_free.key` (or `.secrets/gemini.key`) exists, the AI assist turns on automatically (key never printed); otherwise it runs the offline rules path. Needs Python 3.10+ (`brew install python@3.12` on a Mac with only the system Python). Mentors: see **[MENTOR_GUIDE.md](MENTOR_GUIDE.md)** or the **Try it yourself** button in the app.
+`./start.sh --reset` gives a fresh demo ward, `--no-ai` forces rules only, `--no-browser` skips opening a tab, `PORT=3005` picks another port (it also moves to the next free port by itself). If `.secrets/gemini_free.key` (or `.secrets/gemini.key`) exists, the AI assist turns on automatically (key never printed); otherwise it runs the offline rules path. Needs Python 3.10+ (`brew install python@3.12` on a Mac with only the system Python). Mentors: see **[PRESENTER_GUIDE.md](PRESENTER_GUIDE.md)** or the **Try it yourself** button in the app.
 
 - Works fully **offline**: the built-in parser structures every dictation and splits rounds; no API key needed.
 - Data (SQLite + uploaded documents) lives in the `claimvoice-data` volume and survives restarts. Log in as **admin → Admit / import → Reset demo** to put the 9 demo patients back.
@@ -204,7 +215,7 @@ CV_LLM_PROVIDER=gemini CV_GEMINI_KEY_FILE=.secrets/gemini.key CV_AI_MIN_INTERVAL
 
 Reset first: log in as `admin` → **Admit / import → Reset demo**.
 
-0. **One patient, all six steps** (desk `swathi` → doctor `dr.rao` → desk → nurse `sister.lakshmi` → doctor → desk): follow the numbered walk in `MENTOR_GUIDE.md` (or the *Try it yourself* panel), using Suresh Babu in Bed 2.
+0. **One patient, all six steps** (desk `swathi` → doctor `dr.rao` → desk → nurse `sister.lakshmi` → doctor → desk): follow `PRESENTER_GUIDE.md` (or the old [`archive/docs/MENTOR_GUIDE.md`](archive/docs/MENTOR_GUIDE.md); or the *Try it yourself* panel), using Suresh Babu in Bed 2.
 1. **Doctor on rounds** (`dr.rao`, phone-sized window): *Start rounds* → *Use sample* → **Split** → check the four parts and their confidence → **Save all** → open Lakshmi Devi → sign off with reg. `TSMC/2011/04471`, PIN `1234`. Try the unnamed-findings case: paste `Next patient, platelets 40000, no bleeding, this is Ramesh in bed 4. Next. Sugar 300 again, vomiting twice, continue insulin.` → the second part stays *Unassigned* until you pick a patient.
 2. **Desk, PM-JAY** (`swathi`): Queue → Lakshmi Devi → *Overview* fix the name → *Documents* upload the missing ones (any image) → *Pre-auth* confirm the package → **Mark ready** → pick *Approve* → **Send** (simulated). Then Syed Imran (query reply), Venkat Rao (enhancement), Kavitha Reddy (discharge pack + claim), Mohammed Rafi (review request).
 3. **Multiple procedures** (`swathi`, then `dr.prasad`): *Admit / import* → register *Ramulu Goud, 50, M*, treating doctor *Dr. M. Prasad*, card `PMJAY-TS-2208-6671` → verify. As `dr.prasad` dictate on the pre-auth: `50 year old male, gall stones with biliary colic 3 months, USG multiple calculi and a thickened appendix. Plan laparoscopic cholecystectomy with appendicectomy in the same sitting, stay 3 days.` As `swathi` on *Pre-auth*: package `SG039C`, tick `SG017B` → **Confirm** → lines show ₹31,100 × 100% + ₹20,000 × 50% = ₹41,100. To see the refusal, pick package `MG059A` (a medical package) with `SG017B` ticked → *medical and surgical packages cannot be booked together*.
@@ -213,7 +224,7 @@ Reset first: log in as `admin` → **Admit / import → Reset demo**.
 
 6. **Off the happy path** (`swathi`, *More actions* tab on any case; the new demo cards `PMJAY-TS-9000-0001…0016` give you 16 more beneficiaries): cancel a registration (before pre-auth) or a pre-auth (until discharge); request an **SHA exception** for a medical + surgical pair (simulated decision, approval covers only the requested codes); add an **implant** (sticker + invoice added to the claim documents, capped at the demo ceiling) or a **separate, later surgery**; **resubmit** a changed package while the patient is in treatment (the doctor re-signs with the PIN); on a discharge pick *LAMA / DAMA / death / referred* (each needs its own stage, date and documents); after a claim rejection or upheld review file **arbitration**; on a private case denied cashless, build the **reimbursement pack** (private TPA). Leave a registered PM-JAY case untouched for 48 h (or shift the clock as `scripts/gap_audit.py` does) and it is auto-cancelled with an audit entry.
 
-Automated: `pip install pytest && pytest -q` (115 API tests, offline); `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` runs the off-script set (messy dictations, commands, OpenAPI fuzz, double-clicks; server with `CV_AI_OFF=1`), `python scripts/robustness_report.py …` regenerates `docs/ROBUSTNESS.md`; `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` runs the ward-nurse set; `python scripts/e2e_journey.py http://localhost:3400 docs/screenshots` clicks ONE patient through all six steps with four logins (`CHROME=/usr/bin/google-chrome`); `python scripts/e2e_voice_screenshots.py http://localhost:3113 docs/screenshots [ai-down-url]` clicks the voice layer; `python scripts/gap_audit.py` re-runs the 70-item audit against throw-away servers (`DATA_DIR=/tmp/aud CV_AI_OFF=1 PYTHONPATH=.`, then `python scripts/gap_audit_report.py docs/gap_audit_before.json <after.json>` regenerates `docs/GAP_AUDIT.md`); `python scripts/e2e_screenshots.py http://localhost:3000` and `python scripts/e2e_gap_screenshots.py http://localhost:3000` click the whole story in a browser (Playwright; on this box set `CHROME=/usr/bin/google-chrome`) and save the screenshots; `python scripts/demo_video.py http://localhost:3000 docs/claimvoice_walkthrough.mp4` records the walkthrough (one patient, six steps, four logins).
+Automated: `pip install pytest && pytest -q` (137 tests, offline). Evals run against a server started with `CV_AI_OFF=1`: `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` (messy dictations, commands, OpenAPI fuzz, double-clicks), `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` (ward nurse), `python scripts/edge_cases.py http://localhost:3400` (empty/odd input, refresh mid-flow, AI down), `python scripts/gap_audit.py` (70-item audit), `python scripts/walkthrough_videos.py` (per-role videos). The older screenshot and report scripts are in `archive/scripts/`.
 
 ## The demo ward (one coherent story)
 
@@ -256,7 +267,7 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 11. **Off the happy path** (*More actions* tab): cancel registration / pre-auth (TMS 2.2 / 2.4) and the 48 h auto-cancel; resubmission during treatment (doctor re-signs); SHA exception for medical + surgical; add-on implants; separate staged surgeries; DRG items listed; LAMA / DAMA / death / referred discharge packs; arbitration after an upheld review; private cashless: day-care flag, 24-hour stay rule, reimbursement pack after a denial. All payer, SHA and arbitration decisions are **simulated** and labelled.
 12. **Audit trail** of every login, dictation, sign-off, edit, upload, submission and undo with role and person.
 
-### Screenshots: one patient, six steps (`scripts/e2e_journey.py`, 12 Dec 2026)
+### Screenshots: one patient, six steps (12 Dec 2026; recorder in `archive/scripts/e2e_journey.py`)
 
 | Step | Screenshot |
 |---|---|
@@ -270,43 +281,7 @@ Nine invented patients at Sri Sai Multispeciality Hospital (demo), each at a dif
 | Private TPA: same six steps | ![](docs/screenshots/j21_private_tpa_journey.png) |
 | Voice: “what's waiting on me”; Try-it panel with the story | ![](docs/screenshots/j24_voice_whats_waiting_on_me.png) ![](docs/screenshots/j25_try_panel_one_patient_story.png) |
 
-### Screenshots (taken from the running app with `scripts/e2e_screenshots.py`, 9 Dec 2026)
-
-| Doctor (mobile) | |
-|---|---|
-| Login ![](docs/screenshots/m00_login_mobile.png) | Doctor home ![](docs/screenshots/m01_doctor_home.png) |
-| Rounds dictation ![](docs/screenshots/m02_rounds_dictation.png) | Split check with confidence legend ![](docs/screenshots/m03_rounds_split.png) |
-| Unnamed findings left unassigned ![](docs/screenshots/m03b_rounds_unassigned.png) | Saved, with Undo last save ![](docs/screenshots/m04_rounds_saved.png) |
-| Admission note + sign-off ![](docs/screenshots/m05_admission_saved.png) | Signed off ![](docs/screenshots/m05b_signed_off.png) |
-| Enhancement (signed) ![](docs/screenshots/m06_enhancement.png) | Query reply ![](docs/screenshots/m07_query_reply.png) |
-| Discharge summary (signed) ![](docs/screenshots/m08_discharge.png) | |
-
-| Desk (desktop) | |
-|---|---|
-| Login ![](docs/screenshots/d00_login.png) | Queue ![](docs/screenshots/d01_queue.png) |
-| Mismatch check ![](docs/screenshots/d02_mismatch.png) | Documents ![](docs/screenshots/d03_documents_before.png) |
-| Pre-auth + package + sign-off ![](docs/screenshots/d04_preauth.png) | Query ![](docs/screenshots/d05_query.png) |
-| Enhancement ![](docs/screenshots/d06_enhancement.png) | Claim ![](docs/screenshots/d07_claim.png) |
-| Review request ![](docs/screenshots/d08_review.png) | Hand-offs ![](docs/screenshots/d09_handoffs.png) |
-| TPA query → email reply ![](docs/screenshots/d13_tpa_query_email.png) | Final bill, deductions, patient share ![](docs/screenshots/d14_tpa_final_bill.png) |
-| 3 h discharge authorisation ![](docs/screenshots/d15_tpa_discharge_auth_timer.png) | Patient share collected, insurer settled ![](docs/screenshots/d16_tpa_settled.png) |
-| Two procedures, one OT session (100% + 50%) ![](docs/screenshots/d04b_multi_package.png) | Audit trail ![](docs/screenshots/d10_audit.png) |
-| Evals: rules vs AI vs hybrid ![](docs/screenshots/d12_evals.png) | Queue after the story ![](docs/screenshots/d11_queue_after.png) |
-
-| Admin (desktop) | |
-|---|---|
-| Admit / HIS import / reset demo ![](docs/screenshots/a01_admin_admit_import.png) | What's simulated ![](docs/screenshots/a02_whats_simulated.png) |
-
-| Gap-audit additions (desk, `scripts/e2e_gap_screenshots.py`) | |
-|---|---|
-| Cancel registration ![](docs/screenshots/g01_cancel_registration.png) | SHA exception requested ![](docs/screenshots/g02_exception_requested.png) |
-| Exception approved (simulated) ![](docs/screenshots/g03_exception_approved.png) | Implants, staged surgery, DRG ![](docs/screenshots/g04_implants_staged_drg.png) |
-| Resubmission waiting for the doctor ![](docs/screenshots/g05_resubmission_waiting_signature.png) | Doctor signs the resubmission ![](docs/screenshots/g06_doctor_signs_resubmission.png) |
-| Death discharge: stage, date, documents ![](docs/screenshots/g07_discharge_death.png) | Resubmission approved (simulated) ![](docs/screenshots/g08_resubmission_approved.png) |
-| Private: 24-hour stay rule ![](docs/screenshots/g09_private_24h_rule.png) | Reimbursement pack after denial ![](docs/screenshots/g10_reimbursement_pack.png) |
-| Arbitration filed ![](docs/screenshots/g11_arbitration_filed.png) | |
-
-**Walkthrough video (145 s, silent with captions, current UI):** [docs/claimvoice_walkthrough.mp4](docs/claimvoice_walkthrough.mp4), recorded from the running app with `scripts/demo_video.py` (offline parser; every payer response in it is simulated).
+More screenshots and the old silent walkthrough video are in [`archive/`](archive/README.md); per-role videos are in [`docs/walkthroughs/`](docs/walkthroughs/README.md).
 
 ## What's real and what's simulated
 
