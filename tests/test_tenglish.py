@@ -81,6 +81,9 @@ ASK = [
     ("swathi", "ee roju claims yemi due unnaya", "due"),
     ("swathi", "eeroju claims emaina due unnaaya", "due"),
     ("swathi", "entha mandi claims pending unnayi", "pending"),
+    ("dr.rao", "ఎవరికి జ్వరం ఉంది?", "fever alert"),
+    ("dr.rao", "నా కింద ఎంత మంది పేషెంట్లు ఉన్నారు?", "patient(s) in the ward under you"),
+    ("dr.rao", "किसको बुखार है?", "fever alert"),
 ]
 
 

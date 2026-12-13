@@ -31,8 +31,26 @@ _RX = [
 ]
 
 
+_SCRIPT_Q = {
+    # Telugu script (Wispr often types Telugu in Telugu script)
+    "ఎవరికి": "evariki", "ఎవరికీ": "evariki", "జ్వరం": "jwaram", "జ్వరము": "jwaram", "ఉంది": "undi", "ఉన్నది": "undi",
+    "ఎంత మంది": "entha mandi", "ఎంతమంది": "entha mandi", "పేషెంట్లు": "patients", "పేషంట్లు": "patients",
+    "ఉన్నారు": "unnaru", "నా కింద": "naa kinda", "అలర్ట్స్": "alerts", "అలర్ట్": "alert", "ఏమైనా": "emaina",
+    # Hindi (Devanagari)
+    "किसको": "kisko", "किस को": "kisko", "बुखार": "bukhar", "बुख़ार": "bukhar", "है": "hai", "हैं": "hain",
+    "कितने": "kitne", "मरीज़": "mareez", "मरीज": "mareez", "पेशेंट": "patients", "कोई": "koi", "अलर्ट": "alert",
+}
+
+
+def _latin(text: str) -> str:
+    t = text or ""
+    for k, v in _SCRIPT_Q.items():
+        t = t.replace(k, f" {v} ")
+    return re.sub(r"\s+", " ", t).strip()
+
+
 def kind_of(low: str) -> str | None:
-    t = low.strip(" .!?")
+    t = _latin(low).lower().strip(" .!?")
     for k, rx in _RX:
         if re.search(rx, t):
             return k
@@ -83,7 +101,7 @@ def answer(kind: str, role: str, doctor_key: str | None, text: str = "") -> dict
                    (f", and {len(after)} discharged with claims in progress." if role == "doctor" else f" ({len(ward)} in hospital, {len(after)} at discharge or claim).")
             pts = [_pt(role, c, engine.stage_label(c)) for c in ward + after]
     elif kind == "alerts":
-        fever = bool(re.search(r"fever|bukhar|jwaram|jvaram|temp", text.lower()))
+        fever = bool(re.search(r"fever|bukhar|jwaram|jvaram|temp", _latin(text).lower()))
         for c in cases:
             al = nursing.open_alerts(c)
             if fever:
