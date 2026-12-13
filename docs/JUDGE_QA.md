@@ -149,7 +149,7 @@ I built and ran it end to end: product, rules engine, evals, robustness and the 
 *If pressed:* being solo is also a limit; pilots and integrations will need a team.
 
 **32. What did you build, and how do we know it works?**
-One six-step workflow for desk, doctor and nurse, with a journey bar and *Waiting on me* on every role. Evidence: the evals page, `docs/ROBUSTNESS.md`, `docs/GAP_AUDIT.md`, 115 passing tests, and a fresh-clone check with `./start.sh`. Please try to break it.
+One six-step workflow for desk, doctor and nurse, with a journey bar and *Waiting on me* on every role. Evidence: the evals page, `docs/ROBUSTNESS.md`, `docs/GAP_AUDIT.md`, 137 passing tests, and a fresh-clone check with `./start.sh`. Please try to break it.
 
 **33. What's next?**
 Pilots first: intros to 3 PM-JAY hospitals, a 2-week pilot on 30 to 50 claims measuring time to approval and query rate. Then private TPAs, then live NHCX. On the product side: real ward speech in evals, shift hand-over and order integration for nurses, and hospital SSO.
@@ -175,7 +175,7 @@ ClaimVoice shows dictation turning into finished back-office work in Indian hosp
 | Messy dictations | 66/66 dev, 16/16 held-out | ROBUSTNESS.md |
 | Nurse dictations | 24/24 dev, 12/12 held-out (first run 19/24, 9/12), rules path only | ROBUSTNESS.md |
 | Fuzz | 482 problems in 2,401 → 0 in 2,568 | ROBUSTNESS.md |
-| Tests | 115 | README |
+| Tests | 137 | README |
 | Gap audit | 49 working, 11 simulated, 1 partial, 0 missing (of 70) | GAP_AUDIT.md |
 | PM-JAY hospitals | 37,413 (30 Jun 2026) | Lok Sabha answer |
 | Disallowed by insurers | ₹18,521 crore, FY 2024-25 | IRDAI |
