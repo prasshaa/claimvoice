@@ -253,6 +253,8 @@ def parse_los(low: str) -> tuple[int | None, str]:
             after = low[c.end():c.end() + 8]
             if any(w in before for w in ("since", "from", "for the last", "past")) or re.match(r"\s*(se|nundi|ago|back)\b", after):
                 continue
+            if re.search(r"\bfor\s*$", before) and _duration_is_history(low, c.start()):
+                continue
             m = c
         if m is None:
             return None, ""
@@ -373,12 +375,30 @@ def parse_justification(text: str, low: str) -> tuple[str | None, str]:
     return None, "low"
 
 
+_SYMPTOM_FOR = r"(?:pain|ache|fever|vomiting|cough|breathlessness|swelling|bleeding|loose motions|diarrhoea|diarrhea|weakness|headache|jaundice|burning|discharge|giddiness|complaints?)"
+_STAY_WORDS = ("stay", "admit", "admission", "ward", "observation", "keep", "hdu", "icu", "plan", "los")
+
+
+def _duration_is_history(low: str, start: int) -> bool:
+    """True when "for N days" / "past N days" / "N days ago" describes symptoms, not the planned stay."""
+    before = low[max(0, start - 70):start]
+    last = re.split(r"[.;]", before)[-1]
+    if any(w in last for w in _STAY_WORDS):
+        return False
+    return bool(re.search(_SYMPTOM_FOR, last))
+
+
 def parse_history(low: str) -> tuple[str | None, str]:
     bits = []
     for m in re.finditer(r"\b(\d+|[a-z]+)\s*(days|day|din|rojulu|roju|hours|ghante|ghanta|weeks|hafte|months|mahine|mahina)\s+(se|nundi)\b", low):
         bits.append(f"since {m.group(1)} {m.group(2)}")
     for m in re.finditer(r"\bsince\s+(\d+|[a-z]+)\s*(days|day|hours|hrs|weeks|months|years|din)\b", low):
         bits.append(m.group(0))
+    for m in re.finditer(r"\b(?:for|from|past|for the (?:last|past))\s+(\d+|[a-z]+)\s*(days|day|hours|hrs|weeks|months|years)\b", low):
+        if _duration_is_history(low, m.start()):
+            bits.append(f"since {m.group(1)} {m.group(2)}")
+    for m in re.finditer(r"\b(\d+|[a-z]+)\s*(days|day|hours|hrs|weeks|months)\s+(?:ago|back)\b", low):
+        bits.append(f"since {m.group(1)} {m.group(2)}")
     for m in re.finditer(r"\b(?:known (?:case of |diabetic|hypertensive)[a-z ]{0,25}|k/c/o [a-z ]{0,20}|diabetic(?! ketoacidosis)|hypertensive)(?:[a-z ]{0,20}?\d+ years)?", low):
         bits.append(m.group(0).strip())
     if not bits:

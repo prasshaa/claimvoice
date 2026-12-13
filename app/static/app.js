@@ -310,7 +310,7 @@ function dictBox(id, { label, placeholder, sample, rows = 7, value = "" }) {
   return `<div class="field"><div class="row between"><label for="${id}">${esc(label)}</label>
     ${sample ? `<button type="button" class="btn ghost sm" data-sample="${id}">Use sample</button>` : ""}</div>
     <textarea id="${id}" class="dict" rows="${rows}" placeholder="${esc(placeholder)}" spellcheck="true">${esc(saved)}</textarea>
-    <small class="muted">Tap the box and speak with Wispr Flow (or type). Hinglish is fine.</small></div>`;
+    <small class="muted">Tap the box and speak with Wispr Flow (or type). Telugu or Hindi mixed in is fine.</small></div>`;
 }
 function wireDict(root, samples = {}) {
   $$("textarea.dict", root).forEach((t) => t.addEventListener("input", () => (S.drafts[t.id] = t.value)));
