@@ -22,14 +22,14 @@ Say once, out loud, in each round: **"The payer and portal replies are simulated
    - Window 3, a second browser (Safari/Edge): click **Sister Lakshmi (Ward nurse)** (nurse).
    Switch with Cmd+Tab / Alt+Tab. (Two normal Chrome windows share one login; that is why window 2 is incognito.)
 3. **Before you walk on, as the desk (window 1): verify Suresh.** Press **Ctrl/⌘+K**, type `open bed 2`, Enter. On *Overview* click **Verify**. Toast: "Beneficiary verified"; the bar flips to **Doctor's turn**. (Round 2 starts at the doctor's turn; Round 1 does this live.)
-4. Copy the sample files to the Desktop: `cd ~/claimvoice-app && cp demo_files/*.png ~/Desktop/` (the desk uploads `bed_photo.png`). Keep `lines.txt` (the TYPE blocks below) on the laptop for the typing backup.
+4. Keep `lines.txt` (the TYPE blocks below) on the laptop for the typing backup.
 5. Wispr Flow: click the doctor box, say one sentence, check the words appear. Turn on Do Not Disturb, plug in the charger, phone hotspot ready.
 6. **Browser zoom 110–125%.**
 7. **Reset between runs:** window with `admin` login (or log in as admin) → **Admit / import** → **Reset demo** → OK on the pop-up. Toast "Demo reset". Or restart the terminal command. Then repeat step 3. If anything looks odd: reset + hard refresh (Ctrl/⌘+Shift+R).
 
 ---
 
-## A. ROUND 1 · mentor slot (4 min: about 2:30 live demo + Q&A)
+## A. ROUND 1 · mentor slot (4 min: about 2:05 live demo + Q&A)
 
 Start with window 1 on the desk home, *Waiting on me* showing (Suresh not yet verified).
 
@@ -55,7 +55,7 @@ evariki jwaram undi
 naa kinda entha mandi patients unnaru
 ```
 
-### A.1 Timed script (2:30)
+### A.1 Timed script (2:05)
 
 **Step 1 · 0:00–0:10 · Window 1 (desk)**
 - SAY: "PM-JAY is India's free government health insurance; hospitals treat first and get paid only if the paperwork holds up. Doctors and nurses speak; the insurance desk retypes it, against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours. In PM-JAY, 60% of rejected pre-auths in one audited state were avoidable. ClaimVoice fixes that at the bedside. This is one patient, Suresh Babu, Bed 2."
@@ -79,25 +79,21 @@ naa kinda entha mandi patients unnaru
 - DO: the card **Admission note saved** shows **Suggested package SG017B · fixed rate · 6 of 7 items covered**. Only **WBC count** is not ticked. In **Fill a gap by voice** (already on **WBC count**), click the box **Say just this item**, dictate `WBC 14500`, click **Add**. It now says **7 of 7 items covered**.
 - SAY: "The package comes from the diagnosis, with its fixed rate, 20,000 rupees. The one unticked chip is what the payer would query. I say just that item, and it's covered, before sending instead of after a query."
 
-**Step 6 · 1:05–1:17 · Window 2 (doctor)**
+**Step 6 · 1:05–1:20 · Window 2 (doctor)**
 - DO: in **Sign off the pre-auth request**: Full name, Registration no. and PIN are all pre-filled. Just click **Sign off**. Toast **Signed off · desk notified**.
-- SAY: "The doctor signs; the pre-auth goes to the desk."
+- SAY: "Signed. The pre-auth goes back to the desk with the payer checklist and a ready-to-send packet; I'll skip that click and go to the ward rounds, where the nurse and doctor spend their day." (No desk step: go straight to the nurse.)
 
-**Step 7 · 1:17–1:45 · Window 1 (desk)**
-- DO: Cmd+Tab to window 1. **Waiting on me** now shows "Upload Photo of the patient on the hospital bed" for Suresh. Open Suresh (Ctrl/⌘+K, `open bed 2`). Click tab **Documents**. Only one upload: **Photo of the patient on the hospital bed** (red, button **Add photo**); choose `bed_photo.png` from the Desktop. The USG report is already uploaded by the lab, so the card reaches 5/5. Click tab **Pre-auth** → **Confirm package** (toast **Package confirmed**) → **Mark ready to send** (toast **Marked ready**) → **Download PDF** (the TMS-layout form opens).
-- SAY: "The desk sees exactly which document is missing, the lab already uploaded the USG, and the desk adds the bed photo. The pack is ready. This PDF follows the TMS form order, so the desk can copy it across; the real TMS is not connected, that part is simulated. Core task done: from voice to a pre-auth pack, with the payer checklist, in about a minute and a half."
-
-**Step 8 · 1:45–2:22 · Window 3 (nurse), then window 2 (doctor). THE STRONGEST FEATURE.**
+**Step 7 · 1:20–1:57 · Window 3 (nurse), then window 2 (doctor). THE STRONGEST FEATURE.**
 - DO (nurse): Cmd+Tab to window 3. Click nav **Bedside sweep**. Click the box under **Dictate the sweep**, dictate the mixed line (A.0), or click **Use sample** (same text). Click **Split by bed and read**. Point at two lines: **You said: "nahi 102" → used 102 (not 104)** and the red **Abnormal, the doctor will be alerted: Temperature 101.4 °F is high; Pulse 102 is high**. Click **Save to the chart (2 beds)**. Toast **Saved to 2 charts · 1 alert sent to the doctor**.
 - DO (doctor): Cmd+Tab to window 2. Press **Ctrl/⌘+K**, type `evariki jwaram undi`, Enter. Card: **2 patient(s) with a fever alert under you** (Venkat Rao, Suresh Babu). Click **Close**. Press Ctrl/⌘+K, type `naa kinda entha mandi patients unnaru`, Enter. Card: **4 patient(s) in the ward under you, and 1 discharged with claims in progress**. Tap **Suresh Babu**'s name.
 - SAY: "Now the ward nurse, mixing Telugu, Hindi and English the way a ward really speaks: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu-English (or Hindi: `kisko bukhar hai` works too). Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2. The answer is counted from saved data, never invented. Three roles, one workflow."
 
-**Step 9 · 2:22–2:30 · Window 2 (doctor)**
+**Step 8 · 1:57–2:05 · Window 2 (doctor)**
 - DO: stay on the answer.
 - SAY: "Everything you saw also works typed, with no AI and no internet. We want three PM-JAY hospitals for a two-week pilot."
 
 ### A.2 If you run late, cut in this order
-1) the bed-photo upload (say "the desk uploads this, I'll skip ahead", go straight to **Pre-auth** → **Download PDF**), 2) the **WBC 14500** gap fill, 3) the second ward question, 4) the Verify step (do it before the slot). **Never cut the doctor dictation or the nurse sweep.**
+1) the **WBC 14500** gap fill, 2) the second ward question, 3) the Verify step (do it before the slot). **Never cut the doctor dictation or the nurse sweep.**
 
 ### A.3 If it breaks (60-second backup)
 SAY: "Wispr Flow is our dictation layer; if it drops, any dictation tool or the keyboard works, because ClaimVoice just reads the text box. Same words, typed."
@@ -188,19 +184,15 @@ Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (se
 - DO: click the box **Speak the admission note**, dictate the doctor note (A.0), click **Save admission note**. Chips show **6 of 7 items covered** (only WBC count missing).
 - SAY: (silent while dictating) "Rules read it first; the AI is off. Package SG017B and its rate come from the diagnosis; these chips are what the payer will ask for."
 
-**Step 12.3 · 0:35–0:45 · Window 2**
+**Step 12.3 · 0:35–0:50 · Window 2**
 - DO: **Sign off the pre-auth request**: all fields are pre-filled; click **Sign off**.
-- SAY: "Signed. It goes to the desk."
+- SAY: "Signed. The pre-auth goes back to the desk with the payer checklist and a ready-to-send packet; I'll skip that click and go to the ward rounds, where the nurse and doctor spend their day." (No desk step: go straight to the nurse.)
 
-**Step 12.4 · 0:45–1:00 · Window 1 (desk)**
-- DO: Cmd+Tab. **Waiting on me** → Suresh (or `open bed 2`) → tab **Pre-auth** → **Download PDF**.
-- SAY: "The desk gets the checklist and a TMS-order packet to copy across. The TMS side is simulated."
-
-**Step 12.5 · 1:00–1:20 · Window 3 (nurse)**
+**Step 12.4 · 0:50–1:15 · Window 3 (nurse)**
 - DO: **Bedside sweep** → click the box → dictate the Telugu-English nurse line (A.0) → **Split by bed and read** → **Save to the chart (2 beds)**.
 - SAY: "The nurse, in Telugu-English, two beds, one sentence. The fever raises an alert for the doctor."
 
-**Step 12.6 · 1:20–1:30 · Window 2 (doctor)**
+**Step 12.5 · 1:15–1:30 · Window 2 (doctor)**
 - DO: Ctrl/⌘+K, type `evariki jwaram undi`, Enter; tap **Suresh Babu**.
 - SAY: "The doctor asks the ward in Telugu-English. The answer is counted from saved data, never invented."
 
