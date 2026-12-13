@@ -3,7 +3,7 @@
 Read it top to bottom once, then follow it blindly. Every step has three parts:
 **SAY** = the exact words · **DO** = the exact click or key (button names are exactly as the app shows them; checked live on 13 Dec, rules-only) · **TYPE** = the exact text to dictate with Wispr Flow (or paste).
 
-Deck: `claimvoice-final.pptx` (14 slides). The words in section B are the deck's speaker notes, word for word.
+Deck: `claimvoice-final.pptx` (15 slides). The words in section B are the deck's speaker notes, word for word.
 Patient for everything: **Suresh Babu, Ward A / Bed 2, PM-JAY**. Logins, all password `demo123`: `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin`. Doctor sign-off: registration no. `TSMC/2011/04471`, PIN `1234`.
 Say once, out loud, in each round: **"The payer and portal replies are simulated, and labelled."**
 
@@ -62,7 +62,7 @@ naa kinda entha mandi patients unnaru
 ### A.1 Timed script (2:30)
 
 **Step 1 · 0:00–0:10 · Window 1 (desk)**
-- SAY: "Doctors and nurses speak; the insurance desk retypes it, against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours. In PM-JAY, 60% of rejected pre-auths in one audited state were avoidable. ClaimVoice fixes that at the bedside. This is one patient, Suresh Babu, Bed 2."
+- SAY: "PM-JAY is India's free government health insurance; hospitals treat first and get paid only if the paperwork holds up. Doctors and nurses speak; the insurance desk retypes it, against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours. In PM-JAY, 60% of rejected pre-auths in one audited state were avoidable. ClaimVoice fixes that at the bedside. This is one patient, Suresh Babu, Bed 2."
 - DO: nothing; desk home with the **Waiting on me · desk** list is on screen.
 
 **Step 2 · 0:10–0:20 · Window 1 (desk)**
@@ -121,99 +121,104 @@ If the whole laptop fails: play `docs/walkthroughs/04_desk_discharge_claim.mp4` 
 
 ---
 
-## B. ROUND 2 · stage (6:00 = 4:10 talk + live demo, then 1:50 Q&A)
+## B. ROUND 2 · stage (6:00 = about 4:30 talk + live demo, then about 1:30 Q&A)
 
 Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (setup step 3), windows 1–3 as in setup, projector on window 2 (doctor) at "Doctor's turn". Use slides in order. **Say the SAY lines exactly.** Slide clicker or keyboard: next slide after each block.
 
 | Time | Slide | Length |
 |---|---|---|
 | 0:00 | 1 | 8 s |
-| 0:08 | 2 | 10 s |
-| 0:18 | 3 | 10 s |
-| 0:28 | 4 | 15 s |
-| 0:43 | 5 | 18 s |
-| 1:01 | 6 | 12 s |
-| 1:13 | 7 | 7 s |
-| 1:20 | 8 | 10 s |
-| 1:30 | 9 | 12 s |
-| 1:42 | 10 | 6 s |
-| **1:48–3:18** | **11 LIVE DEMO** | **90 s** |
-| 3:18 | 12 | 12 s |
-| 3:30 | 13 | 5 s |
-| 3:35–4:10 | 14 | 35 s, briskly |
-| 4:10–6:00 | Q&A | 1:50 |
+| 0:08 | 2 (quick context) | 20 s |
+| 0:28 | 3 | 10 s |
+| 0:38 | 4 | 10 s |
+| 0:48 | 5 | 15 s |
+| 1:03 | 6 | 18 s |
+| 1:21 | 7 | 12 s |
+| 1:33 | 8 | 7 s |
+| 1:40 | 9 | 10 s |
+| 1:50 | 10 | 12 s |
+| 2:02 | 11 | 6 s |
+| **2:08–3:38** | **12 LIVE DEMO** | **90 s** |
+| 3:38 | 13 | 12 s |
+| 3:50 | 14 | 5 s |
+| 3:55–4:30 | 15 | 35 s, briskly |
+| 4:30–6:00 | Q&A | about 1:30 |
 
 **Slide 1 · INDIA RUNS ON VOICE · ClaimVoice** (0:00–0:08)
 - SAY: "I'm Prathyusha. ClaimVoice: the doctor speaks once, and the PM-JAY claim builds itself."
 
-**Slide 2 · The user** (0:08–0:18)
+**Slide 2 · Quick context: how PM-JAY works** (0:08–0:28)
+- SAY: "Quick context. Ayushman Bharat PM-JAY is India's government health insurance. It covers poor families up to ₹5 lakh a year for hospital care, free and cashless, at more than 37,000 empanelled hospitals, many of them private. The patient pays nothing. The hospital treats first and gets paid later. To get paid, the insurance desk files a pre-auth before treatment and a claim after discharge, with the doctor's notes as proof. If the notes are missing or don't match, the payer queries, cuts or rejects. So the money depends on documentation. That's where our three users come in."
+- DO: next slide.
+
+**Slide 3 · The user** (0:28–0:38)
 - SAY: "Our users are three people in a 20-to-150-bed private PM-JAY hospital: the doctor, the ward nurse and the insurance desk. The desk re-types their notes against PM-JAY deadlines: pre-auth within 48 hours, payer queries answered in 2 hours, the claim by day 15."
 
-**Slide 3 · What it costs** (0:18–0:28)
+**Slide 4 · What it costs** (0:38–0:48)
 - SAY: "It costs real money: 18,521 crore rupees cut from claims in a year, and in Bihar 72% of paid PM-JAY claims were paid late. Our 50-bed value is a hypothesis the pilot tests."
 - Say "cut from claims", never "lost to paperwork".
 
-**Slide 4 · Evidence from real users** (0:28–0:43)
+**Slide 5 · Evidence from real users** (0:48–1:03)
 - SAY: "A doctor at Manipal in Bengaluru told me about 5 minutes of a 20-minute visit go on typing notes, with no autofill. In the press: doctors forced to do insurance work, TPAs waiting on the treating doctor, and Telangana payments due in 40 days taking 350 to 400."
 - Do not name the doctor unless he agreed.
 
-**Slide 5 · Market** (0:43–1:01)
+**Slide 6 · Market** (1:03–1:21)
 - SAY: "We start with 7,478 PM-JAY hospitals in AP, Telangana and Karnataka. The south holds 17% of the cards but 53% of the patients; Karnataka has the most admissions of any state; Aarogyasri has run since 2007. I'm a Telugu speaker in Bengaluru, so I run the pilots myself. The Hindi belt is phase 2."
 
-**Slide 6 · Competitors** (1:01–1:13)
+**Slide 7 · Competitors** (1:21–1:33)
 - SAY: "Claims AI like CareNav, Anitum and LeapHealth start from documents already written. Scribes like Augnito and EkaScribe stop at the note. Nobody captures the PM-JAY claim by voice at the bedside."
 - If asked: CareNav is the closest; it also nudges doctors (via WhatsApp). Ours: doctor, nurse and desk captured by voice in one flow, with the PM-JAY checklist enforced by rules.
 
-**Slide 7 · Why switch, why voice, moat** (1:13–1:20)
+**Slide 8 · Why switch, why voice, moat** (1:33–1:40)
 - SAY: "Doctors already talk the case. We turn that talk into the claim, with PM-JAY rules that are hard to copy."
 
-**Slide 8 · Adoption** (1:20–1:30)
+**Slide 9 · Adoption** (1:40–1:50)
 - SAY: "Adoption, with the arithmetic on screen: if 1 to 3% of 7,478 hospitals pay within three years, that's 75 to 224. The rate is a hypothesis; the free pilot tests it."
 
-**Slide 9 · How it works** (1:30–1:42)
+**Slide 10 · How it works** (1:50–2:02)
 - SAY: "Not a chatbot. Wispr Flow dictation goes into our rules engine, and the checklist always comes from rules. Gemini only helps with wording. The portal hand-offs are simulated today, and labelled."
 
-**Slide 10 · Voice, end to end** (1:42–1:48)
+**Slide 11 · Voice, end to end** (2:02–2:08)
 - SAY: "34 of 44 core steps already run on voice, in English, Telugu-English and Hinglish. Let me show you."
 - DO: switch to the app window (window 2, doctor) now.
 
-**Slide 11 · LIVE DEMO (90 s, not a video)** (1:48–3:18) · start on window 2 at "Doctor's turn". **Use the Telugu-English line below** (it is the tested one).
+**Slide 12 · LIVE DEMO (90 s, not a video)** (2:08–3:38) · start on window 2 at "Doctor's turn". **Use the Telugu-English line below** (it is the tested one).
 
-**Step 11.1 · 0:00–0:08 · Window 2 (doctor)**
+**Step 12.1 · 0:00–0:08 · Window 2 (doctor)**
 - DO: **Waiting on me** → click **Suresh Babu** (Dictate the admission note). (Fallback: Ctrl/⌘+K, `open bed 2`.)
 - SAY: "Suresh Babu is registered and his card verified. It's the doctor's turn."
 
-**Step 11.2 · 0:08–0:35 · Window 2**
+**Step 12.2 · 0:08–0:35 · Window 2**
 - DO: click the box **Speak the admission note**, dictate the doctor note (A.0), click **Save admission note**. Chips show **5 of 7 items covered**.
 - SAY: (silent while dictating) "Rules read it first; the AI is off. Package SG017B and its rate come from the diagnosis; these chips are what the payer will ask for."
 
-**Step 11.3 · 0:35–0:45 · Window 2**
+**Step 12.3 · 0:35–0:45 · Window 2**
 - DO: **Sign off the pre-auth request**: Full name is pre-filled; type Registration no. `TSMC/2011/04471`, PIN `1234`, click **Sign off**.
 - SAY: "Signed. It goes to the desk."
 
-**Step 11.4 · 0:45–1:00 · Window 1 (desk)**
+**Step 12.4 · 0:45–1:00 · Window 1 (desk)**
 - DO: Cmd+Tab. **Waiting on me** → Suresh (or `open bed 2`) → tab **Pre-auth** → **Download PDF**.
 - SAY: "The desk gets the checklist and a TMS-order packet to copy across. The TMS side is simulated."
 
-**Step 11.5 · 1:00–1:20 · Window 3 (nurse)**
+**Step 12.5 · 1:00–1:20 · Window 3 (nurse)**
 - DO: **Bedside sweep** → click the box → dictate the Telugu-English nurse line (A.0) → **Split by bed and read** → **Save to the chart (2 beds)**.
 - SAY: "The nurse, in Telugu-English, two beds, one sentence. The fever raises an alert for the doctor."
 
-**Step 11.6 · 1:20–1:30 · Window 2 (doctor)**
+**Step 12.6 · 1:20–1:30 · Window 2 (doctor)**
 - DO: Ctrl/⌘+K, type `evariki jwaram undi`, Enter; tap **Suresh Babu**.
 - SAY: "The doctor asks the ward in Telugu-English. The answer is counted from saved data, never invented."
 
 **If Wispr or wifi fails:** say "ClaimVoice just reads the text box", paste from `lines.txt`. Never play a video.
-Then advance to slide 12.
+Then advance to slide 13.
 
-**Slide 12 · Risks & fallbacks** (3:18–3:30)
+**Slide 13 · Risks & fallbacks** (3:38–3:50)
 - SAY: "Every risk has a fallback: rules own the checklist, a doctor signs every claim, typing works if Wispr drops, and the hospital owns consent under the DPDP Act."
 - If asked: Telugu script input has a known miss; romanised Telugu-English works.
 
-**Slide 13 · What we don't know yet** (3:30–3:35)
+**Slide 14 · What we don't know yet** (3:50–3:55)
 - SAY: "What we don't know yet, real ward speech above all, the pilot measures."
 
-**Slide 14 · Roadmap & ask** (3:35–4:10, briskly)
+**Slide 15 · Roadmap & ask** (3:55–4:30, briskly)
 - SAY: "At Arintra, a Y Combinator-backed startup that makes US insurance claims accurate, I was the sole PM for the AI that reads doctors' notes and assigns the procedure codes a claim needs to get paid. I took it to production and raised automation from 88% to 95%. There I learned one thing: if the documentation is right, the claim gets paid; if it isn't, it's denied. ClaimVoice brings that to India's PM-JAY hospitals, by voice, at the bedside. Our ask: pilot hospitals in AP, Telangana and Karnataka, and intros to hospital networks and TPAs. Thank you."
 - Then: "Happy to take questions." Q&A → section C.
 
