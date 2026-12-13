@@ -129,6 +129,7 @@ def build() -> list[dict]:
     # 4 · Suresh Babu: pushed from HIS 41 h ago, never verified → 7 h before auto-cancel.
     c = _case("c4", "Suresh Babu", 33, "M", "Ward A / Bed 2", "rao", "PMJAY-TS-4407-3390", registered=_ago(hours=41))
     _audit(c, c["times"]["registered"], "system", "HIS import", "Registered from HIS", "Ward A / Bed 2")
+    c["documents"]["usg_abdomen"] = _doc("usg_abdomen_uploaded_by_lab.pdf", _ago(hours=2))  # demo: the lab already uploaded the USG report
     out.append(c)
 
     # 5 · Syed Imran: STEMI, PTCA pre-auth sent; the payer raised a query 70 minutes ago (2 h to reply).

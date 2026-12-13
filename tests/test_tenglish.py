@@ -88,3 +88,25 @@ ASK = [
 def test_tenglish_ward_questions(cl, who, q, want):
     r = cl.post("/api/command", headers=H[who], json={"text": q}).json()
     assert r["intent"] == "ask" and want in r["answer"]["headline"]
+
+
+MIXED = "Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, nahi 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV diya, patient baagunnaru. Bed 4 Ramesh pulse 84, sugar 142, khana kha liya."
+DOC = ("Suresh Babu, 33 male, right lower abdominal pain since 2 days with vomiting and fever. BP 120/80, pulse 92, temperature 100.4. "
+       "USG shows inflamed appendix 9 mm. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy, 3 days stay.")
+
+
+def test_finale_mixed_nurse_line_and_short_doctor_note(cl):
+    items = cl.post("/api/nursing/parse", headers=H["sister.lakshmi"], json={"text": MIXED}).json()["items"]
+    assert len(items) == 2 and int(items[0]["vitals"]["pulse"]) == 102 and items[0]["corrections"]
+    assert any(f["level"] == "alert" for f in items[0]["flags"])
+    c = cl.get("/api/cases/c4", headers=H["swathi"]).json()
+    usg = [i for i in c["checklists"]["preauth"]["items"] if i["id"] == "usg_abdomen"] if "checklists" in c else []
+    cl.post("/api/cases/c4/eligibility", headers=H["swathi"], json={"card_id": "PMJAY-TS-4407-3390"})
+    r = cl.post("/api/cases/c4/preauth", headers=H["dr.rao"], json={"text": DOC}).json()
+    say = r["case"]["preauth"]["say"]
+    assert r["package"]["code"] == "SG017B"
+    assert [s["label"] for s in say if not s["done"]] == ["WBC count"] and sum(s["done"] for s in say) == 6
+    r = cl.post("/api/cases/c4/preauth", headers=H["dr.rao"], json={"text": "WBC 14500", "item": "labs.wbc"}).json()
+    assert all(s["done"] for s in r["case"]["preauth"]["say"])
+    docs = {i["id"]: i["status"] for i in r["checklists"]["preauth"]["items"]}
+    assert docs["usg_abdomen"] == "uploaded" and docs["bed_photo"] == "missing"          # the lab already uploaded the USG; only the bed photo is left

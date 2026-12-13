@@ -102,7 +102,7 @@ async function nurseHome(app) {
 }
 
 /* ---------- nurse: dictation → editable preview → confirm ---------- */
-const SAMPLE_SWEEP = "Bed 9 Venkat Rao, temp 100.2, pulse 98, BP 128/80, SpO2 91 on 3 litres; inj ceftriaxone 1 gram IV given. Bed 4 Ramesh, temperature 99, pulse 84, BP 118/76, sugar 142, tab paracetamol 650 given, took diet well. Bed 2 Suresh pulse 96 BP 104/66 SpO2 98.";
+const SAMPLE_SWEEP = "Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, nahi 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV diya, patient baagunnaru. Bed 4 Ramesh pulse 84, sugar 142, khana kha liya.";
 function partCard(it, i, ward, fixed) {
   const v = it.vitals || {};
   const pick = fixed ? `<b>${esc(it.patient || "")}</b> <small>${esc(it.bed || "")}</small><input type="hidden" data-f="case_id" value="${esc(it.case_id)}">`

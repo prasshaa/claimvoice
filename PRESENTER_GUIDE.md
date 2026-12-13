@@ -4,7 +4,7 @@ Read it top to bottom once, then follow it blindly. Every step has three parts:
 **SAY** = the exact words · **DO** = the exact click or key (button names are exactly as the app shows them; checked live on 13 Dec, rules-only) · **TYPE** = the exact text to dictate with Wispr Flow (or paste).
 
 Deck: `claimvoice-final.pptx` (15 slides). The words in section B are the deck's speaker notes, word for word.
-Patient for everything: **Suresh Babu, Ward A / Bed 2, PM-JAY**. Logins, all password `demo123`: `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin`. Doctor sign-off: registration no. `TSMC/2011/04471`, PIN `1234`.
+Patient for everything: **Suresh Babu, Ward A / Bed 2, PM-JAY**. Logins, all password `demo123`: `swathi` (desk), `dr.rao` (doctor), `sister.lakshmi` (nurse), `admin`. Doctor sign-off: registration no. `TSMC/2011/04471` and PIN `1234` are pre-filled, just click **Sign off**.
 Say once, out loud, in each round: **"The payer and portal replies are simulated, and labelled."**
 
 ---
@@ -22,7 +22,7 @@ Say once, out loud, in each round: **"The payer and portal replies are simulated
    - Window 3, a second browser (Safari/Edge): click **Sister Lakshmi (Ward nurse)** (nurse).
    Switch with Cmd+Tab / Alt+Tab. (Two normal Chrome windows share one login; that is why window 2 is incognito.)
 3. **Before you walk on, as the desk (window 1): verify Suresh.** Press **Ctrl/⌘+K**, type `open bed 2`, Enter. On *Overview* click **Verify**. Toast: "Beneficiary verified"; the bar flips to **Doctor's turn**. (Round 2 starts at the doctor's turn; Round 1 does this live.)
-4. `demo.png` (any image) on the Desktop. Keep `lines.txt` (the TYPE blocks below) on the laptop for the typing backup.
+4. Copy the sample files to the Desktop: `cd ~/claimvoice-app && cp demo_files/*.png ~/Desktop/` (the desk uploads `bed_photo.png`). Keep `lines.txt` (the TYPE blocks below) on the laptop for the typing backup.
 5. Wispr Flow: click the doctor box, say one sentence, check the words appear. Turn on Do Not Disturb, plug in the charger, phone hotspot ready.
 6. **Browser zoom 110–125%.**
 7. **Reset between runs:** window with `admin` login (or log in as admin) → **Admit / import** → **Reset demo** → OK on the pop-up. Toast "Demo reset". Or restart the terminal command. Then repeat step 3. If anything looks odd: reset + hard refresh (Ctrl/⌘+Shift+R).
@@ -37,15 +37,11 @@ Start with window 1 on the desk home, *Waiting on me* showing (Suresh not yet ve
 
 **DOCTOR, admission note (English: safest for medical terms)**
 ```
-Suresh Babu, 33 year old male, pain in the right lower abdomen for 2 days with vomiting and fever. BP 120/80, pulse 92, temperature 100.4. USG abdomen shows an inflamed appendix 9 mm with a faecolith. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy tomorrow, stay 3 days, general ward.
+Suresh Babu, 33 male, right lower abdominal pain since 2 days with vomiting and fever. BP 120/80, pulse 92, temperature 100.4. USG shows inflamed appendix 9 mm. Diagnosis acute appendicitis. Plan laparoscopic appendicectomy, 3 days stay.
 ```
-**NURSE, bedside sweep, Telugu-English (primary)**
+**NURSE, bedside sweep (Telugu + Hindi + English in one line; tap "Use sample" to get this exact text)**
 ```
-Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, kaadu 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV ichanu, patient baagunnaru. Bed 4 Ramesh pulse 84, sugar 142, bhojanam baaga tinnaru.
-```
-**NURSE, Hinglish (optional extra, phase 2)**
-```
-Bed 2 Suresh Babu ka bukhar 101.4, nabz 104, nahi 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV diya, mareez theek hai. Bed 4 Ramesh ka nabz 84, sugar 142, khana achhe se khaya.
+Bed 2 Suresh Babu ki jwaram 101.4, pulse 104, nahi 102, BP 118/76, SpO2 97. Injection ceftriaxone 1 gram IV diya, patient baagunnaru. Bed 4 Ramesh pulse 84, sugar 142, khana kha liya.
 ```
 **DOCTOR, gap fill** (pick "WBC count" in the list)
 ```
@@ -80,28 +76,28 @@ naa kinda entha mandi patients unnaru
 - SAY: say nothing while dictating. While it saves (about 2 s): "Wispr Flow turns my voice into text; ClaimVoice never records audio. Our rules read the note first; the AI is optional and is off right now."
 
 **Step 5 · 0:50–1:05 · Window 2 (doctor)**
-- DO: the card **Admission note saved** shows **Suggested package SG017B · fixed rate · 5 of 7 items covered**. Ticked: Diagnosis, Vitals (BP, pulse, SpO2), USG findings, Treatment plan, Expected days. Not ticked: **History / since when**, **WBC count**. In **Fill a gap by voice** choose **WBC count · e.g. "WBC 14500"**, click the box **Say just this item**, dictate `WBC 14500`, click **Add**. It now says **6 of 7 items covered**.
-- SAY: "The package comes from the diagnosis, with its fixed rate, 20,000 rupees. The two unticked chips are what the payer would query. I say just that item, and it's covered, before sending instead of after a query."
+- DO: the card **Admission note saved** shows **Suggested package SG017B · fixed rate · 6 of 7 items covered**. Only **WBC count** is not ticked. In **Fill a gap by voice** (already on **WBC count**), click the box **Say just this item**, dictate `WBC 14500`, click **Add**. It now says **7 of 7 items covered**.
+- SAY: "The package comes from the diagnosis, with its fixed rate, 20,000 rupees. The one unticked chip is what the payer would query. I say just that item, and it's covered, before sending instead of after a query."
 
 **Step 6 · 1:05–1:17 · Window 2 (doctor)**
-- DO: in **Sign off the pre-auth request** **Full name** is already filled (Dr. Ananya Rao); type **Registration no.** `TSMC/2011/04471`, **PIN** `1234`, click **Sign off**. Toast **Signed off · desk notified**.
+- DO: in **Sign off the pre-auth request**: Full name, Registration no. and PIN are all pre-filled. Just click **Sign off**. Toast **Signed off · desk notified**.
 - SAY: "The doctor signs; the pre-auth goes to the desk."
 
 **Step 7 · 1:17–1:45 · Window 1 (desk)**
-- DO: Cmd+Tab to window 1. **Waiting on me** now shows "Upload Photo of the patient on the hospital bed" for Suresh. Open Suresh (Ctrl/⌘+K, `open bed 2`). Click tab **Documents**. Two items need files: **Photo of the patient on the hospital bed** (red, button **Add photo**) and **USG abdomen report** ("Said, not uploaded", button **Upload**). Choose `demo.png` for each. The card reaches 5/5. Click tab **Pre-auth** → **Confirm package** (toast **Package confirmed**) → **Mark ready to send** (toast **Marked ready**) → **Download PDF** (the TMS-layout form opens).
-- SAY: "The desk sees exactly which documents are missing and uploads them. The pack is ready. This PDF follows the TMS form order, so the desk can copy it across; the real TMS is not connected, that part is simulated. Core task done: from voice to a pre-auth pack, with the payer checklist, in about a minute and a half."
+- DO: Cmd+Tab to window 1. **Waiting on me** now shows "Upload Photo of the patient on the hospital bed" for Suresh. Open Suresh (Ctrl/⌘+K, `open bed 2`). Click tab **Documents**. Only one upload: **Photo of the patient on the hospital bed** (red, button **Add photo**); choose `bed_photo.png` from the Desktop. The USG report is already uploaded by the lab, so the card reaches 5/5. Click tab **Pre-auth** → **Confirm package** (toast **Package confirmed**) → **Mark ready to send** (toast **Marked ready**) → **Download PDF** (the TMS-layout form opens).
+- SAY: "The desk sees exactly which document is missing, the lab already uploaded the USG, and the desk adds the bed photo. The pack is ready. This PDF follows the TMS form order, so the desk can copy it across; the real TMS is not connected, that part is simulated. Core task done: from voice to a pre-auth pack, with the payer checklist, in about a minute and a half."
 
 **Step 8 · 1:45–2:22 · Window 3 (nurse), then window 2 (doctor). THE STRONGEST FEATURE.**
-- DO (nurse): Cmd+Tab to window 3. Click nav **Bedside sweep**. Click the box under **Dictate the sweep**, dictate the Telugu-English line (A.0). Click **Split by bed and read**. Point at two lines: **You said: "kaadu 102" → used 102 (not 104)** and the red **Abnormal, the doctor will be alerted: Temperature 101.4 °F is high; Pulse 102 is high**. Click **Save to the chart (2 beds)**. Toast **Saved to 2 charts · 1 alert sent to the doctor**.
+- DO (nurse): Cmd+Tab to window 3. Click nav **Bedside sweep**. Click the box under **Dictate the sweep**, dictate the mixed line (A.0), or click **Use sample** (same text). Click **Split by bed and read**. Point at two lines: **You said: "nahi 102" → used 102 (not 104)** and the red **Abnormal, the doctor will be alerted: Temperature 101.4 °F is high; Pulse 102 is high**. Click **Save to the chart (2 beds)**. Toast **Saved to 2 charts · 1 alert sent to the doctor**.
 - DO (doctor): Cmd+Tab to window 2. Press **Ctrl/⌘+K**, type `evariki jwaram undi`, Enter. Card: **2 patient(s) with a fever alert under you** (Venkat Rao, Suresh Babu). Click **Close**. Press Ctrl/⌘+K, type `naa kinda entha mandi patients unnaru`, Enter. Card: **4 patient(s) in the ward under you, and 1 discharged with claims in progress**. Tap **Suresh Babu**'s name.
-- SAY: "Now the ward nurse, in Telugu-English: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu-English. Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2. The answer is counted from saved data, never invented. Three roles, one workflow."
+- SAY: "Now the ward nurse, mixing Telugu, Hindi and English the way a ward really speaks: two beds in one sentence, with a self-correction. She sees a preview; nothing is saved until she confirms. The high temperature raises an alert for the doctor: an alert only, we give no clinical advice. Back to the doctor: I ask the ward in plain words, in Telugu-English (or Hindi: `kisko bukhar hai` works too). Our first hospitals are in AP, Telangana and Karnataka, so the ward speaks Telugu-English; it works in Hinglish too for phase 2. The answer is counted from saved data, never invented. Three roles, one workflow."
 
 **Step 9 · 2:22–2:30 · Window 2 (doctor)**
 - DO: stay on the answer.
 - SAY: "Everything you saw also works typed, with no AI and no internet. We want three PM-JAY hospitals for a two-week pilot."
 
 ### A.2 If you run late, cut in this order
-1) the two uploads (say "the desk uploads these, I'll skip ahead", go straight to **Pre-auth** → **Download PDF**), 2) the **WBC 14500** gap fill, 3) the second ward question, 4) the Verify step (do it before the slot). **Never cut the doctor dictation or the nurse sweep.**
+1) the bed-photo upload (say "the desk uploads this, I'll skip ahead", go straight to **Pre-auth** → **Download PDF**), 2) the **WBC 14500** gap fill, 3) the second ward question, 4) the Verify step (do it before the slot). **Never cut the doctor dictation or the nurse sweep.**
 
 ### A.3 If it breaks (60-second backup)
 SAY: "Wispr Flow is our dictation layer; if it drops, any dictation tool or the keyboard works, because ClaimVoice just reads the text box. Same words, typed."
@@ -182,18 +178,18 @@ Before you walk on: reset the demo (setup step 7), verify Suresh as the desk (se
 - SAY: "34 of 44 core steps already run on voice, in English, Telugu-English and Hinglish. Let me show you."
 - DO: switch to the app window (window 2, doctor) now.
 
-**Slide 12 · LIVE DEMO (90 s, not a video)** (2:08–3:38) · start on window 2 at "Doctor's turn". **Use the Telugu-English line below** (it is the tested one).
+**Slide 12 · LIVE DEMO (90 s, not a video)** (2:08–3:38) · start on window 2 at "Doctor's turn". **Use the mixed Telugu-Hindi-English nurse line from A.0** (it is the tested one).
 
 **Step 12.1 · 0:00–0:08 · Window 2 (doctor)**
 - DO: **Waiting on me** → click **Suresh Babu** (Dictate the admission note). (Fallback: Ctrl/⌘+K, `open bed 2`.)
 - SAY: "Suresh Babu is registered and his card verified. It's the doctor's turn."
 
 **Step 12.2 · 0:08–0:35 · Window 2**
-- DO: click the box **Speak the admission note**, dictate the doctor note (A.0), click **Save admission note**. Chips show **5 of 7 items covered**.
+- DO: click the box **Speak the admission note**, dictate the doctor note (A.0), click **Save admission note**. Chips show **6 of 7 items covered** (only WBC count missing).
 - SAY: (silent while dictating) "Rules read it first; the AI is off. Package SG017B and its rate come from the diagnosis; these chips are what the payer will ask for."
 
 **Step 12.3 · 0:35–0:45 · Window 2**
-- DO: **Sign off the pre-auth request**: Full name is pre-filled; type Registration no. `TSMC/2011/04471`, PIN `1234`, click **Sign off**.
+- DO: **Sign off the pre-auth request**: all fields are pre-filled; click **Sign off**.
 - SAY: "Signed. It goes to the desk."
 
 **Step 12.4 · 0:45–1:00 · Window 1 (desk)**

@@ -947,8 +947,8 @@ function signoffCard(v, kind) {
   if (!mine) return `<div class="card">${signoffLine(v, kind)}</div>`;
   return `<div class="card signcard" id="so_${kind}"><h2>Sign off the ${SO_LABEL[kind]}</h2><small class="muted">You confirm the draft above is what you dictated and clinically correct. Demo-grade e-sign: login + PIN, not Aadhaar eSign.</small>
     <div class="grid g2" style="margin-top:10px"><div><label>Full name</label><input class="so_name" value="${esc(S.user.name)}" autocomplete="off"></div>
-    <div><label>Registration no.</label><input class="so_reg" placeholder="e.g. ${esc(S.user.reg_no)}" autocomplete="off"></div></div>
-    <div class="row" style="gap:8px;margin-top:10px;align-items:end"><div><label>PIN</label><input class="so_pin" type="password" inputmode="numeric" maxlength="6" style="width:120px" autocomplete="off"></div>
+    <div><label>Registration no.</label><input class="so_reg" value="${esc(S.user.reg_no || "")}" placeholder="e.g. ${esc(S.user.reg_no)}" autocomplete="off"></div></div>
+    <div class="row" style="gap:8px;margin-top:10px;align-items:end"><div><label>PIN</label><input class="so_pin" type="password" inputmode="numeric" maxlength="6" style="width:120px" value="1234" autocomplete="off"></div>
     <button class="btn pri" data-sign="${kind}">Sign off</button></div></div>`;
 }
 function wireSignoff(el, v, kind) {

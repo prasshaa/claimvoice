@@ -19,7 +19,7 @@ git clone https://github.com/prasshaa/claimvoice && cd claimvoice
 |---|---|
 | `PRESENTER_GUIDE.md` | The demo and stage script: setup, Round 1, Round 2, tough questions, allowed numbers |
 | `app/` | The product: FastAPI + SQLite + plain JavaScript (rules engine, flows, evals) |
-| `tests/` | 137 automated tests (offline) |
+| `tests/` | 138 automated tests (offline) |
 | `scripts/` | Evals, fuzz and edge-case runners, gap audit, walkthrough-video recorder |
 | `docs/` | `JUDGE_QA.md` (30 answers), `ROBUSTNESS.md` and `GAP_AUDIT.md` (evidence), `SCOPE.md`, `walkthroughs/` (per-role videos), `screenshots/` |
 | `archive/` | Superseded drafts, old scripts and screenshots, kept for history only (see `archive/README.md`) |
@@ -56,7 +56,7 @@ New to the screens? Each one now opens with a one-line "what this is for / who u
 
 ## What we built ourselves on top of the APIs
 
-The AI and the speech tool are small, replaceable parts. The product is the logic around them (about 7,600 lines of Python plus the web app and 137 automated tests, all written for this event):
+The AI and the speech tool are small, replaceable parts. The product is the logic around them (about 7,600 lines of Python plus the web app and 138 automated tests, all written for this event):
 
 - **Rules engine for every dictation**: ICD / package matching, speech clean-up (numbers said as words, "no wait / nahi / kaadu" self-corrections, dictation typos), field extraction and a per-package **"what the payer needs said" checklist**.
 - **PM-JAY package and checklist logic**: HBP 2022 package rates and document lists, the 100/50/25% multiple-procedure ladder, bed-rate maths, implants, 48 h pre-auth / 2 h query / day-15 claim deadlines, LAMA / DAMA / death packs, arbitration, and a private TPA flow.
@@ -107,7 +107,7 @@ The in-app **What's simulated** page lists the same.
 
 | Check | Result |
 |---|---|
-| Automated tests (`pytest tests`) | **137 passed** |
+| Automated tests (`pytest tests`) | **138 passed** |
 | Messy dictations: dev set / held-out | **66/66** / **16/16** |
 | Command bar: dev / held-out | **49/49** / **21/21** |
 | Nurse dictations: dev / held-out | **26/26** / **14/14** |
@@ -224,7 +224,7 @@ Reset first: log in as `admin` → **Admit / import → Reset demo**.
 
 6. **Off the happy path** (`swathi`, *More actions* tab on any case; the new demo cards `PMJAY-TS-9000-0001…0016` give you 16 more beneficiaries): cancel a registration (before pre-auth) or a pre-auth (until discharge); request an **SHA exception** for a medical + surgical pair (simulated decision, approval covers only the requested codes); add an **implant** (sticker + invoice added to the claim documents, capped at the demo ceiling) or a **separate, later surgery**; **resubmit** a changed package while the patient is in treatment (the doctor re-signs with the PIN); on a discharge pick *LAMA / DAMA / death / referred* (each needs its own stage, date and documents); after a claim rejection or upheld review file **arbitration**; on a private case denied cashless, build the **reimbursement pack** (private TPA). Leave a registered PM-JAY case untouched for 48 h (or shift the clock as `scripts/gap_audit.py` does) and it is auto-cancelled with an audit entry.
 
-Automated: `pip install pytest && pytest -q` (137 tests, offline). Evals run against a server started with `CV_AI_OFF=1`: `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` (messy dictations, commands, OpenAPI fuzz, double-clicks), `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` (ward nurse), `python scripts/edge_cases.py http://localhost:3400` (empty/odd input, refresh mid-flow, AI down), `python scripts/gap_audit.py` (70-item audit), `python scripts/walkthrough_videos.py` (per-role videos). The older screenshot and report scripts are in `archive/scripts/`.
+Automated: `pip install pytest && pytest -q` (138 tests, offline). Evals run against a server started with `CV_AI_OFF=1`: `python scripts/robustness.py http://localhost:3400 out.json [--heldout]` (messy dictations, commands, OpenAPI fuzz, double-clicks), `python scripts/nursing_eval.py http://localhost:3400 out.json [--heldout]` (ward nurse), `python scripts/edge_cases.py http://localhost:3400` (empty/odd input, refresh mid-flow, AI down), `python scripts/gap_audit.py` (70-item audit), `python scripts/walkthrough_videos.py` (per-role videos). The older screenshot and report scripts are in `archive/scripts/`.
 
 ## The demo ward (one coherent story)
 
