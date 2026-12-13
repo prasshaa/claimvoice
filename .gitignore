@@ -15,3 +15,6 @@ app/evals/gemini_free_cache.json
 
 # build artefacts
 *.zip
+
+# local rehearsal aid only (voice-cloned narration; not published)
+docs/walkthroughs/00_full_workflow_voiced.mp4
