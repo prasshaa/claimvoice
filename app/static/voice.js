@@ -19,6 +19,7 @@
   let recordedChunks = [];
   let chosenMime = "";
   let recordingTarget = "main"; // "main" | "modal_new"
+  let pendingProofDocType = null;
   let audioCtx = null;
   let levelRaf = null;
 
@@ -364,6 +365,58 @@
     }
   }
 
+  function copyWithFeedback(btn, text) {
+    const done = () => {
+      const orig = btn.textContent;
+      btn.textContent = "Copied ✓";
+      btn.classList.add("copied");
+      setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1600);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(done).catch(() => {
+        const ta = document.createElement("textarea");
+        ta.value = text; document.body.appendChild(ta); ta.select();
+        try { document.execCommand("copy"); } catch (_) {}
+        document.body.removeChild(ta); done();
+      });
+    } else {
+      done();
+    }
+  }
+
+  async function uploadProofFile(file, docTypeHint) {
+    if (!file || !activeCaseId) return;
+    setError("");
+    unlockAudio();
+    setOrbState("thinking");
+    $("orb-title").textContent = "Reading report photo…";
+    $("orb-sub").textContent = "Extracting visible facts & updating PM-JAY checklist";
+    try {
+      const b64 = await blobToBase64(file);
+      const r = await fetch("/api/voice/patients/" + encodeURIComponent(activeCaseId) + "/proof", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          image_b64: b64,
+          mime_type: file.type || "image/jpeg",
+          doc_type: docTypeHint || null,
+        }),
+      });
+      const d = await r.json();
+      if (!r.ok) throw new Error(d.detail || "Could not read report photo");
+      activeCase = d.case;
+      cacheLastAudio(activeCase.messages, d);
+      renderScreen();
+      playReplyAudio(d.audio_b64, d.audio_mime, d.reply, d.detected_language);
+    } catch (err) {
+      setOrbState("idle");
+      setError(err.message || "Couldn't read that photo.");
+    } finally {
+      pendingProofDocType = null;
+      $("proof-file-input").value = "";
+    }
+  }
+
   // ---------------------------------------------------------------------------
   // Rendering
   // ---------------------------------------------------------------------------
@@ -395,6 +448,7 @@
     $("case-bar").hidden = screen !== "case";
     $("view-case").hidden = screen !== "case";
     $("view-ward").hidden = screen !== "ward";
+    $("orb-proof-row").hidden = screen !== "case";
 
     renderSamples();
     if (screen === "case" && activeCase) {
@@ -464,6 +518,7 @@
         { label: "Hinglish: Appendicitis note", text: "Do din se right side pet mein dard aur bukhar hai. BP 120/80, pulse 92, SpO2 98. USG mein inflamed appendix dikha. Diagnosis acute appendicitis hai, lap appendicectomy plan hai, 2 din ka stay." },
         { label: "Fill WBC: 14,500", text: "WBC count 14500 hai." },
         { label: "Confirm Pre-Auth", text: "Haan, theek hai, finalize kar do." },
+        { label: "Hinglish: TMS Query", text: "TMS ne query bheji hai, WBC report aur 2 din stay ka reason maang rahe hain." },
       ];
     }
     box.innerHTML = "";
@@ -495,6 +550,16 @@
       meta.className = "bubble-meta";
       meta.innerHTML = "<span>" + (m.role === "user" ? "You" : "ClaimVoice") + "</span>" + (langLabel ? '<span class="lang-pill">' + esc(langLabel) + "</span>" : "");
       if (m.role === "agent") {
+        const acts = document.createElement("span");
+        acts.className = "bubble-actions";
+        if (m.copy_text) {
+          const cpBtn = document.createElement("button");
+          cpBtn.type = "button";
+          cpBtn.className = "bubble-copy";
+          cpBtn.textContent = "Copy Reply";
+          cpBtn.addEventListener("click", () => copyWithFeedback(cpBtn, m.copy_text));
+          acts.appendChild(cpBtn);
+        }
         const playBtn = document.createElement("button");
         playBtn.type = "button";
         playBtn.className = "bubble-play";
@@ -504,7 +569,8 @@
           if (cached) playReplyAudio(cached.b64, cached.mime, m.text, cached.lang);
           else speakFallbackTTS(m.text, m.language || "english");
         });
-        meta.appendChild(playBtn);
+        acts.appendChild(playBtn);
+        meta.appendChild(acts);
       }
       const body = document.createElement("div");
       body.textContent = m.text;
@@ -648,20 +714,72 @@
       actRow.innerHTML = '<span style="font-size:0.84rem;color:var(--ok);font-weight:700">✓ Final PM-JAY claim finalized — ready for hand-off.</span>';
     }
 
-    // Tab 3: Hand-offs & PDFs
+    // Tab 3: Hand-offs & PDFs (Clean, Minimal-Text Submission View)
     const ex = c.exports || {};
-    $("exports-grid").innerHTML =
-      '<div class="export-card"><div><div class="export-title">PM-JAY Pre-Auth Packet (PDF)</div><div class="export-sub">TMS pre-auth summary, clinical notes, mandatory docs checklist, and doctor sign-off.</div></div>' +
-      '<a class="pdf-btn" href="' + esc(ex.preauth_pdf) + '" target="_blank" rel="noopener">Download Pre-Auth PDF</a></div>' +
+    const slots = c.proof_slots || [];
+    const proofsDone = slots.filter((s) => s.done).length;
+    const clinOk = c.checklist_total > 0 && c.missing.length === 0;
+    const proofOk = slots.length > 0 && proofsDone === slots.length;
 
-      '<div class="export-card"><div><div class="export-title">Discharge Summary (PDF)</div><div class="export-sub">NHA discharge summary format with stay details and DRG items. ' + (ex.discharge_ready ? "Ready." : "Draft available.") + "</div></div>" +
-      '<a class="pdf-btn ' + (ex.discharge_ready ? "" : "secondary") + '" href="' + esc(ex.discharge_pdf) + '" target="_blank" rel="noopener">Download Discharge PDF</a></div>' +
+    $("readiness-bar").innerHTML =
+      '<span class="ready-pill ' + (clinOk ? "ok" : "warn") + '">Clinical: ' + c.checklist_done + "/" + c.checklist_total + (clinOk ? " ✓" : "") + "</span>" +
+      '<span class="ready-pill ' + (proofOk ? "ok" : "warn") + '">Proofs: ' + proofsDone + "/" + slots.length + (proofOk ? " ✓" : "") + "</span>";
 
-      '<div class="export-card"><div><div class="export-title">Final Claim Packet (PDF)</div><div class="export-sub">Package finance breakdown, bill amount, and claim checklist.</div></div>' +
-      '<a class="pdf-btn ' + (ex.claim_ready ? "" : "secondary") + '" href="' + esc(ex.claim_pdf) + '" target="_blank" rel="noopener">Download Claim PDF</a></div>' +
+    const chipsRow = $("proof-chips-row");
+    chipsRow.innerHTML = "";
+    slots.forEach((s) => {
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "proof-chip" + (s.done ? " done" : "");
+      btn.textContent = (s.done ? "✓ " : "+ ") + (s.title || s.label);
+      btn.title = s.done ? "Attached (tap to replace or add another)" : "Tap to attach " + s.label;
+      btn.addEventListener("click", () => {
+        pendingProofDocType = s.key;
+        $("proof-file-input").click();
+      });
+      chipsRow.appendChild(btn);
+    });
 
-      '<div class="export-card"><div><div class="export-title">NHCX FHIR Packet (JSON)</div><div class="export-sub">Simulated NHCX-format JSON bundle ready for future portal integration.</div></div>' +
-      '<a class="pdf-btn secondary" href="' + esc(ex.claim_ready ? ex.nhcx_claim : ex.nhcx_preauth) + '" target="_blank" rel="noopener">Download NHCX JSON</a></div>';
+    const so = c.signoff || {};
+    $("signoff-strip").innerHTML =
+      '<div><span class="signoff-who">' + esc(so.doctor || "Dr. Ananya Rao") + '</span> <span class="signoff-reg">· ' + esc(so.reg_no || "") + "</span></div>" +
+      '<span class="status-pill ' + (so.signed ? "status-finalized" : "status-idle") + '">' + esc(so.label || "Pending voice OK") + "</span>";
+
+    const proofCount = (c.proofs || []).length;
+    const preauthLabel = proofCount > 0 ? "Download Pre-Auth PDF (" + proofCount + (proofCount === 1 ? " proof)" : " proofs)") : "Download Pre-Auth PDF";
+    $("downloads-row").innerHTML =
+      '<a class="pdf-btn primary-dl" href="' + esc(ex.preauth_pdf) + '" target="_blank" rel="noopener">' + esc(preauthLabel) + "</a>" +
+      '<a class="pdf-btn secondary" href="' + esc(ex.discharge_pdf) + '" target="_blank" rel="noopener">Discharge PDF</a>' +
+      '<a class="pdf-btn secondary" href="' + esc(ex.claim_pdf) + '" target="_blank" rel="noopener">Final Claim PDF</a>' +
+      '<a class="pdf-btn secondary" href="' + esc(ex.claim_ready ? ex.nhcx_claim : ex.nhcx_preauth) + '" target="_blank" rel="noopener">NHCX JSON</a>';
+
+    const queries = c.payer_queries || [];
+    const qBox = $("tms-query-box");
+    if (queries.length) {
+      const latest = queries[queries.length - 1];
+      qBox.hidden = false;
+      qBox.innerHTML =
+        '<div class="tms-query-head"><span class="card-kicker" style="margin:0">TMS Query Reply</span><button id="btn-copy-query" type="button" class="copy-mini">Copy Reply</button></div>' +
+        '<div class="tms-query-text">' + esc(latest.reply) + "</div>";
+      $("btn-copy-query").addEventListener("click", (ev) => copyWithFeedback(ev.currentTarget, latest.reply));
+    } else {
+      qBox.hidden = true;
+    }
+
+    const tmsList = $("tms-fields-list");
+    tmsList.innerHTML = "";
+    (c.tms_fields || []).forEach((row) => {
+      const div = document.createElement("div");
+      div.className = "tms-row";
+      div.innerHTML = '<span class="tms-k">' + esc(row.label) + '</span><span class="tms-v">' + esc(row.value) + "</span>";
+      const cp = document.createElement("button");
+      cp.type = "button";
+      cp.className = "copy-mini";
+      cp.textContent = "Copy";
+      cp.addEventListener("click", () => copyWithFeedback(cp, row.value));
+      div.appendChild(cp);
+      tmsList.appendChild(div);
+    });
   }
 
   function renderWard(ward) {
@@ -806,4 +924,18 @@
 
   // Boot
   loadPatients().then(renderScreen);
+
+  if ($("btn-attach-proof")) {
+    $("btn-attach-proof").addEventListener("click", () => {
+      if (state.screen === "case" && state.activeCaseId) triggerProofPicker();
+    });
+  }
+  if ($("proof-file-input")) {
+    $("proof-file-input").addEventListener("change", (ev) => {
+      const f = ev.target && ev.target.files && ev.target.files[0];
+      if (f) handleProofFile(f);
+      ev.target.value = "";
+    });
+  }
+
 })();

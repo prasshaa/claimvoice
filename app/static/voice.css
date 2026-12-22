@@ -594,3 +594,186 @@ html, body {
 }
 
 [hidden] { display: none !important; }
+
+/* v4: Subtle Attach Report Photo + Minimal-Text Hand-offs & PDFs */
+.orb-proof-row { margin-top: 12px; }
+.proof-pill-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.79rem;
+  font-weight: 600;
+  padding: 7px 13px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+.proof-pill-btn svg { width: 14px; height: 14px; color: var(--teal); }
+.proof-pill-btn:hover { border-color: var(--teal); color: var(--teal-dark); background: var(--teal-soft); }
+
+.bubble-actions { display: inline-flex; align-items: center; gap: 5px; }
+.bubble-copy {
+  border: 1px solid var(--teal-border);
+  background: #fff;
+  color: var(--teal-dark);
+  font: inherit;
+  font-size: 0.71rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.readiness-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.ready-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+}
+.ready-pill.ok { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+.ready-pill.warn { background: var(--warn-soft); border-color: var(--warn-border); color: var(--warn); }
+
+.proof-chips-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.proof-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px dashed var(--warn-border);
+  background: var(--warn-soft);
+  color: var(--warn);
+  cursor: pointer;
+}
+.proof-chip.done {
+  border-style: solid;
+  border-color: var(--ok-border);
+  background: var(--ok-soft);
+  color: var(--ok);
+}
+
+.signoff-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 11px 14px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: #fcfcfb;
+  margin-bottom: 14px;
+  font-size: 0.82rem;
+}
+.signoff-who { font-weight: 600; color: var(--ink); }
+.signoff-reg { color: var(--muted); font-weight: 500; }
+
+.downloads-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 16px;
+}
+.downloads-row .pdf-btn { padding: 10px 15px; font-size: 0.84rem; }
+
+.tms-query-box {
+  border: 1px solid var(--teal-border);
+  background: var(--teal-soft);
+  border-radius: 14px;
+  padding: 14px 16px;
+  margin-bottom: 14px;
+}
+.tms-query-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin-bottom: 8px;
+}
+.tms-query-text {
+  font-size: 0.85rem;
+  color: var(--ink);
+  line-height: 1.5;
+  white-space: pre-wrap;
+  background: #fff;
+  border: 1px solid var(--teal-border);
+  border-radius: 10px;
+  padding: 10px 12px;
+}
+
+.tms-copy-drawer {
+  border: 1px solid var(--line);
+  border-radius: 13px;
+  padding: 11px 14px;
+  background: #fcfcfb;
+}
+.tms-copy-drawer summary {
+  font-size: 0.84rem;
+  font-weight: 700;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.tms-fields-list {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.tms-row {
+  display: grid;
+  grid-template-columns: 120px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  background: #fff;
+  border: 1px solid var(--line-soft);
+  font-size: 0.81rem;
+}
+.tms-k { color: var(--muted); font-weight: 600; }
+.tms-v { color: var(--ink); font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.copy-mini {
+  border: 1px solid var(--line);
+  background: var(--bg);
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 0.72rem;
+  font-weight: 700;
+  padding: 4px 10px;
+  border-radius: 999px;
+  cursor: pointer;
+}
+.copy-mini.copied { background: var(--ok-soft); border-color: var(--ok-border); color: var(--ok); }
+
+@media (max-width: 900px) {
+  .tms-row { grid-template-columns: 96px minmax(0, 1fr) auto; gap: 6px; font-size: 0.78rem; }
+  .downloads-row .pdf-btn.primary-dl { width: 100%; }
+}

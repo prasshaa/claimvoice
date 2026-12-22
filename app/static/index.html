@@ -11,7 +11,7 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/voice.css?v=3" />
+  <link rel="stylesheet" href="/static/voice.css?v=4" />
 </head>
 <body>
   <header class="topbar">
@@ -125,6 +125,17 @@
           <div id="orb-title" class="orb-title">Tap to speak</div>
           <div id="orb-sub" class="orb-sub">Speak naturally in English, Hindi, Hinglish, or Telugu</div>
 
+          <div id="orb-proof-row" class="orb-proof-row" hidden>
+            <button id="btn-attach-proof" class="proof-pill-btn" type="button">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z" />
+                <circle cx="12" cy="13" r="4" />
+              </svg>
+              <span>Attach report photo</span>
+            </button>
+            <input id="proof-file-input" type="file" accept="image/*" hidden />
+          </div>
+
           <div id="audio-controls" class="audio-controls" hidden>
             <button id="btn-replay" class="mini-btn" type="button">Replay reply</button>
             <button id="btn-stop-audio" class="mini-btn subtle" type="button">Stop</button>
@@ -218,10 +229,17 @@
             </div>
           </div>
 
-          <!-- Subtab 3: Hand-offs & PDFs -->
+          <!-- Subtab 3: Hand-offs & PDFs (Minimal-Text Submission View) -->
           <div id="subtab-pdfs" class="subtab-pane" hidden>
-            <p class="panel-sub" style="margin:0 0 14px">Generated directly from this patient's saved PM-JAY record.</p>
-            <div id="exports-grid" class="exports-grid"></div>
+            <div id="readiness-bar" class="readiness-bar"></div>
+            <div id="proof-chips-row" class="proof-chips-row"></div>
+            <div id="signoff-strip" class="signoff-strip"></div>
+            <div id="downloads-row" class="downloads-row"></div>
+            <div id="tms-query-box" class="tms-query-box" hidden></div>
+            <details id="tms-copy-drawer" class="tms-copy-drawer">
+              <summary>TMS Copy Fields (9 fields)</summary>
+              <div id="tms-fields-list" class="tms-fields-list"></div>
+            </details>
           </div>
         </div>
 
@@ -293,6 +311,6 @@
     </div>
   </div>
 
-  <script src="/static/voice.js?v=3"></script>
+  <script src="/static/voice.js?v=4"></script>
 </body>
 </html>

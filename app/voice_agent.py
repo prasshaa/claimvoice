@@ -366,6 +366,63 @@ def _stage_meta(case: dict, checklist: list[dict], missing: list[dict]) -> dict:
     return {"step": 1, "badge": "Awaiting confirmation", "tone": "awaiting_confirmation", "voice_status": "awaiting_confirmation"}
 
 
+def _proof_slots(case: dict, step: int) -> list[dict]:
+    proofs = case.get("voice_proofs") or []
+    docs = case.get("documents") or {}
+    by_type: dict[str, dict] = {}
+    for pf in proofs:
+        dt = str(pf.get("doc_type") or "other").lower()
+        by_type[dt] = pf
+
+    slots = [
+        {"key": "id_card", "label": "PM-JAY Card", "done": bool(by_type.get("id_card") or (docs.get("id_card") or {}).get("status") == "uploaded"),
+         "title": (by_type.get("id_card") or {}).get("title") or ("Verified card" if docs.get("id_card") else None)},
+        {"key": "lab", "label": "Lab Report", "done": "lab" in by_type, "title": (by_type.get("lab") or {}).get("title")},
+        {"key": "scan", "label": "Scan Report", "done": "scan" in by_type, "title": (by_type.get("scan") or {}).get("title")},
+    ]
+    if step >= 3:
+        slots.append({"key": "bill", "label": "Itemized Bill", "done": "bill" in by_type, "title": (by_type.get("bill") or {}).get("title")})
+    return slots
+
+
+def _build_tms_fields(pt: dict, card: dict, fields: dict, pkg: dict | None, dis: dict, cl: dict) -> list[dict]:
+    def fv(k: str) -> str:
+        v = (fields.get(k) or {}).get("value")
+        return str(v).strip() if v not in (None, "", [], {}) else ""
+
+    vitals_obj = (fields.get("vitals") or {}).get("value") or {}
+    vitals_str = " · ".join(
+        x for x in [
+            f"BP {vitals_obj['bp']}" if isinstance(vitals_obj, dict) and vitals_obj.get("bp") else "",
+            f"Pulse {vitals_obj['pulse']}" if isinstance(vitals_obj, dict) and vitals_obj.get("pulse") is not None else "",
+            f"SpO2 {vitals_obj['spo2']}%" if isinstance(vitals_obj, dict) and vitals_obj.get("spo2") is not None else "",
+            f"Temp {vitals_obj['temp']}" if isinstance(vitals_obj, dict) and vitals_obj.get("temp") else "",
+        ] if x
+    )
+    labs_obj = (fields.get("labs") or {}).get("value") or {}
+    labs_str = " · ".join(
+        f"{lk.upper().replace('_', ' ')}: {lv}"
+        for lk, lv in (labs_obj.items() if isinstance(labs_obj, dict) else [])
+        if lv
+    )
+    pkg_amt = int((pkg or {}).get("amount") or 0)
+    bill_amt = int(cl.get("bill_amount") or cl.get("claimed") or pkg_amt)
+    los = fv("los_days")
+    stay_bill = " · ".join(x for x in [f"{los} days" if los else "", f"₹{bill_amt:,}" if bill_amt else ""] if x)
+
+    return [
+        {"label": "PM-JAY ID", "value": card.get("card_id") or pt.get("policy") or "—"},
+        {"label": "Patient", "value": f"{pt.get('name') or '—'} · {pt.get('age') or ''}{pt.get('sex') or ''}".strip(" ·")},
+        {"label": "Diagnosis", "value": fv("diagnosis") or "—"},
+        {"label": "Package", "value": f"{pkg['code']} · {pkg.get('name', '')}" if pkg and pkg.get("code") else "—"},
+        {"label": "Package Rate", "value": f"₹{pkg_amt:,}" if pkg_amt else "—"},
+        {"label": "Planned Treatment", "value": fv("procedure") or "—"},
+        {"label": "Vitals", "value": vitals_str or "—"},
+        {"label": "Labs & Scans", "value": labs_str or "—"},
+        {"label": "Stay / Final Bill", "value": stay_bill or "—"},
+    ]
+
+
 def serialize_case(case: dict) -> dict:
     """Serialize a real SQLite case dict into the clean Voice-First Case Workspace payload."""
     pt = case.get("patient") or {}
@@ -442,6 +499,19 @@ def serialize_case(case: dict) -> dict:
             "discharge_ready": case.get("stage") in ("discharged", "claim_submitted", "claim_approved", "paid", "deducted", "claim_query"),
             "claim_ready": case.get("stage") in ("discharged", "claim_submitted", "claim_approved", "paid", "deducted", "claim_query"),
         },
+        "proofs": [
+            {k: pf.get(k) for k in ("id", "doc_type", "title", "summary", "at")}
+            for pf in (case.get("voice_proofs") or [])
+        ],
+        "proof_slots": _proof_slots(case, sm["step"]),
+        "signoff": {
+            "doctor": pt.get("doctor") or "Dr. Ananya Rao",
+            "reg_no": pt.get("doctor_reg") or "TSMC/2011/04471 (demo)",
+            "signed": bool((case.get("signoffs") or {}).get("preauth") or (case.get("signoffs") or {}).get("discharge")),
+            "label": "Signed by voice" if ((case.get("signoffs") or {}).get("preauth") or (case.get("signoffs") or {}).get("discharge")) else "Pending voice OK",
+        },
+        "tms_fields": _build_tms_fields(pt, card, fields, pkg, dis, cl),
+        "payer_queries": (case.get("payer_queries") or [])[-6:],
         "messages": case.get("voice_messages") or [],
         "updated_at": pr.get("updated") or (case.get("times") or {}).get("registered"),
     }
@@ -772,7 +842,7 @@ Return STRICT JSON with this exact shape:
 {
   "transcript": "exact verbatim words spoken",
   "detected_language": "english" | "hindi" | "hinglish" | "telugu" | "tenglish",
-  "intent": "clinical_note" | "fill_gap" | "confirm_yes" | "correction" | "admit" | "discharge_note",
+  "intent": "clinical_note" | "fill_gap" | "confirm_yes" | "correction" | "admit" | "discharge_note" | "payer_query",
   "extracted": {
     "patient_name": string | null,
     "patient_age": number | null,
@@ -822,6 +892,7 @@ CRITICAL RULES:
 2. Self-corrections: extract ONLY the final corrected value (e.g. "pulse 104, nahi 102" -> 102).
 3. NEVER invent unspoken clinical values. Leave unspoken fields null.
 4. Intent rules:
+   - "payer_query": if the user mentions a TMS / insurer / payer query or asks to reply to / justify a query (e.g. "TMS asked to justify the 3-day stay and attach CBC", "TMS ne query bheji hai").
    - "discharge_note": if the doctor talks about discharging the patient, recovery/condition at discharge, final bill amount, or follow-up medicines/advice.
    - "admit": if the doctor explicitly asks to admit the patient or move them to the ward.
    - "confirm_yes": if the case is awaiting confirmation (Pre-Auth or Discharge/Claim) and the doctor says yes / confirm / finalize / submit / haan / theek hai / kar do / avunu / sare.
@@ -875,6 +946,198 @@ def _generate_case_reply(view: dict, lang: str, action: str) -> str:
     }
     prompt = f"Instruction: {instructions.get(action, action)}\nFacts JSON:\n{json.dumps(summary, ensure_ascii=False)}"
     return _gemini_text(prompt, system=REPLY_SYSTEM)
+
+
+TMS_QUERY_SYSTEM = """You are ClaimVoice, helping an Indian PM-JAY hospital doctor or insurance desk respond to a TMS / payer query.
+Return STRICT JSON:
+{
+  "tms_reply": "Concise, polite, copy-ready English reply for the TMS portal (2 to 4 short lines, citing ONLY verified facts and attached proofs from the JSON. If a requested proof is NOT attached yet, explicitly note 'Pending attachment: <name>' honestly — NEVER claim an unattached document is attached.)",
+  "spoken_summary": "1 to 2 short, natural spoken sentences summarizing the drafted reply in the exact target_language (english | hindi | hinglish | telugu | tenglish) with no markdown or bullets."
+}"""
+
+
+def _generate_tms_query_reply(view: dict, query_text: str, lang: str) -> tuple[str, str]:
+    facts = {
+        "target_language": lang,
+        "payer_query": query_text,
+        "patient": view["patient"],
+        "stage": view["stage_badge"],
+        "package": view["package"],
+        "fields": {k: v.get("value") for k, v in (view.get("fields") or {}).items()},
+        "attached_proofs": [{"type": p["doc_type"], "title": p["title"], "summary": p["summary"]} for p in (view.get("proofs") or [])],
+        "missing_proofs": [s["label"] for s in (view.get("proof_slots") or []) if not s["done"]],
+        "discharge": view.get("discharge"),
+    }
+    res = _gemini_json(
+        [{"text": f"Draft the TMS query reply and spoken summary from these verified patient facts:\n{json.dumps(facts, ensure_ascii=False)}"}],
+        system=TMS_QUERY_SYSTEM,
+    )
+    tms_reply = str(res.get("tms_reply") or "").strip()
+    spoken = str(res.get("spoken_summary") or tms_reply).strip()
+    return tms_reply, spoken
+
+
+PROOF_EXTRACT_SYSTEM = """You are ClaimVoice, reading a photo of a hospital document (lab report, scan/USG report, PM-JAY ID card, or itemized hospital bill).
+Return STRICT JSON:
+{
+  "doc_type": "lab" | "scan" | "id_card" | "bill" | "other",
+  "title": "short 2-4 word title, e.g. CBC Lab Report, USG Abdomen, PM-JAY Card, Hospital Bill",
+  "summary": "crisp 1-line summary of the key visible facts (max 18 words)",
+  "extracted": {
+    "card_id": string | null,
+    "bill_amount": number | null,
+    "diagnosis": string | null,
+    "labs": {
+      "wbc": string | null,
+      "usg": string | null,
+      "blood_sugar": string | null,
+      "ketones": string | null,
+      "abg": string | null,
+      "ecg": string | null,
+      "troponin": string | null,
+      "echo": string | null,
+      "cag": string | null,
+      "ns1": string | null,
+      "platelets": string | null,
+      "xray": string | null,
+      "widal": string | null,
+      "electrolytes": string | null
+    }
+  }
+}
+CRITICAL: Extract ONLY values clearly visible in the image. Never guess or invent any value."""
+
+
+def _save_proof_image(cid: str, proof_id: str, raw_bytes: bytes, mime_type: str) -> tuple[str, str, str]:
+    """Normalize/resize large phone photos cleanly and save under DATA_DIR/proofs/."""
+    data_dir = Path(os.getenv("DATA_DIR", str(_ROOT / "data")))
+    proof_dir = data_dir / "proofs"
+    proof_dir.mkdir(parents=True, exist_ok=True)
+    clean_mime = (mime_type or "image/jpeg").split(";")[0].strip().lower()
+    if clean_mime not in ("image/jpeg", "image/png", "image/webp"):
+        clean_mime = "image/jpeg"
+    ext = "png" if clean_mime == "image/png" else "jpg"
+    out_bytes = raw_bytes
+    try:
+        from PIL import Image as PILImage
+        import io as _io
+        with PILImage.open(_io.BytesIO(raw_bytes)) as im:
+            im.load()
+            if max(im.size) > 1400:
+                im.thumbnail((1400, 1400))
+            buf = _io.BytesIO()
+            if ext == "png":
+                im.save(buf, format="PNG", optimize=True)
+            else:
+                im.convert("RGB").save(buf, format="JPEG", quality=85, optimize=True)
+                clean_mime = "image/jpeg"
+            out_bytes = buf.getvalue()
+    except Exception:
+        pass
+    out_path = proof_dir / f"{cid}_{proof_id}.{ext}"
+    out_path.write_bytes(out_bytes)
+    return str(out_path), clean_mime, base64.b64encode(out_bytes).decode("ascii")
+
+
+def handle_patient_proof(
+    cid: str,
+    *,
+    image_b64: str,
+    mime_type: str | None = None,
+    doc_type_hint: str | None = None,
+    language: str | None = None,
+) -> dict:
+    t0 = time.time()
+    seed.ensure()
+    case = db.get(cid)
+    if not case:
+        raise KeyError("Patient not found")
+    if not ai_ready():
+        return {
+            "error": "ai_unavailable",
+            "reply": "Voice AI is offline (no Gemini key found). Add .secrets/gemini_free.key to read report photos.",
+            "detected_language": "english",
+            "audio_b64": None,
+            "audio_mime": None,
+            "tts_fallback": True,
+            "case": serialize_case(case),
+        }
+
+    raw_bytes = base64.b64decode(image_b64)
+    proof_id = "p" + uuid.uuid4().hex[:6]
+    saved_path, clean_mime, norm_b64 = _save_proof_image(cid, proof_id, raw_bytes, mime_type or "image/jpeg")
+
+    # Determine active language from last patient message if not explicitly supplied
+    lang = (language or "").lower().strip()
+    if lang not in VALID_LANGS:
+        last_msgs = case.get("voice_messages") or []
+        lang = (last_msgs[-1].get("language") if last_msgs else None) or "english"
+        if lang not in VALID_LANGS:
+            lang = "english"
+
+    hint_txt = f"Expected document type hint: {doc_type_hint}." if doc_type_hint else ""
+    parsed = _gemini_json(
+        [
+            {"text": f"Read this attached hospital document for patient {(case.get('patient') or {}).get('name', '')}. {hint_txt}"},
+            {"inlineData": {"mimeType": clean_mime, "data": norm_b64}},
+        ],
+        system=PROOF_EXTRACT_SYSTEM,
+    )
+
+    doc_type = str(parsed.get("doc_type") or doc_type_hint or "other").lower().strip()
+    if doc_type not in ("lab", "scan", "id_card", "bill", "other"):
+        doc_type = doc_type_hint if doc_type_hint in ("lab", "scan", "id_card", "bill") else "other"
+    title = str(parsed.get("title") or doc_type.replace("_", " ").title()).strip()[:60]
+    summary = str(parsed.get("summary") or "").strip()[:180]
+    ext = parsed.get("extracted") or {}
+
+    if isinstance(ext, dict):
+        if ext.get("card_id"):
+            card = case.setdefault("eligibility", {}).setdefault("card", {})
+            card["card_id"] = str(ext["card_id"]).strip()
+            case.setdefault("patient", {})["policy"] = str(ext["card_id"]).strip()
+        _merge_doctor_extracted(case, ext)
+
+    now_iso = db.iso()
+    proof_entry = {
+        "id": proof_id,
+        "doc_type": doc_type,
+        "title": title,
+        "summary": summary,
+        "path": saved_path,
+        "at": now_iso,
+    }
+    case.setdefault("voice_proofs", []).append(proof_entry)
+    _recompute_case_rules(case)
+
+    view = serialize_case(case)
+    confirm_prompt = (
+        f"Instruction: Write ONE short, natural spoken sentence confirming that the proof photo was attached, mentioning any extracted fact (like WBC or USG) and updated checklist count ({view['checklist_done']} of {view['checklist_total']}).\n"
+        f"Facts JSON:\n{json.dumps({'target_language': lang, 'title': title, 'summary': summary, 'checklist_done': view['checklist_done'], 'checklist_total': view['checklist_total'], 'missing': [m['label'] for m in view['missing']]}, ensure_ascii=False)}"
+    )
+    reply = _gemini_text(confirm_prompt, system=REPLY_SYSTEM)
+    audio_b64, audio_mime = synthesize_tts(reply)
+
+    msgs = case.setdefault("voice_messages", [])
+    msgs.append({"role": "user", "text": f"Attached photo: {title}", "language": lang, "at": now_iso})
+    msgs.append({"role": "agent", "text": reply, "language": lang, "at": now_iso})
+    case["voice_messages"] = msgs[-30:]
+
+    db.put(case)
+    db.audit(cid, "doctor", "Voice AI Vision", f"Attached proof ({doc_type})", f"{title} · {summary}")
+
+    return {
+        "case_id": cid,
+        "proof": {k: proof_entry[k] for k in ("id", "doc_type", "title", "summary", "at")},
+        "detected_language": lang,
+        "language_label": LANG_LABELS.get(lang, lang.title()),
+        "reply": reply,
+        "audio_b64": audio_b64,
+        "audio_mime": audio_mime,
+        "tts_fallback": audio_b64 is None,
+        "latency_ms": int((time.time() - t0) * 1000),
+        "case": serialize_case(case),
+    }
 
 
 def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None) -> dict:
@@ -933,6 +1196,37 @@ def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: s
         pr = case.setdefault("preauth", {})
         pr["text"] = (pr.get("text", "") + " " + transcript).strip()
         case.setdefault("dictations", []).append({"at": now_iso, "kind": intent, "text": transcript, "role": "doctor"})
+
+    # Voice-First TMS Query Responder (uses the same Hero Voice Orb!)
+    if intent == "payer_query":
+        cur_view = serialize_case(case)
+        tms_reply, spoken_reply = _generate_tms_query_reply(cur_view, transcript, lang)
+        q_entry = {"id": "q" + uuid.uuid4().hex[:5], "question": transcript, "reply": tms_reply, "language": lang, "at": now_iso}
+        case.setdefault("payer_queries", []).append(q_entry)
+        reply_audio_b64, reply_audio_mime = synthesize_tts(spoken_reply)
+        msgs = case.setdefault("voice_messages", [])
+        if transcript:
+            msgs.append({"role": "user", "text": transcript, "language": lang, "at": now_iso})
+        msgs.append({"role": "agent", "text": spoken_reply, "language": lang, "at": now_iso, "copy_text": tms_reply})
+        case["voice_messages"] = msgs[-30:]
+        db.put(case)
+        db.audit(cid, "doctor", "Voice AI", "Drafted TMS query reply", transcript[:100])
+        final_view = serialize_case(case)
+        return {
+            "case_id": cid,
+            "transcript": transcript,
+            "detected_language": lang,
+            "language_label": LANG_LABELS.get(lang, lang.title()),
+            "intent": "payer_query",
+            "reply": spoken_reply,
+            "tms_reply": tms_reply,
+            "audio_b64": reply_audio_b64,
+            "audio_mime": reply_audio_mime,
+            "tts_fallback": reply_audio_b64 is None,
+            "latency_ms": int((time.time() - t0) * 1000),
+            "case": final_view,
+            "state": final_view,
+        }
 
     # State machine across Pre-Auth -> Admitted -> Discharge & Claim
     if rule_out["flags"]:

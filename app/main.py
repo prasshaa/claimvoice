@@ -1439,6 +1439,30 @@ def voice_patient_turn(cid: str, body: VoiceTurnIn):
         raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
 
 
+class ProofUploadIn(BaseModel):
+    image_b64: str = Field(min_length=20, max_length=25_000_000)
+    mime_type: str | None = Field(default="image/jpeg", max_length=80)
+    doc_type: str | None = Field(default=None, max_length=40)
+    language: str | None = Field(default=None, max_length=30)
+
+
+@app.post("/api/voice/patients/{cid}/proof")
+def voice_patient_proof(cid: str, body: ProofUploadIn):
+    try:
+        return voice_agent.handle_patient_proof(
+            cid,
+            image_b64=body.image_b64,
+            mime_type=body.mime_type,
+            doc_type_hint=body.doc_type,
+            language=body.language,
+        )
+    except KeyError:
+        raise HTTPException(404, "Patient not found") from None
+    except Exception as e:
+        log.exception("Voice proof upload failed")
+        raise HTTPException(502, f"Couldn't read that report photo right now ({type(e).__name__}). Try a clearer photo.") from None
+
+
 @app.post("/api/voice/patients/{cid}/stage")
 def voice_patient_stage(cid: str, body: StageActionIn):
     try:

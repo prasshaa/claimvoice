@@ -186,3 +186,90 @@ def test_linked_nurse_ward_updates_sqlite_patient(monkeypatch, tmp_path):
     u2 = cli.post("/api/voice/ward/voice", json={"text": "Evariki jwaram undi?"}).json()
     assert u2["detected_language"] == "telugu"
     assert "c1" in u2["highlighted_ids"]
+
+
+def test_proof_photo_bundling_tms_fields_and_payer_query(monkeypatch, tmp_path):
+    import io
+    from PIL import Image, ImageDraw
+
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-unit-test")
+
+    # Create a real synthetic CBC PNG image in memory
+    img = Image.new("RGB", (500, 260), (255, 255, 255))
+    d = ImageDraw.Draw(img)
+    d.text((20, 20), "CBC Lab Report - Suresh Babu - WBC: 14,500 /uL", fill=(15, 23, 42))
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    img_b64 = base64.b64encode(buf.getvalue()).decode()
+
+    json_responses = iter([
+        # 1. Initial clinical note (missing WBC)
+        {
+            "transcript": "Suresh Babu acute appendicitis, 2 days pain, BP 120/80, USG inflamed appendix, plan lap appendicectomy, 2 days.",
+            "detected_language": "hinglish",
+            "intent": "clinical_note",
+            "extracted": {
+                "patient_name": "Suresh Babu",
+                "diagnosis": "Acute appendicitis",
+                "history": "Right lower abdominal pain for 2 days",
+                "procedure": "Laparoscopic appendicectomy",
+                "los_days": 2,
+                "vitals": {"bp": "120/80", "pulse": 90, "spo2": 98},
+                "labs": {"usg": "Inflamed appendix"},
+            },
+        },
+        # 2. Proof Vision extraction (reads WBC 14500)
+        {
+            "doc_type": "lab",
+            "title": "CBC Lab Report",
+            "summary": "WBC count 14,500 /uL",
+            "extracted": {"labs": {"wbc": "14500"}},
+        },
+        # 3. Voice payer_query extraction
+        {
+            "transcript": "TMS ne query bheji hai, WBC report aur 2 din stay ka reason maang rahe hain.",
+            "detected_language": "hinglish",
+            "intent": "payer_query",
+            "extracted": {},
+        },
+        # 4. TMS query reply generation
+        {
+            "tms_reply": "Patient Suresh Babu underwent laparoscopic appendicectomy (SG017B) for acute appendicitis.\nCBC Lab Report is attached showing WBC 14,500 /uL.\n2-day inpatient stay is clinically justified for post-operative monitoring.",
+            "spoken_summary": "TMS query ka reply ready kar diya hai — WBC 14,500 aur 2 din ke stay ka reason add kar diya hai.",
+        },
+    ])
+
+    monkeypatch.setattr(voice_agent, "_gemini_json", lambda parts, system, timeout=35.0: next(json_responses))
+    monkeypatch.setattr(voice_agent, "_gemini_text", lambda prompt, system, timeout=30.0: "CBC Lab Report attached, WBC 14,500 added, checklist is now 7 of 7.")
+    monkeypatch.setattr(voice_agent, "synthesize_tts", lambda text, timeout=25.0: (base64.b64encode(b"RIFFdemo").decode(), "audio/wav"))
+
+    cli = TestClient(main.app)
+    created = cli.post("/api/voice/patients", json={"name": "Suresh Babu", "age": 42, "sex": "M"}).json()["case"]
+    cid = created["id"]
+
+    # Step 1: Initial note (6/7, missing WBC)
+    t1 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "note"}).json()
+    assert [m["key"] for m in t1["case"]["missing"]] == ["labs.wbc"]
+
+    # Step 2: Upload CBC proof photo -> Vision reads WBC -> checklist becomes 7/7
+    pr = cli.post(f"/api/voice/patients/{cid}/proof", json={"image_b64": img_b64, "mime_type": "image/png", "doc_type": "lab"}).json()
+    assert pr["proof"]["doc_type"] == "lab"
+    assert pr["case"]["checklist_done"] == 7
+    assert pr["case"]["checklist_total"] == 7
+    assert pr["case"]["missing"] == []
+    assert any(s["key"] == "lab" and s["done"] for s in pr["case"]["proof_slots"])
+    assert len(pr["case"]["tms_fields"]) == 9
+
+    # Step 3: Downloaded Pre-Auth PDF bundles the proof image (multi-page PDF!)
+    pdf_resp = cli.get(f"/api/voice/patients/{cid}/pdf/preauth")
+    assert pdf_resp.status_code == 200
+    assert pdf_resp.content.startswith(b"%PDF")
+    assert pdf_resp.content.count(b"/Type /Page") >= 2
+
+    # Step 4: Voice TMS query -> drafts concise reply + attaches copy_text to bubble
+    qr = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "TMS query"}).json()
+    assert qr["intent"] == "payer_query"
+    assert "14,500" in qr["tms_reply"]
+    assert len(qr["case"]["payer_queries"]) == 1
+    assert qr["case"]["messages"][-1].get("copy_text") == qr["tms_reply"]

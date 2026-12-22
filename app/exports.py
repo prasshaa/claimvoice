@@ -16,7 +16,7 @@ from reportlab.lib import colors
 from reportlab.lib.pagesizes import A4
 from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
 from reportlab.lib.units import mm
-from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+from reportlab.platypus import Image as RLImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
 from . import db
 from . import packages as P
@@ -149,6 +149,34 @@ def packet_pdf(case: dict, kind: str) -> bytes:
         el += [Paragraph("Open checks", st["h2"])] + [Paragraph("• " + _esc(m["msg"]), st["b"]) for m in mm_]
     el += [Spacer(1, 10), Paragraph("Rules: HBP 2022 package master (document lists), NHA TMS provider manual v12, NHA TAT order 1 Jun 2026. "
                                     "This packet is a ClaimVoice export for manual entry or upload; submission to TMS is simulated in this demo.", st["small"])]
+    proofs = case.get("voice_proofs") or []
+    if kind in ("preauth", "claim") and proofs:
+        from pathlib import Path
+        from PIL import Image as PILImage
+        for idx, pf in enumerate(proofs, start=1):
+            img_bytes = None
+            p_path = pf.get("path")
+            if p_path and Path(p_path).is_file():
+                img_bytes = Path(p_path).read_bytes()
+            elif pf.get("image_b64"):
+                import base64 as _b64
+                img_bytes = _b64.b64decode(pf["image_b64"])
+            if not img_bytes:
+                continue
+            try:
+                with PILImage.open(io.BytesIO(img_bytes)) as im:
+                    iw, ih = im.size
+                max_w, max_h = 170 * mm, 210 * mm
+                scale = min(max_w / max(iw, 1), max_h / max(ih, 1), 1.0)
+                w, h = iw * scale, ih * scale
+                el.append(PageBreak())
+                el.append(Paragraph(f"Attached Proof {idx}: {_esc(pf.get('title') or pf.get('doc_type') or 'Document')}", st["h2"]))
+                if pf.get("summary"):
+                    el.append(Paragraph(_esc(pf["summary"]), st["small"]))
+                el.append(Spacer(1, 6))
+                el.append(RLImage(io.BytesIO(img_bytes), width=w, height=h))
+            except Exception:
+                continue
     doc.build(el)
     return buf.getvalue()
 
