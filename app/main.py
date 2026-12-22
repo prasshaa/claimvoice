@@ -1375,6 +1375,11 @@ class VoiceTurnIn(BaseModel):
     audio_b64: str | None = Field(default=None, max_length=25_000_000)
     mime_type: str | None = Field(default="audio/webm", max_length=120)
     text: str | None = Field(default=None, max_length=4000)
+    skip_tts: bool = False
+
+
+class TtsIn(BaseModel):
+    text: str = Field(min_length=1, max_length=1200)
 
 
 class NewPatientIn(BaseModel):
@@ -1395,6 +1400,14 @@ class StageActionIn(BaseModel):
 @app.get("/api/voice/status")
 def voice_status():
     return voice_agent.voice_status()
+
+
+@app.post("/api/voice/tts")
+def voice_tts(body: TtsIn):
+    audio_bytes, mime = voice_agent.synthesize_tts_bytes(body.text)
+    if not audio_bytes:
+        raise HTTPException(503, "TTS unavailable right now")
+    return Response(audio_bytes, media_type=mime or "audio/wav")
 
 
 @app.post("/api/voice/navigate")
@@ -1428,7 +1441,7 @@ def voice_create_patient_by_voice(body: VoiceTurnIn):
     if not body.audio_b64 and not (body.text and body.text.strip()):
         raise HTTPException(400, "Record a voice note or enter text first.")
     try:
-        return voice_agent.handle_voice_new_patient(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+        return voice_agent.handle_voice_new_patient(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text, skip_tts=body.skip_tts)
     except Exception as e:
         log.exception("Voice new patient failed")
         raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
@@ -1447,7 +1460,7 @@ def voice_patient_turn(cid: str, body: VoiceTurnIn):
     if not body.audio_b64 and not (body.text and body.text.strip()):
         raise HTTPException(400, "Record a voice note or enter text first.")
     try:
-        return voice_agent.handle_patient_voice(cid, audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+        return voice_agent.handle_patient_voice(cid, audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text, skip_tts=body.skip_tts)
     except KeyError:
         raise HTTPException(404, "Patient not found") from None
     except Exception as e:
@@ -1460,6 +1473,7 @@ class ProofUploadIn(BaseModel):
     mime_type: str | None = Field(default="image/jpeg", max_length=80)
     doc_type: str | None = Field(default=None, max_length=40)
     language: str | None = Field(default=None, max_length=30)
+    skip_tts: bool = False
 
 
 @app.post("/api/voice/patients/{cid}/proof")
@@ -1471,6 +1485,7 @@ def voice_patient_proof(cid: str, body: ProofUploadIn):
             mime_type=body.mime_type,
             doc_type_hint=body.doc_type,
             language=body.language,
+            skip_tts=body.skip_tts,
         )
     except KeyError:
         raise HTTPException(404, "Patient not found") from None
@@ -1530,7 +1545,7 @@ def voice_ward_turn(body: VoiceTurnIn):
     if not body.audio_b64 and not (body.text and body.text.strip()):
         raise HTTPException(400, "Record a voice note or enter text first.")
     try:
-        return voice_agent.handle_ward_voice(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+        return voice_agent.handle_ward_voice(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text, skip_tts=body.skip_tts)
     except Exception as e:
         log.exception("Voice ward turn failed")
         raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None

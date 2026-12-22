@@ -302,3 +302,57 @@ def test_voice_status_navigate_and_guided_steps(monkeypatch, tmp_path):
     assert "labs.wbc" not in cleaned
     assert "WBC count" in cleaned
     assert "BP" in cleaned
+
+
+def test_partial_multiturn_does_not_tick_or_confirm_early(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    cli = TestClient(main.app)
+
+    # Fresh Suresh Babu must start at Step 1 with zero doctor clinical fields
+    cli.post("/api/voice/reset")
+    pts = cli.get("/api/voice/patients").json()["patients"]
+    sb = next(p for p in pts if p["patient"]["name"] == "Suresh Babu")
+    assert sb["guided_step"] == 1
+    assert sb["fields"] == {}
+    assert sb["package"] is None
+
+    # Turn 1: partial (diagnosis + symptoms only) -> must stay at Step 1 (no package yet), vitals/labs NOT set
+    monkeypatch.setattr(voice_agent, "_gemini_json", lambda *a, **kw: {
+        "transcript": "Suresh Babu has acute appendicitis, right side pain for 2 days.",
+        "detected_language": "english",
+        "intent": "clinical_note",
+        "extracted": {
+            "diagnosis": "acute appendicitis",
+            "history": "right side pain for 2 days",
+            "procedure": None,
+            "room_type": None,
+            "los_days": None,
+            "vitals": {"bp": None, "pulse": None, "spo2": None, "temp": None, "rr": None},
+            "labs": {"wbc": None, "usg": None},
+        },
+    })
+    r1 = cli.post(f"/api/voice/patients/{sb['id']}/voice", json={"text": "partial 1", "skip_tts": True}).json()
+    c1 = r1["case"]
+    assert c1["fields"].get("diagnosis", {}).get("value") == "acute appendicitis"
+    assert c1["fields"].get("history", {}).get("value") == "right side pain for 2 days"
+    assert "vitals" not in c1["fields"]
+    assert "procedure" not in c1["fields"]
+    assert c1["guided_step"] in (1, 2)
+    assert c1["guided_step"] < 3
+
+    # Trying to say "confirm" while items are missing must NOT finalize or jump to Step 4
+    monkeypatch.setattr(voice_agent, "_gemini_json", lambda *a, **kw: {
+        "transcript": "Yes confirm",
+        "detected_language": "english",
+        "intent": "confirm_yes",
+        "extracted": {},
+    })
+    r_premature = cli.post(f"/api/voice/patients/{sb['id']}/voice", json={"text": "yes confirm", "skip_tts": True}).json()
+    assert r_premature["case"]["guided_step"] < 3
+    assert r_premature["case"]["signoff"]["signed"] is False
+
+    # Verify /api/voice/tts endpoint
+    monkeypatch.setattr(voice_agent, "synthesize_tts_bytes", lambda txt: (b"OggSfake", "audio/ogg"))
+    rt = cli.post("/api/voice/tts", json={"text": "Hello doctor"})
+    assert rt.status_code == 200
+    assert rt.headers["content-type"].startswith("audio/ogg")

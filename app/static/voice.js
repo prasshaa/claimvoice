@@ -94,9 +94,11 @@
     });
   }
 
-  function playReplyAudio(audioB64, audioMime, fallbackText, langLabel) {
+  let ttsReqSeq = 0;
+  async function playReplyAudio(audioB64, audioMime, fallbackText, langLabel) {
+    const seq = ++ttsReqSeq;
     if (fallbackText) {
-      state.lastAudio = { b64: audioB64 || null, mime: audioMime || "audio/wav", text: fallbackText, lang: langLabel || "English" };
+      state.lastAudio = { b64: audioB64 || null, mime: audioMime || "audio/wav", text: fallbackText, lang: langLabel || "English", blobUrl: null };
     }
     if (audioB64) {
       try {
@@ -107,6 +109,28 @@
         const p = sharedPlayer.play();
         if (p && typeof p.catch === "function") p.catch(() => {});
         return;
+      } catch (_) {}
+    }
+    if (fallbackText) {
+      try {
+        const r = await fetch("/api/voice/tts", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ text: fallbackText }),
+        });
+        if (seq !== ttsReqSeq) return;
+        if (r.ok) {
+          const blob = await r.blob();
+          const url = URL.createObjectURL(blob);
+          if (state.lastAudio && state.lastAudio.text === fallbackText) state.lastAudio.blobUrl = url;
+          if (!sharedPlayer) sharedPlayer = new Audio();
+          sharedPlayer.pause();
+          sharedPlayer.src = url;
+          sharedPlayer.currentTime = 0;
+          const p = sharedPlayer.play();
+          if (p && typeof p.catch === "function") p.catch(() => {});
+          return;
+        }
       } catch (_) {}
     }
     if (fallbackText && "speechSynthesis" in window) {
@@ -120,14 +144,28 @@
     }
   }
 
-  // Detect live pills ticked from interim speech text + backend fields
-  function computeLivePills(c, liveText) {
+  // Detect pills: when idle (!isLive), ONLY trust structured backend c.fields (never loose regexes!).
+  // When actively recording (isLive=true), also tick strictly matched clinical phrases in liveText.
+  function computeLivePills(c, liveText, isLive = false) {
     const f = (c && c.fields) || {};
-    const t = String(liveText || "").toLowerCase();
-    const hasDiag = Boolean((f.diagnosis && f.diagnosis.value) || /appendic|dengue|stemi|mi\b|pneumonia|gastro|ketoacid|dka|fever|typhoid|hernia|cholecyst|stone|fracture|sepsis|acute/.test(t));
-    const hasSym = Boolean((f.history && f.history.value) || /pain|dard|din se|days|vomit|fever|bukhar|jwaram|cough|breath|nausea|loose motion|swelling|chest/.test(t));
-    const hasVit = Boolean((f.vitals && f.vitals.value && Object.keys(f.vitals.value).length) || /bp\b|\d{2,3}\s*\/\s*\d{2,3}|pulse|spo2|temp|10[0-4]|9[0-9]\s*%/.test(t));
-    const hasSurg = Boolean((f.procedure && f.procedure.value) || (f.labs && f.labs.value && Object.keys(f.labs.value).length) || /surgery|lap\b|appendicectomy|usg|scan|echo|cag|stent|ecg|wbc|cbc|x-?ray|plan|iv fluid|antibiotic/.test(t));
+    const t = isLive ? String(liveText || "").toLowerCase() : "";
+    const hasDiag = Boolean(
+      (f.diagnosis && f.diagnosis.value) ||
+      (isLive && /\b(appendicitis|dengue|stemi|pneumonia|gastroenteritis|ketoacidosis|dka|typhoid|hernia|cholecystitis|gallstone|kidney stone|fracture|sepsis|malaria|cholelithiasis)\b/.test(t))
+    );
+    const hasSym = Boolean(
+      (f.history && f.history.value) ||
+      (isLive && /\b(pain|dard|vomiting|vomit|nausea|cough|breathlessness|loose motions|diarrhea|swelling|chest pain|burning|weakness|bukhar|jwaram)\b/.test(t))
+    );
+    const hasVit = Boolean(
+      (f.vitals && f.vitals.value && Object.keys(f.vitals.value).length) ||
+      (isLive && /(\bbp\b|\b\d{2,3}\s*\/\s*\d{2,3}\b|\bpulse\s*\d+|\bspo2\s*\d+|\btemp(?:erature)?\s*\d+)/.test(t))
+    );
+    const hasSurg = Boolean(
+      (f.procedure && f.procedure.value) ||
+      (f.labs && f.labs.value && Object.keys(f.labs.value).length) ||
+      (isLive && /\b(laparoscopic|appendicectomy|appendectomy|surgery|operation|cholecystectomy|angioplasty|ptca|stent|usg|ultrasound|scan|2d echo|angiography|ecg|x-?ray|ct scan)\b/.test(t))
+    );
     return [
       { key: "diagnosis", label: "Diagnosis", done: hasDiag },
       { key: "symptoms", label: "Symptoms", done: hasSym },
@@ -276,7 +314,7 @@
       txEl.innerHTML = (txEl.closest(".yousaid-card") ? "“" + esc(liveRaw) + "”" : esc(liveRaw)) + '<span class="cursor-bar"></span>';
     }
     if (target === "case" && state.activeStep === 1 && state.activeCase) {
-      const pills = computeLivePills(state.activeCase, state.liveText);
+      const pills = computeLivePills(state.activeCase, state.liveText, true);
       const wrap = document.getElementById("step1Pills");
       if (wrap) {
         wrap.innerHTML = pills.map(p =>
@@ -346,7 +384,7 @@
     render();
     try {
       const audio_b64 = await blobToBase64(blob);
-      const payload = { audio_b64, mime_type: mime };
+      const payload = { audio_b64, mime_type: mime, skip_tts: true };
 
       if (target === "home") {
         const res = await apiJson("/api/voice/navigate", {
@@ -473,6 +511,7 @@
           mime_type: file.type || "image/jpeg",
           doc_type: state.pendingProofType,
           language: (state.liveLang || "english").toLowerCase(),
+          skip_tts: true,
         }),
       });
       state.thinking = false;
@@ -846,7 +885,7 @@
       const askQuote = isDis
         ? "“Tell me the discharge condition, medicines, follow-up and final bill.”"
         : "“Tell me the diagnosis, symptoms, vitals and planned surgery.”";
-      const pills = computeLivePills(c, state.liveText || (lastUser && lastUser.text) || "");
+      const pills = computeLivePills(c, isRec ? state.liveText : "", isRec);
       const rem = pills.filter(p => !p.done).map(p => p.label.toLowerCase());
       const transcriptShown = isRec
         ? (state.liveText || "Listening… speak in English, Hinglish, Hindi or Telugu")
@@ -1392,7 +1431,13 @@
     const replayBtn = document.getElementById("replayAiBtn");
     if (replayBtn) replayBtn.addEventListener("click", () => {
       unlockAudio();
-      if (state.lastAudio) {
+      if (state.lastAudio && state.lastAudio.blobUrl) {
+        if (!sharedPlayer) sharedPlayer = new Audio();
+        sharedPlayer.pause();
+        sharedPlayer.src = state.lastAudio.blobUrl;
+        sharedPlayer.currentTime = 0;
+        sharedPlayer.play().catch(() => {});
+      } else if (state.lastAudio) {
         playReplyAudio(state.lastAudio.b64, state.lastAudio.mime, state.lastAudio.text, state.lastAudio.lang);
       } else {
         const bubbleTx = appEl.querySelector(".ai-tx");

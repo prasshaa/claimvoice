@@ -35,8 +35,8 @@ from . import packages as P
 GEMINI_API = "https://generativelanguage.googleapis.com/v1beta/models"
 VOICE_MODEL = os.getenv("CV_VOICE_MODEL", "gemini-3.1-flash-lite")
 VOICE_FALLBACK_MODEL = os.getenv("CV_VOICE_FALLBACK_MODEL", "gemini-3.5-flash-lite")
-TTS_MODEL = os.getenv("CV_TTS_MODEL", "gemini-3.8-flash-lite-tts")
-TTS_FALLBACK_MODEL = os.getenv("CV_TTS_FALLBACK_MODEL", "gemini-2.5-flash-preview-tts")
+TTS_MODEL = os.getenv("CV_TTS_MODEL", "gemini-3.8-flash-tts")
+TTS_FALLBACK_MODEL = os.getenv("CV_TTS_FALLBACK_MODEL", "gemini-3.1-flash-tts-preview")
 TTS_VOICE = os.getenv("CV_TTS_VOICE", "Kore")
 
 _LOCK = threading.Lock()
@@ -217,7 +217,29 @@ def _gemini_text(prompt: str, *, system: str, timeout: float = 30.0) -> str:
     return data["candidates"][0]["content"]["parts"][0]["text"].strip()
 
 
-def synthesize_tts(text: str, *, timeout: float = 25.0) -> tuple[str | None, str | None]:
+def synthesize_tts_bytes(text: str, *, timeout: float = 20.0, compress: bool = True) -> tuple[bytes | None, str | None]:
+    """Return raw (audio_bytes, mime_type). Compresses WAV -> OGG/Opus via ffmpeg when available (~15x smaller)."""
+    b64, mime = synthesize_tts(text, timeout=timeout)
+    if not b64:
+        return None, None
+    raw = base64.b64decode(b64)
+    if compress and mime == "audio/wav":
+        import shutil, subprocess
+        if shutil.which("ffmpeg"):
+            try:
+                proc = subprocess.run(
+                    ["ffmpeg", "-hide_banner", "-loglevel", "error", "-f", "wav", "-i", "pipe:0",
+                     "-c:a", "libopus", "-b:a", "32k", "-f", "ogg", "pipe:1"],
+                    input=raw, stdout=subprocess.PIPE, stderr=subprocess.PIPE, timeout=5,
+                )
+                if proc.returncode == 0 and len(proc.stdout) > 200:
+                    return proc.stdout, "audio/ogg"
+            except Exception:
+                pass
+    return raw, mime or "audio/wav"
+
+
+def synthesize_tts(text: str, *, timeout: float = 20.0) -> tuple[str | None, str | None]:
     """Return (audio_b64, audio_mime) using gemini-3.8-flash-lite-tts (with free-tier fallback)."""
     key = _gemini_key()
     if not key or not text.strip():
@@ -229,7 +251,7 @@ def synthesize_tts(text: str, *, timeout: float = 25.0) -> tuple[str | None, str
             "speechConfig": {"voiceConfig": {"prebuiltVoiceConfig": {"voiceName": TTS_VOICE}}},
         },
     }
-    models_to_try = list(dict.fromkeys([TTS_MODEL, TTS_FALLBACK_MODEL, "gemini-3.8-flash-tts", "gemini-3.1-flash-tts-preview"]))
+    models_to_try = list(dict.fromkeys([TTS_MODEL, TTS_FALLBACK_MODEL, "gemini-3.8-flash-lite-tts"]))
     for model in models_to_try:
         url = f"{GEMINI_API}/{model}:generateContent"
         try:
@@ -488,10 +510,10 @@ def serialize_case(case: dict) -> dict:
 
     signed = bool((case.get("signoffs") or {}).get("preauth") or (case.get("signoffs") or {}).get("discharge"))
     stage = case.get("stage", "eligible")
-    has_clinical = bool(fields and (fields.get("diagnosis") or fields.get("procedure") or fields.get("history") or pkg))
+    core_count = sum(1 for k in ("diagnosis", "history", "vitals", "procedure") if (fields.get(k) or {}).get("value"))
     if stage in ("preauth_submitted", "preauth_approved", "in_treatment", "discharged", "claim_submitted", "claim_approved", "paid", "deducted", "claim_query") or signed:
         guided_step = 4
-    elif not has_clinical:
+    elif (not pkg) or (core_count < 2):
         guided_step = 1
     elif missing or flags:
         guided_step = 2
@@ -972,7 +994,7 @@ CRITICAL RULES:
    - "tenglish": Telugu grammar/words mixed with English medical terms.
    - "english": English sentences.
 2. Self-corrections: extract ONLY the final corrected value (e.g. "pulse 104, nahi 102" -> 102).
-3. NEVER invent unspoken clinical values. Leave unspoken fields null.
+3. STRICT ANTI-HALLUCINATION RULE: Extract ONLY facts EXPLICITLY spoken in THIS audio clip or text. If a field (diagnosis, history, vitals, labs, procedure, room_type, los_days) was NOT explicitly spoken here, you MUST output null. NEVER guess, infer, assume defaults (like room_type="B" or los_days=2), or copy example values.
 4. Intent rules:
    - "payer_query": if the user mentions a TMS / insurer / payer query or asks to reply to / justify a query (e.g. "TMS asked to justify the 3-day stay and attach CBC", "TMS ne query bheji hai").
    - "discharge_note": if the doctor talks about discharging the patient, recovery/condition at discharge, final bill amount, or follow-up medicines/advice.
@@ -998,7 +1020,124 @@ STRICT LANGUAGE MATCHING RULE (mandatory):
 Always end with ONE clear, gentle next step. Never invent facts not in the JSON."""
 
 
+def _format_bedside_reply(view: dict, lang: str, action: str) -> str:
+    """Fast, warm, 100% accurate multilingual bedside reply (0 ms vs ~0.5-1.5s extra LLM call)."""
+    pt = view["patient"]["name"]
+    pkg = view.get("package")
+    pkg_code = pkg["code"] if pkg else ""
+    pkg_amt = f"₹{int(pkg['amount']):,}" if pkg and pkg.get("amount") else ""
+    missing = [m["label"].split("(")[0].strip() for m in (view.get("missing") or [])]
+    first_miss = missing[0] if missing else ""
+    flags = [f["message"] for f in (view.get("flags") or [])]
+
+    if action == "ask_flags" and flags:
+        if lang == "hinglish":
+            return f"Ek vital value galat lag rahi hai ({flags[0]}). Please ek baar phir bol dijiye."
+        if lang == "hindi":
+            return f"एक वाइटल वैल्यू सही नहीं लग रही ({flags[0]})। कृपया दोबारा बता दीजिए।"
+        if lang in ("telugu", "tenglish"):
+            return f"ఒక వైటల్ వాల్యూ సరిగా లేదు ({flags[0]}). దయచేసి మళ్ళీ చెప్పండి."
+        return f"One vital value looks unusual ({flags[0]}). Could you repeat that?"
+
+    if action == "need_more":
+        if lang == "hinglish":
+            return "Main case details theek se sun nahi paaya. Diagnosis, symptoms, vitals aur surgery bata dijiye."
+        if lang == "hindi":
+            return "मैं केस की जानकारी ठीक से सुन नहीं पाया। कृपया डायग्नोसिस, लक्षण, वाइटल्स और सर्जरी बता दीजिए।"
+        if lang in ("telugu", "tenglish"):
+            return "కేసు వివరాలు సరిగా వినిపించలేదు. దయచేసి డయాగ్నోసిస్, లక్షణాలు, వైటల్స్ మరియు సర్జరీ చెప్పండి."
+        return "I didn't catch the case details. Please tell me the diagnosis, symptoms, vitals, and planned surgery."
+
+    if action == "ask_missing":
+        # If package isn't matched yet, guide them to give remaining core details
+        if not pkg:
+            top_m = ", ".join(missing[:2]) if missing else "vitals and planned surgery"
+            if lang == "hinglish":
+                return f"{pt} ka note save ho gaya. Package match karne ke liye {top_m} bhi bata dijiye."
+            if lang == "hindi":
+                return f"{pt} का नोट सेव हो गया है। पैकेज मैच करने के लिए {top_m} भी बता दीजिए।"
+            if lang in ("telugu", "tenglish"):
+                return f"{pt} నోట్ సేవ్ అయింది. ప్యాకేజీ మ్యాచ్ చేయడానికి {top_m} కూడా చెప్పండి."
+            return f"Noted for {pt}. Please also tell me {top_m} so I can match the PM-JAY package."
+
+        is_lab_or_scan = any(w in first_miss.lower() for w in ("wbc", "cbc", "usg", "scan", "ecg", "echo", "xray", "x-ray", "platelet", "sugar", "troponin", "ns1", "widal", "abg", "cag"))
+        n_miss = len(missing)
+        if lang == "hinglish":
+            if n_miss == 1:
+                tail = f"Bas {first_miss} missing hai — bol dijiye ya report ki photo le lijiye." if is_lab_or_scan else f"Bas {first_miss} missing hai — bol dijiye."
+            else:
+                tail = f"{n_miss} cheezein baaki hain — pehle {first_miss} bata dijiye ya photo le lijiye." if is_lab_or_scan else f"{n_miss} cheezein baaki hain — pehle {first_miss} bata dijiye."
+            return f"{pkg_code} {pkg_amt} match ho gaya. {tail}"
+        if lang == "hindi":
+            if n_miss == 1:
+                tail = f"बस {first_miss} बाकी है — बोल दीजिए या रिपोर्ट की फोटो ले लीजिए।" if is_lab_or_scan else f"बस {first_miss} बाकी है — बता दीजिए।"
+            else:
+                tail = f"{n_miss} चीज़ें बाकी हैं — पहले {first_miss} बता दीजिए या फोटो ले लीजिए।" if is_lab_or_scan else f"{n_miss} चीज़ें बाकी हैं — पहले {first_miss} बता दीजिए।"
+            return f"{pkg_code} {pkg_amt} मैच हो गया है। {tail}"
+        if lang in ("telugu", "tenglish"):
+            if n_miss == 1:
+                tail = f"ఇంకా {first_miss} మాత్రమే మిస్ అయింది — చెప్పండి లేదా ఫోటో తీయండి." if is_lab_or_scan else f"ఇంకా {first_miss} మాత్రమే మిస్ అయింది — చెప్పండి."
+            else:
+                tail = f"ఇంకా {n_miss} వివరాలు మిస్ అయ్యాయి — ముందుగా {first_miss} చెప్పండి లేదా ఫోటో తీయండి." if is_lab_or_scan else f"ఇంకా {n_miss} వివరాలు మిస్ అయ్యాయి — ముందుగా {first_miss} చెప్పండి."
+            return f"{pkg_code} {pkg_amt} మ్యాచ్ అయింది. {tail}"
+        if n_miss == 1:
+            tail = f"Only {first_miss} is missing — speak it or snap the report photo." if is_lab_or_scan else f"Only {first_miss} is missing — please tell me."
+        else:
+            tail = f"{n_miss} items are still needed — next, tell me {first_miss} or snap the report photo." if is_lab_or_scan else f"{n_miss} items are still needed — next, please tell me {first_miss}."
+        return f"Matched {pkg_code} for {pkg_amt}. {tail}"
+
+    if action == "ask_confirm_preauth":
+        if lang == "hinglish":
+            return f"{pt} ke liye {pkg_code} {pkg_amt} sab check ho gaya. Finalize karne ke liye 'Haan, confirm' boliye."
+        if lang == "hindi":
+            return f"{pt} के लिए {pkg_code} {pkg_amt} सब चेक हो गया है। फाइनल करने के लिए 'हाँ, कन्फर्म' बोलिए।"
+        if lang in ("telugu", "tenglish"):
+            return f"{pt} కోసం {pkg_code} {pkg_amt} అన్నీ చెక్ అయ్యాయి. ఫైనలైజ్ చేయడానికి 'Yes, confirm' చెప్పండి."
+        return f"All checks are complete for {pt} under {pkg_code} ({pkg_amt}). Say 'Yes, confirm' to finalize."
+
+    if action == "preauth_finalized":
+        if lang == "hinglish":
+            return f"{pt} ka Pre-Auth confirm ho gaya hai. Insurance desk ke liye PDF ready hai."
+        if lang == "hindi":
+            return f"{pt} का प्री-ऑथ कन्फर्म हो गया है। इंश्योरेंस डेस्क के लिए पीडीएफ तैयार है।"
+        if lang in ("telugu", "tenglish"):
+            return f"{pt} ప్రీ-ఆథ్ కన్ఫర్మ్ అయింది. ఇన్సూరెన్స్ డెస్క్ కోసం PDF సిద్ధంగా ఉంది."
+        return f"Pre-auth is confirmed for {pt}. The PDF is ready for the insurance desk."
+
+    if action == "admitted":
+        if lang == "hinglish":
+            return f"{pt} ko Admitted mark kar diya hai aur Nurse Ward mein active hain."
+        if lang == "hindi":
+            return f"{pt} को एडमिट मार्क कर दिया गया है और वे नर्स वार्ड में एक्टिव हैं।"
+        if lang in ("telugu", "tenglish"):
+            return f"{pt} ని అడ్మిట్ చేసాము, ఇప్పుడు నర్స్ వార్డ్‌లో ఉన్నారు."
+        return f"{pt} is marked Admitted and active in the Nurse Ward."
+
+    if action == "discharge_ready":
+        if lang == "hinglish":
+            return f"{pt} ka discharge note save ho gaya. Final claim finalize karne ke liye 'Haan, confirm' boliye."
+        if lang == "hindi":
+            return f"{pt} का डिस्चार्ज नोट सेव हो गया है। फाइनल क्लेम के लिए 'हाँ, कन्फर्म' बोलिए।"
+        if lang in ("telugu", "tenglish"):
+            return f"{pt} డిశ్చార్జ్ నోట్ సేవ్ అయింది. ఫైనల్ క్లెయిమ్ కోసం 'Yes, confirm' చెప్పండి."
+        return f"Discharge note saved for {pt}. Say 'Yes, confirm' to finalize the claim."
+
+    if action == "claim_finalized":
+        if lang == "hinglish":
+            return f"{pt} ka final PM-JAY claim ready hai. Aap PDF download kar sakte hain."
+        if lang == "hindi":
+            return f"{pt} का फाइनल पीएम-जय क्लेम तैयार है। आप पीडीएफ डाउनलोड कर सकते हैं।"
+        if lang in ("telugu", "tenglish"):
+            return f"{pt} ఫైనల్ PM-JAY క్లెయిమ్ సిద్ధంగా ఉంది. మీరు PDF డౌన్‌లోడ్ చేసుకోవచ్చు."
+        return f"The final PM-JAY claim for {pt} is ready to download."
+
+    return ""
+
+
 def _generate_case_reply(view: dict, lang: str, action: str) -> str:
+    fast = _format_bedside_reply(view, lang, action)
+    if fast:
+        return _clean_spoken_text(fast)
     summary = {
         "target_language": lang,
         "action": action,
@@ -1129,6 +1268,7 @@ def handle_patient_proof(
     mime_type: str | None = None,
     doc_type_hint: str | None = None,
     language: str | None = None,
+    skip_tts: bool = False,
 ) -> dict:
     t0 = time.time()
     seed.ensure()
@@ -1199,7 +1339,7 @@ def handle_patient_proof(
         f"Facts JSON:\n{json.dumps({'target_language': lang, 'title': title, 'summary': summary, 'checklist_done': view['checklist_done'], 'checklist_total': view['checklist_total'], 'missing': [m['label'] for m in view['missing']]}, ensure_ascii=False)}"
     )
     reply = _clean_spoken_text(_gemini_text(confirm_prompt, system=REPLY_SYSTEM))
-    audio_b64, audio_mime = synthesize_tts(reply)
+    audio_b64, audio_mime = (None, None) if skip_tts else synthesize_tts(reply)
 
     msgs = case.setdefault("voice_messages", [])
     msgs.append({"role": "user", "text": f"Attached photo: {title}", "language": lang, "at": now_iso})
@@ -1223,7 +1363,7 @@ def handle_patient_proof(
     }
 
 
-def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None) -> dict:
+def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None, skip_tts: bool = False) -> dict:
     t0 = time.time()
     seed.ensure()
     case = db.get(cid)
@@ -1337,7 +1477,7 @@ def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: s
             "at": now_iso,
         }
         action = "claim_finalized"
-    elif intent == "confirm_yes" and prev_status in ("awaiting_confirmation", "preauth_ready"):
+    elif intent == "confirm_yes" and case.get("package") and not rule_out["missing"] and prev_status in ("awaiting_confirmation", "preauth_ready"):
         case["stage"] = "preauth_ready"
         case.setdefault("times", {})["preauth_ready"] = now_iso
         case.setdefault("signoffs", {})["preauth"] = {
@@ -1361,7 +1501,7 @@ def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: s
 
     updated_view = serialize_case(case)
     reply = _generate_case_reply(updated_view, lang, action)
-    reply_audio_b64, reply_audio_mime = synthesize_tts(reply)
+    reply_audio_b64, reply_audio_mime = (None, None) if skip_tts else synthesize_tts(reply)
 
     msgs = case.setdefault("voice_messages", [])
     if transcript:
@@ -1389,10 +1529,10 @@ def handle_patient_voice(cid: str, *, audio_b64: str | None = None, mime_type: s
     }
 
 
-def handle_voice_new_patient(*, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None) -> dict:
+def handle_voice_new_patient(*, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None, skip_tts: bool = False) -> dict:
     """Create a new PM-JAY patient in SQLite directly from a voice recording and process their clinical note."""
     created = create_patient(name="New Patient", age=40, sex="M")
-    return handle_patient_voice(created["id"], audio_b64=audio_b64, mime_type=mime_type, text=text)
+    return handle_patient_voice(created["id"], audio_b64=audio_b64, mime_type=mime_type, text=text, skip_tts=skip_tts)
 
 
 # ---------------------------------------------------------------------------
@@ -1532,7 +1672,7 @@ def _answer_ward_question(beds: list[dict], focus: str | None, target_cid: str |
     }, [b["case_id"] for b in alerted]
 
 
-def handle_ward_voice(*, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None) -> dict:
+def handle_ward_voice(*, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None, skip_tts: bool = False) -> dict:
     t0 = time.time()
     if not ai_ready():
         return {
@@ -1659,7 +1799,7 @@ def handle_ward_voice(*, audio_b64: str | None = None, mime_type: str | None = N
         )
 
     reply = _clean_spoken_text(_gemini_text(prompt, system=REPLY_SYSTEM))
-    reply_audio_b64, reply_audio_mime = synthesize_tts(reply)
+    reply_audio_b64, reply_audio_mime = (None, None) if skip_tts else synthesize_tts(reply)
 
     msgs = _load_ward_messages()
     if transcript:
