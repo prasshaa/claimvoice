@@ -11,12 +11,12 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="icon" type="image/svg+xml" href="/static/icon.svg" />
   <link rel="apple-touch-icon" href="/static/icon-192.png" />
-  <link rel="stylesheet" href="/static/voice.css?v=2" />
+  <link rel="stylesheet" href="/static/voice.css?v=3" />
 </head>
 <body>
   <header class="topbar">
     <div class="topbar-inner">
-      <div class="brand">
+      <button id="brand-home" class="brand" type="button" aria-label="Go to Patients list">
         <span class="brand-mark" aria-hidden="true">
           <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
             <rect x="9" y="3" width="6" height="11" rx="3" />
@@ -24,18 +24,18 @@
             <line x1="12" y1="18" x2="12" y2="21" />
           </svg>
         </span>
-        <div>
-          <div class="brand-name">ClaimVoice</div>
-          <div class="brand-sub">PM-JAY Voice AI</div>
-        </div>
-      </div>
+        <span class="brand-text">
+          <span class="brand-name">ClaimVoice</span>
+          <span class="brand-sub">PM-JAY Voice AI</span>
+        </span>
+      </button>
 
-      <nav class="mode-switch" role="tablist" aria-label="Workspace mode">
-        <button id="tab-doctor" class="mode-btn active" role="tab" aria-selected="true" data-mode="doctor">Doctor Claim</button>
-        <button id="tab-nurse" class="mode-btn" role="tab" aria-selected="false" data-mode="nurse">Nurse Ward</button>
+      <nav class="mode-switch" role="tablist" aria-label="Primary sections">
+        <button id="nav-patients" class="mode-btn active" role="tab" aria-selected="true" data-nav="patients">Patients</button>
+        <button id="nav-ward" class="mode-btn" role="tab" aria-selected="false" data-nav="ward">Nurse Ward</button>
       </nav>
 
-      <button id="btn-reset" class="reset-btn" type="button" title="Reset demo to a fresh start">
+      <button id="btn-reset" class="reset-btn" type="button" title="Reset demo patients and ward">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
           <path d="M3 12a9 9 0 1 0 3-6.7L3 8" />
           <path d="M3 3v5h5" />
@@ -45,143 +45,254 @@
     </div>
   </header>
 
-  <main class="shell">
-    <!-- Left / Top Panel: Hero Voice Orb + Conversation -->
-    <section class="panel voice-panel" aria-label="Voice Assistant">
-      <div class="voice-head">
-        <span id="ai-pill" class="ai-pill ready">
+  <!-- VIEW 1: PATIENTS LIST (Default Home) -->
+  <main id="screen-patients" class="patients-shell">
+    <div class="patients-header">
+      <div>
+        <h1 class="page-title">PM-JAY Patients</h1>
+        <p class="page-sub">Open any patient to continue by voice, or register a new patient</p>
+      </div>
+      <div class="patients-actions">
+        <span id="home-ai-pill" class="ai-pill ready">
           <span class="dot"></span>
-          <span id="ai-pill-text">Voice AI Ready</span>
+          <span id="home-ai-text">Voice AI Ready</span>
         </span>
-        <span class="lang-hint">EN · HI · Hinglish · TE</span>
+        <button id="btn-new-patient" class="primary-btn" type="button">+ New Patient</button>
       </div>
+    </div>
 
-      <div class="orb-stage">
-        <div id="orb-wrap" class="orb-wrap state-idle">
-          <div class="orb-ring ring-1"></div>
-          <div class="orb-ring ring-2"></div>
-          <button id="voice-orb" class="orb" type="button" aria-label="Tap to speak">
-            <span class="orb-icon icon-mic" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="9" y="2.5" width="6" height="11.5" rx="3" />
-                <path d="M5 11a7 7 0 0 0 14 0" />
-                <line x1="12" y1="18" x2="12" y2="21.5" />
-                <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
-              </svg>
-            </span>
-            <span class="orb-icon icon-stop" aria-hidden="true">
-              <svg viewBox="0 0 24 24" fill="currentColor">
-                <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
-              </svg>
-            </span>
-            <span class="orb-icon icon-spin" aria-hidden="true">
-              <span class="spinner"></span>
-            </span>
-            <span class="orb-icon icon-bars" aria-hidden="true">
-              <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
-            </span>
-          </button>
-        </div>
-
-        <div id="orb-title" class="orb-title">Tap to speak</div>
-        <div id="orb-sub" class="orb-sub">Speak naturally in English, Hindi, Hinglish, or Telugu</div>
-
-        <div id="audio-controls" class="audio-controls" hidden>
-          <button id="btn-replay" class="mini-btn" type="button">Replay reply</button>
-          <button id="btn-stop-audio" class="mini-btn subtle" type="button">Stop</button>
-        </div>
-        <div id="error-banner" class="error-banner" hidden></div>
-      </div>
-
-      <div class="convo-section">
-        <div class="convo-label">Voice conversation</div>
-        <div id="convo-log" class="convo-log" aria-live="polite"></div>
-      </div>
-
-      <details id="fallback-drawer" class="fallback-drawer">
-        <summary>Fallback: type or play a sample</summary>
-        <div class="fallback-body">
-          <div id="sample-chips" class="sample-chips"></div>
-          <form id="fallback-form" class="fallback-form">
-            <input id="fallback-input" type="text" placeholder="Type what a doctor or nurse would say…" autocomplete="off" />
-            <button type="submit" class="send-btn">Send</button>
-          </form>
-        </div>
-      </details>
-    </section>
-
-    <!-- Right / Bottom Panel: Live Claim Card OR Nurse Ward Grid -->
-    <section class="panel data-panel" aria-label="Live clinical view">
-      <!-- Doctor Claim View -->
-      <div id="view-doctor" class="view-block">
-        <div class="panel-head">
-          <div>
-            <h1 class="panel-title">PM-JAY Pre-Auth Claim</h1>
-            <p class="panel-sub">Updated live from voice · Fixed PM-JAY HBP 2022 rules</p>
-          </div>
-          <span id="doc-status-pill" class="status-pill status-idle">Listening</span>
-        </div>
-
-        <div class="claim-top-grid">
-          <div class="info-card">
-            <div class="card-kicker">Patient</div>
-            <div id="doc-patient-name" class="patient-name empty">Speak a patient note to begin</div>
-            <div id="doc-patient-meta" class="patient-meta">Ayushman Bharat PM-JAY · Cashless</div>
-          </div>
-
-          <div id="doc-pkg-card" class="info-card pkg-card empty">
-            <div class="card-kicker">Matched PM-JAY Package</div>
-            <div id="doc-pkg-name" class="pkg-name">Pending diagnosis</div>
-            <div id="doc-pkg-rate" class="pkg-rate">—</div>
-          </div>
-        </div>
-
-        <div id="doc-flags" class="flags-box" hidden></div>
-
-        <div class="clinical-grid">
-          <div class="kv-cell"><span class="kv-k">Diagnosis</span><span id="kv-diagnosis" class="kv-v empty">—</span></div>
-          <div class="kv-cell"><span class="kv-k">Planned Treatment</span><span id="kv-procedure" class="kv-v empty">—</span></div>
-          <div class="kv-cell"><span class="kv-k">History</span><span id="kv-history" class="kv-v empty">—</span></div>
-          <div class="kv-cell"><span class="kv-k">Vitals</span><span id="kv-vitals" class="kv-v empty">—</span></div>
-          <div class="kv-cell"><span class="kv-k">Labs &amp; Scans</span><span id="kv-labs" class="kv-v empty">—</span></div>
-          <div class="kv-cell"><span class="kv-k">Expected Stay</span><span id="kv-stay" class="kv-v empty">—</span></div>
-        </div>
-
-        <div class="checklist-card">
-          <div class="checklist-head">
-            <span class="card-kicker">Payer Checklist</span>
-            <span id="checklist-count" class="checklist-count">0 / 0</span>
-          </div>
-          <div class="progress-track"><div id="checklist-bar" class="progress-fill" style="width:0%"></div></div>
-          <ul id="doc-checklist" class="checklist-list"></ul>
-        </div>
-
-        <div id="doc-finalized-bar" class="finalized-bar" hidden>
-          <div>
-            <div class="finalized-title">Claim confirmed by voice</div>
-            <div class="finalized-sub">All required PM-JAY pre-auth items verified</div>
-          </div>
-          <a id="btn-download-pdf" class="pdf-btn" href="/api/voice/doctor/preauth.pdf" target="_blank" rel="noopener">
-            Download Pre-Auth PDF
-          </a>
-        </div>
-      </div>
-
-      <!-- Nurse Ward View -->
-      <div id="view-nurse" class="view-block" hidden>
-        <div class="panel-head">
-          <div>
-            <h1 class="panel-title">General Ward · 4 Beds</h1>
-            <p class="panel-sub">Speak a multi-bed sweep or ask a ward question aloud</p>
-          </div>
-          <span id="nurse-alert-pill" class="status-pill status-ok">All stable</span>
-        </div>
-
-        <div id="ward-grid" class="ward-grid"></div>
-      </div>
-    </section>
+    <div id="patients-grid" class="patients-grid"></div>
   </main>
 
-  <script src="/static/voice.js?v=2"></script>
+  <!-- VIEW 2: WORKSPACE (Patient Case OR Nurse Ward — shares the Hero Voice Orb) -->
+  <main id="screen-workspace" class="workspace-wrap" hidden>
+    <!-- Case Header Bar (shown in Patient Case view) -->
+    <div id="case-bar" class="case-bar" hidden>
+      <div class="case-bar-left">
+        <button id="btn-back-patients" class="back-btn" type="button">← Patients</button>
+        <div class="case-bar-who">
+          <div id="cb-name" class="cb-name">Patient</div>
+          <div id="cb-meta" class="cb-meta">PM-JAY</div>
+        </div>
+      </div>
+      <div class="stage-steps" aria-label="Claim workflow stage">
+        <span id="step-1" class="step-pill">1. Pre-Auth</span>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <span id="step-2" class="step-pill">2. Admitted</span>
+        <span class="step-arrow" aria-hidden="true">→</span>
+        <span id="step-3" class="step-pill">3. Discharge &amp; Claim</span>
+      </div>
+    </div>
+
+    <div class="shell">
+      <!-- Left / Top Panel: Hero Voice Orb + Conversation -->
+      <section class="panel voice-panel" aria-label="Voice Assistant">
+        <div class="voice-head">
+          <span id="ai-pill" class="ai-pill ready">
+            <span class="dot"></span>
+            <span id="ai-pill-text">Voice AI Ready</span>
+          </span>
+          <span class="lang-hint">EN · HI · Hinglish · TE</span>
+        </div>
+
+        <div class="orb-stage">
+          <div id="orb-wrap" class="orb-wrap state-idle">
+            <div class="orb-ring ring-1"></div>
+            <div class="orb-ring ring-2"></div>
+            <button id="voice-orb" class="orb" type="button" aria-label="Tap to speak">
+              <span class="orb-icon icon-mic" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="9" y="2.5" width="6" height="11.5" rx="3" />
+                  <path d="M5 11a7 7 0 0 0 14 0" />
+                  <line x1="12" y1="18" x2="12" y2="21.5" />
+                  <line x1="8.5" y1="21.5" x2="15.5" y2="21.5" />
+                </svg>
+              </span>
+              <span class="orb-icon icon-stop" aria-hidden="true">
+                <svg viewBox="0 0 24 24" fill="currentColor">
+                  <rect x="6.5" y="6.5" width="11" height="11" rx="2.5" />
+                </svg>
+              </span>
+              <span class="orb-icon icon-spin" aria-hidden="true">
+                <span class="spinner"></span>
+              </span>
+              <span class="orb-icon icon-bars" aria-hidden="true">
+                <span class="eq"><i></i><i></i><i></i><i></i><i></i></span>
+              </span>
+            </button>
+          </div>
+
+          <div id="orb-title" class="orb-title">Tap to speak</div>
+          <div id="orb-sub" class="orb-sub">Speak naturally in English, Hindi, Hinglish, or Telugu</div>
+
+          <div id="audio-controls" class="audio-controls" hidden>
+            <button id="btn-replay" class="mini-btn" type="button">Replay reply</button>
+            <button id="btn-stop-audio" class="mini-btn subtle" type="button">Stop</button>
+          </div>
+          <div id="error-banner" class="error-banner" hidden></div>
+        </div>
+
+        <div class="convo-section">
+          <div class="convo-label">Voice conversation</div>
+          <div id="convo-log" class="convo-log" aria-live="polite"></div>
+        </div>
+
+        <details id="fallback-drawer" class="fallback-drawer">
+          <summary>Fallback: type or play a sample</summary>
+          <div class="fallback-body">
+            <div id="sample-chips" class="sample-chips"></div>
+            <form id="fallback-form" class="fallback-form">
+              <input id="fallback-input" type="text" placeholder="Type what a doctor or nurse would say…" autocomplete="off" />
+              <button type="submit" class="send-btn">Send</button>
+            </form>
+          </div>
+        </details>
+      </section>
+
+      <!-- Right / Bottom Panel: Patient Case 3-Tab Panel OR Nurse Ward Grid -->
+      <section class="panel data-panel" aria-label="Live clinical workspace">
+        <!-- PATIENT CASE WORKSPACE -->
+        <div id="view-case" class="view-block" hidden>
+          <div class="panel-head">
+            <div class="subtabs" role="tablist" aria-label="Case sections">
+              <button class="subtab active" role="tab" data-subtab="overview">Overview &amp; Checklist</button>
+              <button class="subtab" role="tab" data-subtab="packages">Packages &amp; Discharge</button>
+              <button class="subtab" role="tab" data-subtab="pdfs">Hand-offs &amp; PDFs</button>
+            </div>
+            <span id="case-status-pill" class="status-pill status-idle">New</span>
+          </div>
+
+          <!-- Subtab 1: Overview & Checklist -->
+          <div id="subtab-overview" class="subtab-pane">
+            <div class="claim-top-grid">
+              <div class="info-card">
+                <div class="card-kicker">Patient &amp; Latest Ward Vitals</div>
+                <div id="doc-patient-name" class="patient-name">—</div>
+                <div id="doc-patient-meta" class="patient-meta">—</div>
+                <div id="doc-ward-alerts" class="alert-row" style="margin-top:8px;margin-bottom:0" hidden></div>
+              </div>
+
+              <div id="doc-pkg-card" class="info-card pkg-card empty">
+                <div class="card-kicker">Matched PM-JAY Package</div>
+                <div id="doc-pkg-name" class="pkg-name">Pending diagnosis</div>
+                <div id="doc-pkg-rate" class="pkg-rate">—</div>
+              </div>
+            </div>
+
+            <div id="doc-flags" class="flags-box" hidden></div>
+
+            <div class="clinical-grid">
+              <div class="kv-cell"><span class="kv-k">Diagnosis</span><span id="kv-diagnosis" class="kv-v empty">—</span></div>
+              <div class="kv-cell"><span class="kv-k">Planned Treatment</span><span id="kv-procedure" class="kv-v empty">—</span></div>
+              <div class="kv-cell"><span class="kv-k">History</span><span id="kv-history" class="kv-v empty">—</span></div>
+              <div class="kv-cell"><span class="kv-k">Vitals</span><span id="kv-vitals" class="kv-v empty">—</span></div>
+              <div class="kv-cell"><span class="kv-k">Labs &amp; Scans</span><span id="kv-labs" class="kv-v empty">—</span></div>
+              <div class="kv-cell"><span class="kv-k">Expected Stay</span><span id="kv-stay" class="kv-v empty">—</span></div>
+            </div>
+
+            <div class="checklist-card">
+              <div class="checklist-head">
+                <span class="card-kicker">Payer Checklist (HBP 2022)</span>
+                <span id="checklist-count" class="checklist-count">0 / 0</span>
+              </div>
+              <div class="progress-track"><div id="checklist-bar" class="progress-fill" style="width:0%"></div></div>
+              <ul id="doc-checklist" class="checklist-list"></ul>
+            </div>
+          </div>
+
+          <!-- Subtab 2: Packages & Discharge -->
+          <div id="subtab-packages" class="subtab-pane" hidden>
+            <div class="section-box">
+              <div class="card-kicker">PM-JAY Package &amp; Rate Breakdown</div>
+              <div id="pkg-detail-box" class="pkg-detail-box"></div>
+            </div>
+
+            <div class="section-box">
+              <div class="card-kicker">Discharge &amp; Final Bill</div>
+              <div id="discharge-detail-box" class="discharge-detail-box"></div>
+            </div>
+
+            <div class="section-box">
+              <div class="card-kicker">Workflow Actions (or just speak them aloud)</div>
+              <div id="stage-actions-row" class="stage-actions-row"></div>
+            </div>
+          </div>
+
+          <!-- Subtab 3: Hand-offs & PDFs -->
+          <div id="subtab-pdfs" class="subtab-pane" hidden>
+            <p class="panel-sub" style="margin:0 0 14px">Generated directly from this patient's saved PM-JAY record.</p>
+            <div id="exports-grid" class="exports-grid"></div>
+          </div>
+        </div>
+
+        <!-- NURSE WARD VIEW (Linked to SQLite Patients) -->
+        <div id="view-ward" class="view-block" hidden>
+          <div class="panel-head">
+            <div>
+              <h1 class="panel-title">Hospital Ward · Live Patients</h1>
+              <p class="panel-sub">Synced with SQLite patient records · Speak a multi-bed sweep or ask a ward question</p>
+            </div>
+            <span id="nurse-alert-pill" class="status-pill status-ok">All stable</span>
+          </div>
+
+          <div id="ward-grid" class="ward-grid"></div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <!-- NEW PATIENT MODAL (Speak OR Quick 3-Field Form) -->
+  <div id="new-patient-modal" class="modal-backdrop" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modal-title">
+      <div class="modal-head">
+        <h2 id="modal-title">Register New PM-JAY Patient</h2>
+        <button id="modal-close" class="icon-close" type="button" aria-label="Close">×</button>
+      </div>
+
+      <div class="modal-voice-box">
+        <div class="card-kicker">Fastest · Register by Voice</div>
+        <p class="modal-hint">Tap below and speak the patient's name, age, and clinical note in English, Hindi, Hinglish, or Telugu.</p>
+        <button id="btn-modal-voice" class="modal-voice-btn" type="button">
+          <span id="modal-voice-label">Tap to speak new patient</span>
+        </button>
+        <div id="modal-voice-err" class="error-banner" hidden></div>
+      </div>
+
+      <div class="modal-divider"><span>or enter 3 quick fields</span></div>
+
+      <form id="new-patient-form" class="modal-form">
+        <label class="field-label">
+          <span>Patient Name *</span>
+          <input id="np-name" type="text" required placeholder="e.g. Ravi Kumar" />
+        </label>
+        <div class="form-row-2">
+          <label class="field-label">
+            <span>Age</span>
+            <input id="np-age" type="number" min="1" max="119" value="42" />
+          </label>
+          <label class="field-label">
+            <span>Gender</span>
+            <select id="np-sex">
+              <option value="M">Male</option>
+              <option value="F">Female</option>
+            </select>
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field-label">
+            <span>PM-JAY ID</span>
+            <input id="np-card" type="text" placeholder="Auto-generated if blank" />
+          </label>
+          <label class="field-label">
+            <span>Bed (optional)</span>
+            <input id="np-bed" type="text" placeholder="e.g. Ward A / Bed 6" />
+          </label>
+        </div>
+        <button type="submit" class="primary-btn full">Create &amp; Open Voice Case</button>
+      </form>
+    </div>
+  </div>
+
+  <script src="/static/voice.js?v=3"></script>
 </body>
 </html>

@@ -1368,7 +1368,7 @@ def evals():
 
 
 # ---------------------------------------------------------------------------
-# Voice AI Agent v2 (Doctor Claim + Nurse Ward)
+# Voice AI Agent v3 (Multi-Patient SQLite Workflow + Linked Nurse Ward)
 # ---------------------------------------------------------------------------
 
 class VoiceTurnIn(BaseModel):
@@ -1377,8 +1377,19 @@ class VoiceTurnIn(BaseModel):
     text: str | None = Field(default=None, max_length=4000)
 
 
-class VoiceResetIn(BaseModel):
-    mode: str = "all"
+class NewPatientIn(BaseModel):
+    name: str = Field(min_length=1, max_length=120)
+    age: int | None = Field(default=40, ge=1, le=119)
+    sex: str = Field(default="M", max_length=10)
+    card_id: str = Field(default="", max_length=60)
+    bed: str = Field(default="", max_length=60)
+
+
+class StageActionIn(BaseModel):
+    action: str  # admit | start_discharge | finalize_claim
+    bill_amount: int | None = Field(default=None, ge=0, le=10_000_000)
+    days: int | None = Field(default=None, ge=1, le=90)
+    summary: str | None = Field(default=None, max_length=2000)
 
 
 @app.get("/api/voice/state")
@@ -1386,50 +1397,108 @@ def voice_state():
     return voice_agent.get_state()
 
 
-@app.post("/api/voice/doctor")
-def voice_doctor(body: VoiceTurnIn):
+@app.get("/api/voice/patients")
+def voice_list_patients():
+    return {"patients": voice_agent.list_patients(), "ai_ready": voice_agent.ai_ready()}
+
+
+@app.post("/api/voice/patients")
+def voice_create_patient(body: NewPatientIn):
+    return {"case": voice_agent.create_patient(name=body.name, age=body.age, sex=body.sex, card_id=body.card_id, bed=body.bed)}
+
+
+@app.post("/api/voice/patients/voice-new")
+def voice_create_patient_by_voice(body: VoiceTurnIn):
     if not body.audio_b64 and not (body.text and body.text.strip()):
         raise HTTPException(400, "Record a voice note or enter text first.")
     try:
-        return voice_agent.handle_doctor_turn(
-            audio_b64=body.audio_b64,
-            mime_type=body.mime_type,
-            text=body.text,
-        )
+        return voice_agent.handle_voice_new_patient(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
     except Exception as e:
-        log.exception("Voice doctor turn failed")
+        log.exception("Voice new patient failed")
         raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
 
 
-@app.post("/api/voice/nurse")
-def voice_nurse(body: VoiceTurnIn):
+@app.get("/api/voice/patients/{cid}")
+def voice_get_patient(cid: str):
+    c = voice_agent.get_patient(cid)
+    if not c:
+        raise HTTPException(404, "Patient not found")
+    return {"case": c, "ai_ready": voice_agent.ai_ready()}
+
+
+@app.post("/api/voice/patients/{cid}/voice")
+def voice_patient_turn(cid: str, body: VoiceTurnIn):
     if not body.audio_b64 and not (body.text and body.text.strip()):
         raise HTTPException(400, "Record a voice note or enter text first.")
     try:
-        return voice_agent.handle_nurse_turn(
-            audio_b64=body.audio_b64,
-            mime_type=body.mime_type,
-            text=body.text,
-        )
+        return voice_agent.handle_patient_voice(cid, audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+    except KeyError:
+        raise HTTPException(404, "Patient not found") from None
     except Exception as e:
-        log.exception("Voice nurse turn failed")
+        log.exception("Voice patient turn failed")
+        raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
+
+
+@app.post("/api/voice/patients/{cid}/stage")
+def voice_patient_stage(cid: str, body: StageActionIn):
+    try:
+        return {"case": voice_agent.update_stage(cid, body.action, bill_amount=body.bill_amount, days=body.days, summary=body.summary)}
+    except KeyError:
+        raise HTTPException(404, "Patient not found") from None
+    except ValueError as e:
+        raise HTTPException(400, str(e)) from None
+
+
+@app.get("/api/voice/patients/{cid}/pdf/{kind}")
+def voice_patient_pdf(cid: str, kind: str):
+    if kind not in ("preauth", "discharge", "claim"):
+        raise HTTPException(404, "Unknown PDF kind")
+    try:
+        pdf = voice_agent.export_patient_pdf(cid, kind)
+    except KeyError:
+        raise HTTPException(404, "Patient not found") from None
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'inline; filename="ClaimVoice_{cid}_{kind}.pdf"'},
+    )
+
+
+@app.get("/api/voice/patients/{cid}/nhcx/{kind}")
+def voice_patient_nhcx(cid: str, kind: str):
+    if kind not in ("preauth", "claim"):
+        raise HTTPException(404, "Unknown NHCX bundle kind")
+    try:
+        bundle = voice_agent.export_patient_nhcx(cid, kind)
+    except KeyError:
+        raise HTTPException(404, "Patient not found") from None
+    return Response(
+        json.dumps(bundle, indent=2),
+        media_type="application/json",
+        headers={"Content-Disposition": f'attachment; filename="ClaimVoice_{cid}_{kind}_NHCX.json"'},
+    )
+
+
+@app.get("/api/voice/ward")
+def voice_ward():
+    return {"ward": voice_agent.get_ward_state(), "ai_ready": voice_agent.ai_ready()}
+
+
+@app.post("/api/voice/ward/voice")
+@app.post("/api/voice/nurse")
+def voice_ward_turn(body: VoiceTurnIn):
+    if not body.audio_b64 and not (body.text and body.text.strip()):
+        raise HTTPException(400, "Record a voice note or enter text first.")
+    try:
+        return voice_agent.handle_ward_voice(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+    except Exception as e:
+        log.exception("Voice ward turn failed")
         raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
 
 
 @app.post("/api/voice/reset")
-def voice_reset(body: VoiceResetIn | None = None):
-    mode = body.mode if body and body.mode in ("all", "doctor", "nurse") else "all"
-    return voice_agent.reset_state(mode)
-
-
-@app.get("/api/voice/doctor/preauth.pdf")
-def voice_doctor_preauth_pdf():
-    pdf = voice_agent.build_preauth_pdf()
-    return Response(
-        pdf,
-        media_type="application/pdf",
-        headers={"Content-Disposition": 'inline; filename="ClaimVoice_PMJAY_PreAuth.pdf"'},
-    )
+def voice_reset():
+    return voice_agent.reset_demo()
 
 
 @app.get("/manifest.json")

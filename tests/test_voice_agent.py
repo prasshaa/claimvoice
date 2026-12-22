@@ -1,4 +1,4 @@
-"""Tests for ClaimVoice v2 Voice AI Agent (deterministic rules, MIME normalization, API & PDF)."""
+"""Tests for ClaimVoice v3 Multi-Patient SQLite Workflow + Voice AI Agent."""
 from __future__ import annotations
 
 import base64
@@ -15,15 +15,17 @@ def test_normalize_mime():
     assert voice_agent.normalize_mime(None) == "audio/webm"
 
 
-def test_voice_routes_open_without_login(monkeypatch, tmp_path):
+def test_voice_patients_list_and_pwa_open_without_login(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     cli = TestClient(main.app)
 
-    r = cli.get("/api/voice/state")
+    r = cli.get("/api/voice/patients")
     assert r.status_code == 200
-    d = r.json()
-    assert d["doctor"]["status"] == "idle"
-    assert len(d["nurse"]["beds"]) == 4
+    pts = r.json()["patients"]
+    assert len(pts) >= 5
+    names = {p["patient"]["name"] for p in pts}
+    assert "Lakshmi Devi" in names
+    assert "Suresh Babu" in names
 
     r2 = cli.get("/manifest.json")
     assert r2.status_code == 200
@@ -31,24 +33,23 @@ def test_voice_routes_open_without_login(monkeypatch, tmp_path):
 
     r3 = cli.get("/")
     assert r3.status_code == 200
-    assert "ClaimVoice" in r3.text
+    assert "PM-JAY Patients" in r3.text
     assert "apple-mobile-web-app-capable" in r3.text
 
 
-def test_doctor_flow_deterministic_rules_and_pdf(monkeypatch, tmp_path):
+def test_new_patient_preauth_discharge_and_exports(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-unit-test")
 
     turns = iter([
         {
-            "transcript": "Suresh Babu, 42 male, bed 3. Abdominal pain for 2 days. BP 120/80, pulse 90, SpO2 98. USG shows inflamed appendix. Acute appendicitis, plan lap appendicectomy, 2 days.",
-            "detected_language": "english",
+            "transcript": "Ravi Kumar, 45 male. Abdominal pain for 2 days. BP 120/80, pulse 90, SpO2 98. USG shows inflamed appendix. Acute appendicitis, plan lap appendicectomy, 2 days.",
+            "detected_language": "hinglish",
             "intent": "clinical_note",
             "extracted": {
-                "patient_name": "Suresh Babu",
-                "patient_age": 42,
+                "patient_name": "Ravi Kumar",
+                "patient_age": 45,
                 "patient_sex": "M",
-                "patient_bed": "3",
                 "diagnosis": "Acute appendicitis",
                 "history": "Right lower abdominal pain for 2 days",
                 "procedure": "Laparoscopic appendicectomy",
@@ -58,65 +59,104 @@ def test_doctor_flow_deterministic_rules_and_pdf(monkeypatch, tmp_path):
             },
         },
         {
-            "transcript": "WBC count is 14500",
-            "detected_language": "english",
+            "transcript": "WBC count 14500 hai",
+            "detected_language": "hinglish",
             "intent": "fill_gap",
             "extracted": {"labs": {"wbc": "14500"}},
         },
         {
-            "transcript": "Yes, finalize it",
+            "transcript": "Haan, confirm kar do",
+            "detected_language": "hinglish",
+            "intent": "confirm_yes",
+            "extracted": {},
+        },
+        {
+            "transcript": "Discharge Ravi Kumar today, 3 days stay, recovered well, final bill 20000",
+            "detected_language": "english",
+            "intent": "discharge_note",
+            "extracted": {
+                "los_days": 3,
+                "bill_amount": 20000,
+                "discharge_summary": "Recovered well, stable on oral meds",
+            },
+        },
+        {
+            "transcript": "Yes, finalize the claim",
             "detected_language": "english",
             "intent": "confirm_yes",
             "extracted": {},
         },
     ])
 
-    monkeypatch.setattr(voice_agent, "_gemini_json", lambda parts, system, timeout=25.0: next(turns))
-    monkeypatch.setattr(voice_agent, "_gemini_text", lambda prompt, system, timeout=20.0: "Mocked spoken reply.")
+    monkeypatch.setattr(voice_agent, "_gemini_json", lambda parts, system, timeout=35.0: next(turns))
+    monkeypatch.setattr(voice_agent, "_gemini_text", lambda prompt, system, timeout=30.0: "Mocked spoken reply.")
     monkeypatch.setattr(voice_agent, "synthesize_tts", lambda text, timeout=25.0: (base64.b64encode(b"RIFFdemo").decode(), "audio/wav"))
 
     cli = TestClient(main.app)
-    cli.post("/api/voice/reset", json={"mode": "all"})
 
-    # Turn 1: initial note missing WBC
-    t1 = cli.post("/api/voice/doctor", json={"text": "initial note"}).json()
-    assert t1["state"]["package"]["code"] == "SG017B"
-    assert t1["state"]["package"]["amount"] == 20000
-    assert t1["state"]["status"] == "missing_items"
-    assert [m["key"] for m in t1["state"]["missing"]] == ["labs.wbc"]
+    # Create new patient via form API
+    created = cli.post("/api/voice/patients", json={"name": "Ravi Kumar", "age": 45, "sex": "M"}).json()["case"]
+    cid = created["id"]
+    assert created["stage_badge"] == "New"
+
+    # Turn 1: clinical note missing WBC
+    t1 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "note"}).json()
+    assert t1["case"]["package"]["code"] == "SG017B"
+    assert t1["case"]["package"]["amount"] == 20000
+    assert [m["key"] for m in t1["case"]["missing"]] == ["labs.wbc"]
 
     # Turn 2: fill WBC -> awaiting_confirmation
-    t2 = cli.post("/api/voice/doctor", json={"text": "WBC 14500"}).json()
-    assert t2["state"]["status"] == "awaiting_confirmation"
-    assert t2["state"]["missing"] == []
+    t2 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "WBC 14500"}).json()
+    assert t2["case"]["voice_status"] == "awaiting_confirmation"
+    assert t2["case"]["missing"] == []
 
-    # Turn 3: confirm yes -> finalized
-    t3 = cli.post("/api/voice/doctor", json={"text": "yes"}).json()
-    assert t3["state"]["status"] == "finalized"
-    assert t3["audio_b64"] is not None
+    # Turn 3: confirm Pre-Auth -> Pre-auth ready
+    t3 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "haan"}).json()
+    assert t3["case"]["stage"] == "preauth_ready"
+    assert t3["case"]["stage_badge"] == "Pre-auth ready"
 
-    # Pre-Auth PDF downloads cleanly
-    pdf_resp = cli.get("/api/voice/doctor/preauth.pdf")
-    assert pdf_resp.status_code == 200
-    assert pdf_resp.headers["content-type"] == "application/pdf"
-    assert pdf_resp.content.startswith(b"%PDF")
+    # Admit via stage button
+    adm = cli.post(f"/api/voice/patients/{cid}/stage", json={"action": "admit"}).json()["case"]
+    assert adm["stage"] == "in_treatment"
+    assert adm["stage_step"] == 2
+
+    # Turn 4: discharge dictation -> Discharge ready
+    t4 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "discharge"}).json()
+    assert t4["case"]["stage"] == "discharged"
+    assert t4["case"]["discharge"]["bill_amount"] == 20000
+
+    # Turn 5: confirm final claim -> Claim finalized
+    t5 = cli.post(f"/api/voice/patients/{cid}/voice", json={"text": "yes"}).json()
+    assert t5["case"]["stage"] == "claim_submitted"
+    assert t5["case"]["stage_badge"] == "Claim finalized"
+
+    # Real PDFs + NHCX JSON download cleanly
+    for kind in ("preauth", "discharge", "claim"):
+        pr = cli.get(f"/api/voice/patients/{cid}/pdf/{kind}")
+        assert pr.status_code == 200
+        assert pr.content.startswith(b"%PDF")
+
+    nr = cli.get(f"/api/voice/patients/{cid}/nhcx/claim")
+    assert nr.status_code == 200
+    body = nr.json()
+    assert "resourceType" in str(body) and "Bundle" in str(body)
 
 
-def test_nurse_sweep_alerts_and_question(monkeypatch, tmp_path):
+def test_linked_nurse_ward_updates_sqlite_patient(monkeypatch, tmp_path):
     monkeypatch.setenv("DATA_DIR", str(tmp_path))
     monkeypatch.setenv("GEMINI_API_KEY", "fake-key-for-unit-test")
 
     turns = iter([
         {
-            "transcript": "Bed 1 Lakshmi ko fever hai 102.2, pulse 104 nahi 102. Bed 4 SpO2 92.",
+            "transcript": "Bed 12 Lakshmi Devi ka temperature 102.2 hai, pulse 104 nahi 102. Bed 2 Suresh Babu ka SpO2 92.",
             "detected_language": "hinglish",
             "intent": "ward_update",
             "bed_updates": [
-                {"bed": 1, "temp_f": 102.2, "pulse": 102},
-                {"bed": 4, "spo2": 92},
+                {"case_id": "c1", "temp_f": 102.2, "pulse": 102},
+                {"case_id": "c4", "spo2": 92},
             ],
             "question_focus": None,
-            "target_bed": None,
+            "target_case_id": None,
         },
         {
             "transcript": "Evariki jwaram undi?",
@@ -124,26 +164,25 @@ def test_nurse_sweep_alerts_and_question(monkeypatch, tmp_path):
             "intent": "ward_question",
             "bed_updates": [],
             "question_focus": "fever",
-            "target_bed": None,
+            "target_case_id": None,
         },
     ])
 
-    monkeypatch.setattr(voice_agent, "_gemini_json", lambda parts, system, timeout=25.0: next(turns))
-    monkeypatch.setattr(voice_agent, "_gemini_text", lambda prompt, system, timeout=20.0: "Mocked ward reply.")
+    monkeypatch.setattr(voice_agent, "_gemini_json", lambda parts, system, timeout=35.0: next(turns))
+    monkeypatch.setattr(voice_agent, "_gemini_text", lambda prompt, system, timeout=30.0: "Mocked ward reply.")
     monkeypatch.setattr(voice_agent, "synthesize_tts", lambda text, timeout=25.0: (base64.b64encode(b"RIFFdemo").decode(), "audio/wav"))
 
     cli = TestClient(main.app)
-    cli.post("/api/voice/reset", json={"mode": "all"})
+    u1 = cli.post("/api/voice/ward/voice", json={"text": "sweep"}).json()
+    assert set(u1["highlighted_ids"]) == {"c1", "c4"}
 
-    u1 = cli.post("/api/voice/nurse", json={"text": "sweep"}).json()
-    assert u1["detected_language"] == "hinglish"
-    assert set(u1["highlighted_beds"]) == {1, 4}
-    bed1 = next(b for b in u1["state"]["beds"] if b["bed"] == 1)
-    bed4 = next(b for b in u1["state"]["beds"] if b["bed"] == 4)
-    assert bed1["vitals"]["pulse"] == 102
-    assert any(a["kind"] == "fever" for a in bed1["alerts"])
-    assert any(a["kind"] == "low_spo2" for a in bed4["alerts"])
+    # Verify the SAME patient opened from Patients list reflects the nurse's SQLite update!
+    c1_case = cli.get("/api/voice/patients/c1").json()["case"]
+    assert c1_case["vitals"]["temp_f"] == 102.2
+    assert c1_case["vitals"]["pulse"] == 102
+    assert any(a["kind"] == "fever" for a in c1_case["alerts"])
 
-    u2 = cli.post("/api/voice/nurse", json={"text": "Evariki jwaram undi?"}).json()
+    # Telugu ward question finds c1 from SQLite
+    u2 = cli.post("/api/voice/ward/voice", json={"text": "Evariki jwaram undi?"}).json()
     assert u2["detected_language"] == "telugu"
-    assert u2["highlighted_beds"] == [1]
+    assert "c1" in u2["highlighted_ids"]
