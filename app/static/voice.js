@@ -8,7 +8,7 @@
 
   // Application state
   const state = {
-    view: "home", // "home" | "case" | "nurse"
+    view: "home", // "welcome" | "home" | "case" | "nurse"
     homeTab: "needs", // "needs" | "all"
     aiReady: true,
     patients: [],
@@ -671,6 +671,7 @@
           </div>
         </div>
         <div class="header-actions">
+          <button type="button" class="icon-pill-btn" id="openIntroBtn" title="Show introduction" aria-label="Show introduction">?</button>
           <button type="button" class="icon-pill-btn" id="resetDemoBtn" title="Reset demo">↺</button>
           <button type="button" class="btn-new-patient" id="openNewPtBtn">+ New Patient</button>
         </div>
@@ -1110,8 +1111,76 @@
     `;
   }
 
+
+  const INTRO_KEY = "claimvoice_intro_seen_v5";
+
+  function introSeen() {
+    try { return localStorage.getItem(INTRO_KEY) === "1"; } catch (_) { return false; }
+  }
+  function markIntroSeen() {
+    try { localStorage.setItem(INTRO_KEY, "1"); } catch (_) {}
+  }
+
+  function findSuresh() {
+    return state.patients.find(p => /suresh\s*babu/i.test((p.patient && p.patient.name) || ""));
+  }
+
+  function renderWelcome() {
+    const steps = [
+      { n: 1, title: "Speak the case", text: "Tap the mic and describe the patient in your own language.", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>' },
+      { n: 2, title: "Fill any gap", text: "ClaimVoice tells you what's missing; speak it or snap a report photo.", icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2z"/><circle cx="12" cy="13" r="4"/></svg>' },
+      { n: 3, title: "Confirm &amp; hand off", text: 'Say "Yes, confirm" to generate the PM-JAY claim PDF and copyable TMS fields.', icon: '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></svg>' },
+    ];
+    const closeBtn = introSeen()
+      ? '<button type="button" class="icon-pill-btn" id="welcomeCloseBtn" aria-label="Close introduction">✕</button>'
+      : '<span></span>';
+
+    appEl.innerHTML = `
+      <header class="home-header">
+        <div>
+          <div class="brand-row">
+            <div class="brand-logo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+            </div>
+            <span class="brand-name">ClaimVoice</span>
+          </div>
+          <div class="ai-status-row ${state.aiReady ? "" : "offline"}">
+            <span class="status-dot"></span>
+            <span>${state.aiReady ? "Voice AI ready" : "Voice AI offline"}</span>
+          </div>
+        </div>
+        <div class="header-actions">${closeBtn}</div>
+      </header>
+
+      <div class="scroll-body welcome-body">
+        <h1 class="welcome-title">Voice assistant for PM-JAY hospital claims</h1>
+        <p class="welcome-text">Doctors and nurses speak patient notes in English, Hindi, Hinglish, or Telugu. ClaimVoice checks what PM-JAY needs, flags missing reports, and prepares the claim PDF for the insurance desk.</p>
+
+        <div class="card welcome-steps">
+          ${steps.map((s, i) => `
+            <div class="welcome-step">
+              <div class="welcome-step-ico">${s.icon}</div>
+              <div class="welcome-step-txt">
+                <div class="welcome-step-title"><span class="welcome-step-n">${s.n}</span>${s.title}</div>
+                <div class="welcome-step-desc">${s.text}</div>
+              </div>
+            </div>
+            ${i < steps.length - 1 ? '<div class="welcome-connector"></div>' : ""}
+          `).join("")}
+        </div>
+
+        <div class="welcome-actions">
+          <button type="button" class="btn-start-voice welcome-primary" id="welcomeDoctorBtn">Start as Doctor →</button>
+          <button type="button" class="btn-outline-full welcome-secondary" id="welcomeNurseBtn">Open Nurse Ward Rounds →</button>
+          <button type="button" class="welcome-demo-link" id="welcomeDemoBtn">Try guided demo with Suresh Babu →</button>
+        </div>
+      </div>
+    `;
+  }
+
   function render() {
-    if (state.view === "case") renderCase();
+    if (state.view === "welcome") renderWelcome();
+    else if (state.view === "case") renderCase();
     else if (state.view === "nurse") renderNurseWard();
     else renderHome();
     bindDynamicEvents();
@@ -1156,6 +1225,40 @@
 
     const newPtBtn = document.getElementById("openNewPtBtn");
     if (newPtBtn) newPtBtn.addEventListener("click", () => { unlockAudio(); openNewPatientModal(); });
+
+    const introBtn = document.getElementById("openIntroBtn");
+    if (introBtn) introBtn.addEventListener("click", () => {
+      state.view = "welcome";
+      render();
+    });
+
+    const welcomeClose = document.getElementById("welcomeCloseBtn");
+    if (welcomeClose) welcomeClose.addEventListener("click", () => {
+      state.view = "home";
+      render();
+    });
+
+    const welcomeDoctor = document.getElementById("welcomeDoctorBtn");
+    if (welcomeDoctor) welcomeDoctor.addEventListener("click", () => {
+      markIntroSeen();
+      state.view = "home";
+      render();
+    });
+
+    const welcomeNurse = document.getElementById("welcomeNurseBtn");
+    if (welcomeNurse) welcomeNurse.addEventListener("click", () => {
+      markIntroSeen();
+      openNurseWard();
+    });
+
+    const welcomeDemo = document.getElementById("welcomeDemoBtn");
+    if (welcomeDemo) welcomeDemo.addEventListener("click", async () => {
+      unlockAudio();
+      markIntroSeen();
+      const s = findSuresh();
+      if (s) await openPatient(s.id, 1);
+      else { state.view = "home"; render(); }
+    });
 
     const resetBtn = document.getElementById("resetDemoBtn");
     if (resetBtn) resetBtn.addEventListener("click", async () => {
@@ -1202,7 +1305,8 @@
     if (refWard) refWard.addEventListener("click", () => openNurseWard());
   }
 
-  // Boot
+  // Boot: first-time visitors see the Welcome screen first
+  if (!introSeen()) state.view = "welcome";
   refreshStatusAndPatients().catch(err => {
     appEl.innerHTML = '<div style="padding:24px;text-align:center">Could not connect to ClaimVoice server.</div>';
   });

@@ -1336,3 +1336,45 @@ html, body {
   max-width: 90vw;
   text-align: center;
 }
+
+/* Welcome / Introduction screen */
+.welcome-body { padding: 6px 20px 24px; display: flex; flex-direction: column; }
+.welcome-title {
+  font-family: var(--serif);
+  font-size: 31px;
+  font-weight: 500;
+  line-height: 1.15;
+  letter-spacing: -0.015em;
+  color: var(--text-heading);
+  margin-top: 14px;
+}
+.welcome-text {
+  font-size: 14.5px;
+  line-height: 1.5;
+  color: #4B5563;
+  margin-top: 12px;
+}
+.welcome-steps { margin-top: 20px; padding: 6px 16px; }
+.welcome-step { display: flex; gap: 12px; align-items: flex-start; padding: 13px 0; }
+.welcome-step-ico {
+  width: 36px; height: 36px; border-radius: 12px; flex: none;
+  background: var(--teal-soft); border: 1px solid var(--teal-border); color: var(--teal);
+  display: flex; align-items: center; justify-content: center;
+}
+.welcome-step-title {
+  font-size: 15px; font-weight: 650; color: var(--text-heading);
+  display: flex; align-items: center; gap: 7px;
+}
+.welcome-step-n {
+  width: 18px; height: 18px; border-radius: 50%; background: var(--teal); color: #fff;
+  font-size: 11px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center;
+}
+.welcome-step-desc { font-size: 13.5px; line-height: 1.42; color: var(--muted); margin-top: 3px; }
+.welcome-connector { height: 1px; background: var(--border-soft); margin-left: 48px; }
+.welcome-actions { margin-top: auto; padding-top: 22px; display: flex; flex-direction: column; gap: 10px; align-items: stretch; }
+.welcome-primary { margin-top: 0; font-size: 15.5px; padding: 14px 16px; }
+.welcome-demo-link {
+  border: none; background: transparent; color: var(--teal);
+  font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 8px 4px;
+  text-align: center;
+}
