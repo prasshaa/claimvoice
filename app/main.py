@@ -21,7 +21,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
-from . import auth, bis, db, drafts, engine, exports, journey, lifecycle, llm, nursing, rounds, seed, simulate, tpa
+from . import auth, bis, db, drafts, engine, exports, journey, lifecycle, llm, nursing, rounds, seed, simulate, tpa, voice_agent
 from . import packages as P
 from .checks import say_items
 from .engine import Blocked
@@ -75,7 +75,7 @@ def _invalid(_: Request, e: RequestValidationError):
 
 # Double-click guard: the same POST from the same user with the same body within a few seconds is answered once.
 # The second request waits for the first and gets the same answer (marked X-Replayed), so nothing is done twice.
-_NO_DEDUPE = ("/guide", "/rounds/split", "/api/command", "/api/login", "/api/logout", "/api/structure", "/api/demo/reset")
+_NO_DEDUPE = ("/guide", "/rounds/split", "/api/command", "/api/login", "/api/logout", "/api/structure", "/api/demo/reset", "/api/voice/")
 _recent: dict[str, tuple[float, int, bytes]] = {}
 _inflight: dict[str, asyncio.Event] = {}
 DEDUPE_S = 4.0
@@ -90,11 +90,11 @@ async def _session(request: Request, call_next):
     request.state.user = auth.lookup(tok)
     request.state.token = tok
     path = request.url.path
-    if path.startswith("/api/") and path not in OPEN_API and not request.state.user:
+    if path.startswith("/api/") and path not in OPEN_API and not path.startswith("/api/voice/") and not request.state.user:
         return JSONResponse({"detail": "Please log in."}, status_code=401)
     u = request.state.user
     db.ACTOR.set({"name": u["name"], "role": u["role"]} if u else None)
-    if u and u["role"] == "nurse" and request.method not in ("GET", "HEAD") and path.startswith("/api/") and path not in OPEN_API \
+    if u and u["role"] == "nurse" and request.method not in ("GET", "HEAD") and path.startswith("/api/") and path not in OPEN_API and not path.startswith("/api/voice/") \
             and not path.startswith(NURSE_POST_OK):
         return JSONResponse({"detail": "Nurses can chart vitals and medicines and read every case, but can't sign off, send anything to the payer or change a claim. "
                                        "Ask the doctor or the desk for this step."}, status_code=403)
@@ -1365,6 +1365,76 @@ def evals():
     if not EVALS.exists():
         raise HTTPException(404, "Eval results not generated yet. Run: python -m app.evals.run")
     return json.loads(EVALS.read_text())
+
+
+# ---------------------------------------------------------------------------
+# Voice AI Agent v2 (Doctor Claim + Nurse Ward)
+# ---------------------------------------------------------------------------
+
+class VoiceTurnIn(BaseModel):
+    audio_b64: str | None = Field(default=None, max_length=25_000_000)
+    mime_type: str | None = Field(default="audio/webm", max_length=120)
+    text: str | None = Field(default=None, max_length=4000)
+
+
+class VoiceResetIn(BaseModel):
+    mode: str = "all"
+
+
+@app.get("/api/voice/state")
+def voice_state():
+    return voice_agent.get_state()
+
+
+@app.post("/api/voice/doctor")
+def voice_doctor(body: VoiceTurnIn):
+    if not body.audio_b64 and not (body.text and body.text.strip()):
+        raise HTTPException(400, "Record a voice note or enter text first.")
+    try:
+        return voice_agent.handle_doctor_turn(
+            audio_b64=body.audio_b64,
+            mime_type=body.mime_type,
+            text=body.text,
+        )
+    except Exception as e:
+        log.exception("Voice doctor turn failed")
+        raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
+
+
+@app.post("/api/voice/nurse")
+def voice_nurse(body: VoiceTurnIn):
+    if not body.audio_b64 and not (body.text and body.text.strip()):
+        raise HTTPException(400, "Record a voice note or enter text first.")
+    try:
+        return voice_agent.handle_nurse_turn(
+            audio_b64=body.audio_b64,
+            mime_type=body.mime_type,
+            text=body.text,
+        )
+    except Exception as e:
+        log.exception("Voice nurse turn failed")
+        raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}). Please try speaking again.") from None
+
+
+@app.post("/api/voice/reset")
+def voice_reset(body: VoiceResetIn | None = None):
+    mode = body.mode if body and body.mode in ("all", "doctor", "nurse") else "all"
+    return voice_agent.reset_state(mode)
+
+
+@app.get("/api/voice/doctor/preauth.pdf")
+def voice_doctor_preauth_pdf():
+    pdf = voice_agent.build_preauth_pdf()
+    return Response(
+        pdf,
+        media_type="application/pdf",
+        headers={"Content-Disposition": 'inline; filename="ClaimVoice_PMJAY_PreAuth.pdf"'},
+    )
+
+
+@app.get("/manifest.json")
+def pwa_manifest():
+    return FileResponse(STATIC / "manifest.json", media_type="application/manifest+json")
 
 
 app.mount("/static", StaticFiles(directory=STATIC), name="static")
