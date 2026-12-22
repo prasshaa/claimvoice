@@ -33,7 +33,7 @@ def test_voice_patients_list_and_pwa_open_without_login(monkeypatch, tmp_path):
 
     r3 = cli.get("/")
     assert r3.status_code == 200
-    assert "PM-JAY Patients" in r3.text
+    assert "ClaimVoice" in r3.text and "voice.js" in r3.text
     assert "apple-mobile-web-app-capable" in r3.text
 
 
@@ -273,3 +273,32 @@ def test_proof_photo_bundling_tms_fields_and_payer_query(monkeypatch, tmp_path):
     assert "14,500" in qr["tms_reply"]
     assert len(qr["case"]["payer_queries"]) == 1
     assert qr["case"]["messages"][-1].get("copy_text") == qr["tms_reply"]
+
+
+def test_voice_status_navigate_and_guided_steps(monkeypatch, tmp_path):
+    monkeypatch.setenv("DATA_DIR", str(tmp_path))
+    cli = TestClient(main.app)
+
+    st = cli.get("/api/voice/status")
+    assert st.status_code == 200
+    body = st.json()
+    assert "voice_ai_ready" in body and "ai_ready" in body
+
+    pts = cli.get("/api/voice/patients").json()["patients"]
+    assert all(p.get("guided_step") in (1, 2, 3, 4) for p in pts)
+    assert all(isinstance(p.get("action_pill"), dict) and p["action_pill"].get("label") for p in pts)
+
+    nav = cli.post("/api/voice/navigate", json={"text": "Open Suresh Babu"})
+    assert nav.status_code == 200
+    assert nav.json()["action"] == "open_patient"
+    assert "Suresh" in nav.json()["patient_name"]
+
+    nav_w = cli.post("/api/voice/navigate", json={"text": "Open Nurse Ward"})
+    assert nav_w.status_code == 200
+    assert nav_w.json()["action"] == "open_ward"
+
+    cleaned = voice_agent._clean_spoken_text("**SG017B** matched. - labs.wbc is missing, check vitals.bp.")
+    assert "*" not in cleaned
+    assert "labs.wbc" not in cleaned
+    assert "WBC count" in cleaned
+    assert "BP" in cleaned

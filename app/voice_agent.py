@@ -92,6 +92,48 @@ def ai_ready() -> bool:
     return bool(_gemini_key())
 
 
+def voice_status() -> dict:
+    ready = ai_ready()
+    return {
+        "voice_ai_ready": ready,
+        "ai_ready": ready,
+        "voice_model": VOICE_MODEL,
+        "tts_model": TTS_MODEL,
+    }
+
+
+def _clean_spoken_text(text: str) -> str:
+    """Strip markdown, bullets, and raw field keys so TTS and UI sound warm and natural."""
+    if not text:
+        return ""
+    s = str(text).strip()
+    s = re.sub(r"[*_\x60#]+", "", s)
+    s = re.sub(r"(?m)^\s*[-•\d]+[.)]\s*", "", s)
+    replacements = {
+        "labs.wbc": "WBC count",
+        "labs.usg": "USG scan",
+        "labs.blood_sugar": "blood sugar",
+        "labs.platelets": "platelet count",
+        "labs.troponin": "troponin",
+        "labs.ecg": "ECG",
+        "labs.echo": "2D echo",
+        "labs.cag": "angiography",
+        "labs.ns1": "dengue NS1",
+        "labs.xray": "chest X-ray",
+        "labs.abg": "ABG",
+        "vitals.bp": "BP",
+        "vitals.pulse": "pulse",
+        "vitals.spo2": "SpO2",
+        "vitals.temp": "temperature",
+        "room_type": "ward type",
+        "los_days": "length of stay",
+    }
+    for k, v in replacements.items():
+        s = re.sub(re.escape(k), v, s, flags=re.I)
+    s = re.sub(r"\s+", " ", s).strip()
+    return s
+
+
 def normalize_mime(mime: str | None) -> str:
     """Strip codec parameters (e.g. 'audio/webm;codecs=opus' -> 'audio/webm') for Gemini compatibility."""
     raw = (mime or "audio/webm").split(";")[0].strip().lower()
@@ -444,13 +486,53 @@ def serialize_case(case: dict) -> dict:
     pkg_amount = int((pkg or {}).get("amount") or 0)
     bill_amount = int(cl.get("bill_amount") or cl.get("claimed") or pkg_amount)
 
+    signed = bool((case.get("signoffs") or {}).get("preauth") or (case.get("signoffs") or {}).get("discharge"))
+    stage = case.get("stage", "eligible")
+    has_clinical = bool(fields and (fields.get("diagnosis") or fields.get("procedure") or fields.get("history") or pkg))
+    if stage in ("preauth_submitted", "preauth_approved", "in_treatment", "discharged", "claim_submitted", "claim_approved", "paid", "deducted", "claim_query") or signed:
+        guided_step = 4
+    elif not has_clinical:
+        guided_step = 1
+    elif missing or flags:
+        guided_step = 2
+    else:
+        guided_step = 3
+
+    if stage in ("claim_submitted", "claim_approved", "paid"):
+        action_pill = {"label": "Claim ready", "tone": "green"}
+    elif stage == "discharged":
+        action_pill = {"label": "Discharge ready", "tone": "teal"}
+    elif stage == "in_treatment":
+        action_pill = {"label": "Admitted", "tone": "teal"}
+    elif guided_step == 4:
+        action_pill = {"label": "Ready for TMS", "tone": "green"}
+    elif guided_step == 3:
+        action_pill = {"label": "Ready to confirm", "tone": "teal"}
+    elif guided_step == 2:
+        n_miss = len(missing)
+        first_lbl = (missing[0]["label"].lower() if missing else "item")
+        if n_miss == 1 and any(w in first_lbl for w in ("wbc", "cbc", "lab", "platelet", "sugar", "troponin", "ns1", "abg", "electrolyte")):
+            pill_lbl = "Missing 1 lab"
+        elif n_miss == 1 and any(w in first_lbl for w in ("usg", "scan", "ecg", "echo", "x-ray", "xray", "cag")):
+            pill_lbl = "Missing 1 scan"
+        elif n_miss == 1:
+            pill_lbl = "Missing 1 item"
+        else:
+            pill_lbl = f"Missing {n_miss} items"
+        action_pill = {"label": pill_lbl, "tone": "amber"}
+    else:
+        action_pill = {"label": "Needs doctor note", "tone": "amber"}
+
     return {
         "id": case["id"],
         "payer": case.get("payer", "PM-JAY"),
-        "stage": case.get("stage", "eligible"),
+        "stage": stage,
         "stage_step": sm["step"],
         "stage_badge": sm["badge"],
         "stage_tone": sm["tone"],
+        "guided_step": guided_step,
+        "action_pill": action_pill,
+        "needs_action": guided_step < 4 or stage in ("discharged", "claim_query"),
         "voice_status": sm["voice_status"],
         "patient": {
             "name": pt.get("name") or "Unnamed Patient",
@@ -902,17 +984,18 @@ CRITICAL RULES:
 5. Write history including complaint AND duration when mentioned. Write procedure for planned surgery or treatment.
 """
 
-REPLY_SYSTEM = """You are ClaimVoice, a calm, sharp, helpful voice assistant for Indian hospital doctors and nurses.
-Write ONLY the spoken reply (1 to 3 short, natural sentences) with no markdown, no bullet points, no asterisks, and no emojis.
+REPLY_SYSTEM = """You are ClaimVoice, a warm, calm, bedside voice assistant for Indian hospital doctors and nurses.
+Write ONLY the spoken reply: 1 to 2 short, natural sentences (about 15 to 30 words total).
+No markdown, no asterisks, no bullet points, no emojis, no raw field names (never say labs.wbc or vitals.bp — say WBC count, BP, USG scan).
 
 STRICT LANGUAGE MATCHING RULE (mandatory):
-- If target_language is "english": speak clear, natural Indian English.
-- If target_language is "hindi": speak natural Hindi in Devanagari script.
-- If target_language is "hinglish": speak natural conversational Hinglish in Roman script, the way Indian doctors and nurses actually talk.
-- If target_language is "telugu": speak natural Telugu in Telugu script.
-- If target_language is "tenglish": speak natural Telugu-English mix using Telugu script with English medical terms (like BP, WBC, SpO2, package, USG) kept in English.
+- If target_language is "english": warm, natural Indian clinical English.
+- If target_language is "hindi": natural, polite Hindi in Devanagari script.
+- If target_language is "hinglish": natural conversational Hinglish in Roman script, the way Indian doctors and nurses actually speak (e.g. "SG017B ₹20,000 match ho gaya. Bas WBC count missing hai — bol dijiye ya CBC report ki photo le lijiye.").
+- If target_language is "telugu": natural, polite Telugu in Telugu script.
+- If target_language is "tenglish": natural Telugu-English mix using Telugu script with medical terms (BP, WBC, SpO2, USG, package) in English.
 
-Keep it concise, accurate to the exact facts provided, and warm. Never invent facts not given in the prompt."""
+Always end with ONE clear, gentle next step. Never invent facts not in the JSON."""
 
 
 def _generate_case_reply(view: dict, lang: str, action: str) -> str:
@@ -935,17 +1018,17 @@ def _generate_case_reply(view: dict, lang: str, action: str) -> str:
         "discharge": view["discharge"],
     }
     instructions = {
-        "ask_flags": "Politely flag the impossible vital value and ask the doctor to repeat it.",
-        "ask_missing": "Briefly confirm what was captured (mention patient name & matched PM-JAY package/amount if matched), then ask specifically for the missing checklist item(s) — keep it short (up to 2-3 items).",
-        "ask_confirm_preauth": "All PM-JAY checklist items are complete! Briefly read back the key details (patient name, diagnosis, matched package code & rupee amount, and key lab/vital like WBC or BP) and ask for a quick spoken yes to finalize the pre-auth.",
-        "preauth_finalized": "Confirm that the PM-JAY pre-auth is finalized and the Pre-Auth PDF is ready in Hand-offs & PDFs.",
-        "admitted": "Confirm that the patient is now marked Admitted and active in the Nurse Ward.",
-        "discharge_ready": "Confirm the discharge summary and final bill details have been saved, and ask for a quick spoken yes to finalize the final PM-JAY claim (or note the Discharge PDF is ready).",
-        "claim_finalized": "Confirm that the final PM-JAY claim is finalized and the Discharge & Claim PDFs and NHCX packet are ready to download.",
-        "need_more": "Politely say you didn't catch the clinical details and invite the doctor to speak the patient's case.",
+        "ask_flags": "Gently point out the impossible vital value in one short sentence and ask the doctor to repeat it.",
+        "ask_missing": "In 1-2 short sentences: state the matched PM-JAY package code and rupee amount if matched, then ask for ONLY the first missing item (or top 2 if very short) by plain name and mention they can speak it or snap the report photo.",
+        "ask_confirm_preauth": "In 1-2 short sentences: say everything is checked (mention package code/amount or key fact briefly) and ask the doctor to say 'Yes, confirm' (or 'Haan, confirm' in Hinglish/Hindi) to finalize.",
+        "preauth_finalized": "In 1 short warm sentence: confirm the pre-auth is finalized and the PDF is ready for the insurance desk.",
+        "admitted": "In 1 short sentence: confirm the patient is marked Admitted and active in Nurse Ward.",
+        "discharge_ready": "In 1-2 short sentences: confirm the discharge note is saved and ask them to say 'Yes, confirm' to finalize the final claim.",
+        "claim_finalized": "In 1 short warm sentence: confirm the final PM-JAY claim is ready and the PDF can be downloaded.",
+        "need_more": "In 1 gentle sentence: say you didn't catch the case details and invite them to tell the diagnosis, symptoms, vitals, and planned surgery.",
     }
     prompt = f"Instruction: {instructions.get(action, action)}\nFacts JSON:\n{json.dumps(summary, ensure_ascii=False)}"
-    return _gemini_text(prompt, system=REPLY_SYSTEM)
+    return _clean_spoken_text(_gemini_text(prompt, system=REPLY_SYSTEM))
 
 
 TMS_QUERY_SYSTEM = """You are ClaimVoice, helping an Indian PM-JAY hospital doctor or insurance desk respond to a TMS / payer query.
@@ -973,7 +1056,7 @@ def _generate_tms_query_reply(view: dict, query_text: str, lang: str) -> tuple[s
         system=TMS_QUERY_SYSTEM,
     )
     tms_reply = str(res.get("tms_reply") or "").strip()
-    spoken = str(res.get("spoken_summary") or tms_reply).strip()
+    spoken = _clean_spoken_text(str(res.get("spoken_summary") or tms_reply))
     return tms_reply, spoken
 
 
@@ -1115,7 +1198,7 @@ def handle_patient_proof(
         f"Instruction: Write ONE short, natural spoken sentence confirming that the proof photo was attached, mentioning any extracted fact (like WBC or USG) and updated checklist count ({view['checklist_done']} of {view['checklist_total']}).\n"
         f"Facts JSON:\n{json.dumps({'target_language': lang, 'title': title, 'summary': summary, 'checklist_done': view['checklist_done'], 'checklist_total': view['checklist_total'], 'missing': [m['label'] for m in view['missing']]}, ensure_ascii=False)}"
     )
-    reply = _gemini_text(confirm_prompt, system=REPLY_SYSTEM)
+    reply = _clean_spoken_text(_gemini_text(confirm_prompt, system=REPLY_SYSTEM))
     audio_b64, audio_mime = synthesize_tts(reply)
 
     msgs = case.setdefault("voice_messages", [])
@@ -1575,7 +1658,7 @@ def handle_ward_voice(*, audio_b64: str | None = None, mime_type: str | None = N
             f"Facts JSON:\n{json.dumps({'target_language': lang, **answer_data}, ensure_ascii=False)}"
         )
 
-    reply = _gemini_text(prompt, system=REPLY_SYSTEM)
+    reply = _clean_spoken_text(_gemini_text(prompt, system=REPLY_SYSTEM))
     reply_audio_b64, reply_audio_mime = synthesize_tts(reply)
 
     msgs = _load_ward_messages()
@@ -1614,4 +1697,74 @@ def get_state() -> dict:
         "nurse": get_ward_state(),
         "ai_ready": ai_ready(),
         "models": {"voice": VOICE_MODEL, "tts": TTS_MODEL},
+    }
+
+
+NAVIGATE_SYSTEM = """You are ClaimVoice's quick voice router on the Patients home screen.
+Listen to the short voice command (or text) and match it to one of the active patients, or to Nurse Ward, or to creating a new patient.
+Return STRICT JSON:
+{
+  "transcript": "exact verbatim words spoken",
+  "detected_language": "english" | "hindi" | "hinglish" | "telugu" | "tenglish",
+  "action": "open_patient" | "new_patient" | "open_ward" | "unknown",
+  "case_id": string | null
+}"""
+
+
+def handle_voice_navigate(*, audio_b64: str | None = None, mime_type: str | None = None, text: str | None = None) -> dict:
+    """Handle Home screen quick voice command like 'Open Suresh Babu', 'Nurse ward', or 'New patient ...'."""
+    t0 = time.time()
+    patients = list_patients()
+    if text and text.strip() and not audio_b64:
+        low = text.strip().lower()
+        if any(k in low for k in ("nurse", "ward", "fever", "jwaram", "bukhar")):
+            return {"action": "open_ward", "transcript": text.strip(), "latency_ms": int((time.time() - t0) * 1000)}
+        for p in patients:
+            nm = (p["patient"]["name"] or "").lower()
+            bed = (p["patient"]["bed"] or "").lower()
+            if (nm and nm in low) or (nm and any(tok in low for tok in nm.split() if len(tok) >= 4)) or (bed and bed in low):
+                return {
+                    "action": "open_patient",
+                    "case_id": p["id"],
+                    "patient_name": p["patient"]["name"],
+                    "transcript": text.strip(),
+                    "latency_ms": int((time.time() - t0) * 1000),
+                }
+        if any(k in low for k in ("new patient", "add patient", "naya patient", "kotha patient")):
+            return {"action": "new_patient", "transcript": text.strip(), "latency_ms": int((time.time() - t0) * 1000)}
+
+    if not ai_ready():
+        return {"action": "unknown", "transcript": text or "", "reply": "Voice AI is offline.", "latency_ms": int((time.time() - t0) * 1000)}
+
+    ctx = [{"case_id": p["id"], "name": p["patient"]["name"], "bed": p["patient"]["bed"]} for p in patients]
+    parts: list[dict] = [{"text": f"Active patients:\n{json.dumps(ctx, ensure_ascii=False)}"}]
+    if audio_b64:
+        parts.append({"inlineData": {"mimeType": normalize_mime(mime_type), "data": audio_b64}})
+    elif text and text.strip():
+        parts.append({"text": f"User said: {text.strip()}"})
+    else:
+        raise ValueError("Provide audio_b64 or text")
+
+    parsed = _gemini_json(parts, system=NAVIGATE_SYSTEM)
+    action = str(parsed.get("action") or "unknown").lower().strip()
+    transcript = str(parsed.get("transcript") or text or "").strip()
+    cid = parsed.get("case_id")
+    if action == "open_patient" and cid and any(p["id"] == cid for p in patients):
+        p = next(p for p in patients if p["id"] == cid)
+        return {
+            "action": "open_patient",
+            "case_id": cid,
+            "patient_name": p["patient"]["name"],
+            "transcript": transcript,
+            "latency_ms": int((time.time() - t0) * 1000),
+        }
+    if action == "open_ward":
+        return {"action": "open_ward", "transcript": transcript, "latency_ms": int((time.time() - t0) * 1000)}
+    if action == "new_patient":
+        return {"action": "new_patient", "transcript": transcript, "latency_ms": int((time.time() - t0) * 1000)}
+    return {
+        "action": "unknown",
+        "transcript": transcript,
+        "reply": "I couldn't match that patient name. Try saying 'Open Suresh Babu' or tap a patient card.",
+        "latency_ms": int((time.time() - t0) * 1000),
     }

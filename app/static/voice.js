@@ -1,941 +1,1209 @@
+/* ClaimVoice v5 — Guided Voice AI Flow */
 (() => {
   "use strict";
-  const $ = (id) => document.getElementById(id);
 
-  // Tiny silent WAV to unlock HTMLAudioElement inside user tap gesture on iOS Safari
-  const SILENT_WAV = "data:audio/wav;base64,UklGRigAAABXQVZFZm10IBIAAAABAAEARKwAAIhYAQACABAAAABkYXRhAgAAAAEA";
+  const appEl = document.getElementById("app");
+  const proofInput = document.getElementById("proofFileInput");
+  const toastEl = document.getElementById("toast");
 
-  let screen = "patients"; // "patients" | "case" | "ward"
-  let activeCaseId = null;
-  let activeCase = null;
-  let activeSubtab = "overview"; // "overview" | "packages" | "pdfs"
-  let patientsList = [];
-  let wardState = null;
-  let aiReady = true;
+  // Application state
+  const state = {
+    view: "home", // "home" | "case" | "nurse"
+    homeTab: "needs", // "needs" | "all"
+    aiReady: true,
+    patients: [],
+    activeCase: null,
+    activeStep: 1, // 1..4
+    ward: { beds: [], messages: [], highlighted_ids: [] },
+    tmsDrawerOpen: false,
+    recordingTarget: null, // null | "case" | "nurse" | "home" | "new_patient" | "tms_query"
+    thinking: false,
+    liveText: "",
+    liveLang: "English",
+    lastAudio: null, // { b64, mime, text, lang }
+    pendingProofType: null,
+    tmsQueryResult: null,
+    toastTimer: null,
+  };
 
-  let orbState = "idle"; // "idle" | "listening" | "thinking" | "speaking"
+  // Audio recording + live speech preview + waveform
   let mediaRecorder = null;
+  let audioChunks = [];
   let mediaStream = null;
-  let recordedChunks = [];
-  let chosenMime = "";
-  let recordingTarget = "main"; // "main" | "modal_new"
-  let pendingProofDocType = null;
+  let speechRec = null;
   let audioCtx = null;
-  let levelRaf = null;
-
-  const player = new Audio();
-  player.playsInline = true;
-  player.preload = "auto";
-  const audioCache = new Map();
-  let lastReply = { audio_b64: null, audio_mime: null, text: "", lang: "english" };
+  let analyser = null;
+  let waveRaf = null;
+  let sharedPlayer = null;
 
   function unlockAudio() {
     try {
-      if (player.paused && !player.src) {
-        player.src = SILENT_WAV;
-        const p = player.play();
-        if (p && typeof p.then === "function") {
-          p.then(() => { player.pause(); player.currentTime = 0; }).catch(() => {});
-        }
-      }
+      if (!sharedPlayer) sharedPlayer = new Audio();
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (AudioCtx && !audioCtx) audioCtx = new AudioCtx();
+      if (audioCtx && audioCtx.state === "suspended") audioCtx.resume().catch(() => {});
     } catch (_) {}
+  }
+
+  function showToast(msg, ms = 2800) {
+    toastEl.textContent = msg;
+    toastEl.hidden = false;
+    clearTimeout(state.toastTimer);
+    state.toastTimer = setTimeout(() => { toastEl.hidden = true; }, ms);
+  }
+
+  function esc(s) {
+    return String(s ?? "")
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;");
+  }
+
+  function initials(name) {
+    const parts = String(name || "P").trim().split(/\s+/);
+    return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "PT";
+  }
+
+  function formatToday() {
+    try {
+      return new Date().toLocaleDateString("en-IN", { weekday: "long", day: "numeric", month: "short" });
+    } catch (_) {
+      return "Today";
+    }
   }
 
   function pickRecorderMime() {
     if (typeof MediaRecorder === "undefined") return "";
-    for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/aac", "audio/ogg;codecs=opus"]) {
-      if (MediaRecorder.isTypeSupported && MediaRecorder.isTypeSupported(m)) return m;
+    for (const m of ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg;codecs=opus"]) {
+      try { if (MediaRecorder.isTypeSupported(m)) return m; } catch (_) {}
     }
     return "";
   }
 
-  function esc(s) {
-    return String(s == null ? "" : s)
-      .replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
-  }
-
-  function setError(msg) {
-    const el = $("error-banner");
-    el.hidden = !msg;
-    el.textContent = msg || "";
-  }
-
-  function setOrbState(next) {
-    orbState = next;
-    $("orb-wrap").className = "orb-wrap state-" + next;
-    const title = $("orb-title");
-    const sub = $("orb-sub");
-
-    if (next === "idle") {
-      title.textContent = "Tap to speak";
-      if (screen === "ward") {
-        sub.textContent = "Speak a multi-bed vitals sweep or ask a ward question";
-      } else if (activeCase && activeCase.stage_step === 2) {
-        sub.textContent = "Speak a progress note or dictate discharge & final bill";
-      } else if (activeCase && activeCase.stage_step === 3) {
-        sub.textContent = "Dictate discharge updates or say yes to finalize claim";
-      } else {
-        sub.textContent = "Speak clinical notes, fill missing gaps, or say yes to confirm";
-      }
-    } else if (next === "listening") {
-      title.textContent = "Listening… Tap to stop";
-      sub.textContent = "English · Hindi · Hinglish · Telugu";
-    } else if (next === "thinking") {
-      title.textContent = screen === "ward" ? "Updating SQLite ward…" : "Checking PM-JAY rules…";
-      sub.textContent = "Understanding speech & preparing voice reply";
-    } else if (next === "speaking") {
-      title.textContent = "ClaimVoice is speaking…";
-      sub.textContent = "Tap the orb to interrupt and speak";
-    }
-  }
-
-  function stopAudioPlayback() {
-    try { player.pause(); player.currentTime = 0; } catch (_) {}
-    if ("speechSynthesis" in window) { try { window.speechSynthesis.cancel(); } catch (_) {} }
-    if (orbState === "speaking") setOrbState("idle");
-  }
-
-  function speakFallbackTTS(text, lang) {
-    if (!("speechSynthesis" in window) || !text) { setOrbState("idle"); return; }
-    try {
-      window.speechSynthesis.cancel();
-      const u = new SpeechSynthesisUtterance(text);
-      u.lang = (lang === "telugu" || lang === "tenglish") ? "te-IN" : (lang === "hindi" || lang === "hinglish") ? "hi-IN" : "en-IN";
-      u.onstart = () => setOrbState("speaking");
-      u.onend = () => setOrbState("idle");
-      u.onerror = () => setOrbState("idle");
-      setOrbState("speaking");
-      window.speechSynthesis.speak(u);
-    } catch (_) { setOrbState("idle"); }
-  }
-
-  function playReplyAudio(audioB64, audioMime, text, lang) {
-    lastReply = { audio_b64: audioB64, audio_mime: audioMime, text, lang };
-    $("audio-controls").hidden = !text;
-    if (!audioB64) { speakFallbackTTS(text, lang); return; }
-    stopAudioPlayback();
-    player.src = "data:" + (audioMime || "audio/wav") + ";base64," + audioB64;
-    player.onplay = () => setOrbState("speaking");
-    player.onended = () => setOrbState("idle");
-    player.onerror = () => speakFallbackTTS(text, lang);
-    const p = player.play();
-    if (p && typeof p.catch === "function") p.catch(() => setOrbState("idle"));
-  }
-
-  function startLevelMeter(stream) {
-    try {
-      const AC = window.AudioContext || window.webkitAudioContext;
-      if (!AC) return;
-      audioCtx = new AC();
-      const src = audioCtx.createMediaStreamSource(stream);
-      const analyser = audioCtx.createAnalyser();
-      analyser.fftSize = 256;
-      src.connect(analyser);
-      const data = new Uint8Array(analyser.frequencyBinCount);
-      const ring1 = document.querySelector(".ring-1");
-      const tick = () => {
-        if (orbState !== "listening") { if (ring1) ring1.style.transform = ""; return; }
-        analyser.getByteFrequencyData(data);
-        let sum = 0; for (let i = 0; i < data.length; i++) sum += data[i];
-        const scale = 1 + Math.min(0.28, (sum / data.length) / 260);
-        if (ring1) ring1.style.transform = "scale(" + scale.toFixed(3) + ")";
-        levelRaf = requestAnimationFrame(tick);
-      };
-      tick();
-    } catch (_) {}
-  }
-
-  function stopLevelMeter() {
-    if (levelRaf) cancelAnimationFrame(levelRaf);
-    levelRaf = null;
-    const ring1 = document.querySelector(".ring-1");
-    if (ring1) ring1.style.transform = "";
-    if (audioCtx) { try { audioCtx.close(); } catch (_) {} audioCtx = null; }
-  }
-
   function blobToBase64(blob) {
     return new Promise((resolve, reject) => {
-      const reader = new FileReader();
-      reader.onloadend = () => {
-        const res = String(reader.result || "");
+      const r = new FileReader();
+      r.onloadend = () => {
+        const res = String(r.result || "");
         const idx = res.indexOf(",");
         resolve(idx >= 0 ? res.slice(idx + 1) : res);
       };
-      reader.onerror = reject;
-      reader.readAsDataURL(blob);
+      r.onerror = reject;
+      r.readAsDataURL(blob);
     });
   }
 
-  async function startRecording(target = "main") {
-    recordingTarget = target;
-    setError("");
-    $("modal-voice-err").hidden = true;
-    stopAudioPlayback();
+  function playReplyAudio(audioB64, audioMime, fallbackText, langLabel) {
+    if (fallbackText) {
+      state.lastAudio = { b64: audioB64 || null, mime: audioMime || "audio/wav", text: fallbackText, lang: langLabel || "English" };
+    }
+    if (audioB64) {
+      try {
+        if (!sharedPlayer) sharedPlayer = new Audio();
+        sharedPlayer.pause();
+        sharedPlayer.src = "data:" + (audioMime || "audio/wav") + ";base64," + audioB64;
+        sharedPlayer.currentTime = 0;
+        const p = sharedPlayer.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+        return;
+      } catch (_) {}
+    }
+    if (fallbackText && "speechSynthesis" in window) {
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(fallbackText);
+        const l = String(langLabel || "").toLowerCase();
+        u.lang = l.includes("telugu") ? "te-IN" : l.includes("hindi") ? "hi-IN" : "en-IN";
+        window.speechSynthesis.speak(u);
+      } catch (_) {}
+    }
+  }
+
+  // Detect live pills ticked from interim speech text + backend fields
+  function computeLivePills(c, liveText) {
+    const f = (c && c.fields) || {};
+    const t = String(liveText || "").toLowerCase();
+    const hasDiag = Boolean((f.diagnosis && f.diagnosis.value) || /appendic|dengue|stemi|mi\b|pneumonia|gastro|ketoacid|dka|fever|typhoid|hernia|cholecyst|stone|fracture|sepsis|acute/.test(t));
+    const hasSym = Boolean((f.history && f.history.value) || /pain|dard|din se|days|vomit|fever|bukhar|jwaram|cough|breath|nausea|loose motion|swelling|chest/.test(t));
+    const hasVit = Boolean((f.vitals && f.vitals.value && Object.keys(f.vitals.value).length) || /bp\b|\d{2,3}\s*\/\s*\d{2,3}|pulse|spo2|temp|10[0-4]|9[0-9]\s*%/.test(t));
+    const hasSurg = Boolean((f.procedure && f.procedure.value) || (f.labs && f.labs.value && Object.keys(f.labs.value).length) || /surgery|lap\b|appendicectomy|usg|scan|echo|cag|stent|ecg|wbc|cbc|x-?ray|plan|iv fluid|antibiotic/.test(t));
+    return [
+      { key: "diagnosis", label: "Diagnosis", done: hasDiag },
+      { key: "symptoms", label: "Symptoms", done: hasSym },
+      { key: "vitals", label: "Vitals", done: hasVit },
+      { key: "surgery", label: "Surgery / Scan", done: hasSurg },
+    ];
+  }
+
+  // API Helpers
+  async function apiJson(url, opts = {}) {
+    const r = await fetch(url, opts);
+    if (!r.ok) {
+      let msg = "Request failed (" + r.status + ")";
+      try { const j = await r.json(); if (j.detail) msg = j.detail; } catch (_) {}
+      throw new Error(msg);
+    }
+    return r.json();
+  }
+
+  async function refreshStatusAndPatients() {
+    const [st, pt] = await Promise.all([
+      apiJson("/api/voice/status").catch(() => ({ voice_ai_ready: false })),
+      apiJson("/api/voice/patients"),
+    ]);
+    state.aiReady = Boolean(st.voice_ai_ready ?? pt.ai_ready);
+    state.patients = pt.patients || [];
+    render();
+  }
+
+  async function openPatient(cid, forceStep = null) {
+    const data = await apiJson("/api/voice/patients/" + encodeURIComponent(cid));
+    state.aiReady = Boolean(data.ai_ready ?? state.aiReady);
+    state.activeCase = data.case;
+    state.activeStep = forceStep || data.case.guided_step || 1;
+    state.view = "case";
+    state.tmsDrawerOpen = false;
+    state.liveText = "";
+    render();
+  }
+
+  async function openNurseWard() {
+    const data = await apiJson("/api/voice/ward");
+    state.aiReady = Boolean(data.ai_ready ?? state.aiReady);
+    state.ward = data.ward || { beds: [], messages: [], highlighted_ids: [] };
+    state.view = "nurse";
+    state.liveText = "";
+    render();
+  }
+
+  // Recording & Live Speech Recognition
+  async function toggleRecording(target) {
     unlockAudio();
+    if (state.thinking) return;
+    if (state.recordingTarget === target) {
+      stopRecording();
+      return;
+    }
+    if (state.recordingTarget) {
+      stopRecording(true);
+    }
 
     if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
-      const msg = "Microphone unavailable. On a phone, open ClaimVoice over HTTPS (./start.sh --phone), or use the form/Fallback drawer.";
-      if (target === "modal_new") { $("modal-voice-err").textContent = msg; $("modal-voice-err").hidden = false; }
-      else setError(msg);
-      return;
-    }
-    try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    } catch (_) {
-      const msg = "Microphone permission was denied. Allow mic access in browser settings.";
-      if (target === "modal_new") { $("modal-voice-err").textContent = msg; $("modal-voice-err").hidden = false; }
-      else setError(msg);
+      showToast("Microphone requires HTTPS or localhost in your browser.");
       return;
     }
 
-    chosenMime = pickRecorderMime();
-    recordedChunks = [];
     try {
-      mediaRecorder = chosenMime ? new MediaRecorder(mediaStream, { mimeType: chosenMime }) : new MediaRecorder(mediaStream);
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    } catch (e) {
+      showToast("Microphone permission denied. Please allow mic access.");
+      return;
+    }
+
+    state.recordingTarget = target;
+    state.liveText = "";
+    audioChunks = [];
+
+    const mime = pickRecorderMime();
+    try {
+      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
     } catch (_) {
       mediaRecorder = new MediaRecorder(mediaStream);
     }
 
-    mediaRecorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) recordedChunks.push(e.data); };
+    mediaRecorder.ondataavailable = (ev) => {
+      if (ev.data && ev.data.size > 0) audioChunks.push(ev.data);
+    };
+
     mediaRecorder.onstop = async () => {
-      stopLevelMeter();
-      if (mediaStream) { mediaStream.getTracks().forEach((t) => t.stop()); mediaStream = null; }
-      const mime = (mediaRecorder && mediaRecorder.mimeType) || chosenMime || "audio/webm";
-      const blob = new Blob(recordedChunks, { type: mime });
-      if (blob.size < 400) {
-        if (recordingTarget === "modal_new") {
-          $("btn-modal-voice").classList.remove("recording");
-          $("modal-voice-label").textContent = "Tap to speak new patient";
-        } else {
-          setOrbState("idle");
-          setError("Recording was too short. Tap, speak clearly, then tap to stop.");
-        }
+      const actualMime = (mediaRecorder && mediaRecorder.mimeType) || mime || "audio/webm";
+      const blob = new Blob(audioChunks, { type: actualMime });
+      cleanupStream();
+      if (blob.size < 300) {
+        state.recordingTarget = null;
+        render();
         return;
       }
-      const b64 = await blobToBase64(blob);
-      if (recordingTarget === "modal_new") {
-        await submitVoiceNewPatient({ audio_b64: b64, mime_type: mime });
-      } else {
-        await sendVoiceTurn({ audio_b64: b64, mime_type: mime });
-      }
+      await submitRecordedAudio(target, blob, actualMime);
     };
 
     mediaRecorder.start();
-    if (target === "modal_new") {
-      $("btn-modal-voice").classList.add("recording");
-      $("modal-voice-label").textContent = "Listening… Tap to stop & create";
-    } else {
-      setOrbState("listening");
-      startLevelMeter(mediaStream);
+    startLiveSpeechRecognition(target);
+    startWaveform(mediaStream);
+    render();
+  }
+
+  function startLiveSpeechRecognition(target) {
+    const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return;
+    try {
+      speechRec = new SR();
+      speechRec.continuous = true;
+      speechRec.interimResults = true;
+      speechRec.lang = "en-IN";
+      speechRec.onresult = (ev) => {
+        let combined = "";
+        for (let i = 0; i < ev.results.length; i++) {
+          combined += ev.results[i][0].transcript + " ";
+        }
+        state.liveText = combined.trim();
+        updateLiveTextDom(target);
+      };
+      speechRec.onerror = () => {};
+      speechRec.start();
+    } catch (_) {
+      speechRec = null;
     }
   }
 
-  function stopRecording() {
-    unlockAudio();
-    if (mediaRecorder && mediaRecorder.state === "recording") {
-      if (recordingTarget === "modal_new") {
-        $("btn-modal-voice").classList.remove("recording");
-        $("modal-voice-label").textContent = "Creating patient & checking PM-JAY…";
-      } else {
-        setOrbState("thinking");
+  function updateLiveTextDom(target) {
+    if (target === "new_patient") {
+      const el = document.getElementById("npLiveWords");
+      if (el) { el.textContent = state.liveText || "Listening…"; el.hidden = false; }
+      return;
+    }
+    if (target === "tms_query") {
+      const box = document.getElementById("qmLiveBox");
+      const tx = document.getElementById("qmLiveText");
+      if (box && tx) { box.hidden = false; tx.textContent = state.liveText || "Listening…"; }
+      return;
+    }
+    const txEl = document.getElementById("liveTranscriptText");
+    if (txEl) {
+      txEl.classList.remove("placeholder");
+      txEl.innerHTML = esc(state.liveText || "Listening…") + '<span class="cursor-bar"></span>';
+    }
+    if (target === "case" && state.activeStep === 1 && state.activeCase) {
+      const pills = computeLivePills(state.activeCase, state.liveText);
+      const wrap = document.getElementById("step1Pills");
+      if (wrap) {
+        wrap.innerHTML = pills.map(p =>
+          '<span class="pill ' + (p.done ? 'green' : 'neutral') + '">' + (p.done ? '✓ ' : '○ ') + esc(p.label) + '</span>'
+        ).join("");
       }
-      mediaRecorder.stop();
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // API Calls
-  // ---------------------------------------------------------------------------
-
-  async function loadPatients() {
-    const r = await fetch("/api/voice/patients");
-    const d = await r.json();
-    patientsList = d.patients || [];
-    aiReady = !!d.ai_ready;
-    renderPatientsList();
-    renderAIPills();
-  }
-
-  async function openCase(cid) {
-    stopAudioPlayback();
-    setError("");
-    const r = await fetch("/api/voice/patients/" + encodeURIComponent(cid));
-    if (!r.ok) { setError("Could not load patient case."); return; }
-    const d = await r.json();
-    activeCaseId = cid;
-    activeCase = d.case;
-    aiReady = !!d.ai_ready;
-    screen = "case";
-    activeSubtab = "overview";
-    $("audio-controls").hidden = true;
-    setOrbState("idle");
-    renderScreen();
-  }
-
-  async function openWard() {
-    stopAudioPlayback();
-    setError("");
-    const r = await fetch("/api/voice/ward");
-    const d = await r.json();
-    wardState = d.ward;
-    aiReady = !!d.ai_ready;
-    screen = "ward";
-    $("audio-controls").hidden = true;
-    setOrbState("idle");
-    renderScreen();
-  }
-
-  async function submitVoiceNewPatient(payload) {
-    try {
-      const r = await fetch("/api/voice/patients/voice-new", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Could not register patient by voice");
-      closeModal();
-      activeCaseId = d.case.id;
-      activeCase = d.case;
-      screen = "case";
-      activeSubtab = "overview";
-      cacheLastAudio(d.case.messages, d);
-      renderScreen();
-      playReplyAudio(d.audio_b64, d.audio_mime, d.reply, d.detected_language);
-    } catch (err) {
-      $("btn-modal-voice").classList.remove("recording");
-      $("modal-voice-label").textContent = "Tap to speak new patient";
-      $("modal-voice-err").textContent = err.message || "Voice registration failed.";
-      $("modal-voice-err").hidden = false;
-    }
-  }
-
-  function cacheLastAudio(messages, resp) {
-    if (resp.audio_b64 && messages && messages.length) {
-      const m = messages[messages.length - 1];
-      audioCache.set(m.at + "|" + m.text, { b64: resp.audio_b64, mime: resp.audio_mime || "audio/wav", lang: resp.detected_language || "english" });
-    }
-  }
-
-  async function sendVoiceTurn(payload) {
-    setError("");
-    setOrbState("thinking");
-    const endpoint = screen === "ward"
-      ? "/api/voice/ward/voice"
-      : "/api/voice/patients/" + encodeURIComponent(activeCaseId) + "/voice";
-    try {
-      const r = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(payload),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Voice request failed");
-
-      if (screen === "ward") {
-        wardState = d.ward;
-        cacheLastAudio(wardState.messages, d);
-      } else {
-        activeCase = d.case;
-        cacheLastAudio(activeCase.messages, d);
+      const stillEl = document.getElementById("stillNeededText");
+      if (stillEl) {
+        const rem = pills.filter(p => !p.done).map(p => p.label.toLowerCase());
+        stillEl.innerHTML = rem.length ? 'Still needed: <b>' + esc(rem.join(", ")) + '</b>' : '<b>All key facts heard — tap orb when done</b>';
       }
-      renderScreen();
-      playReplyAudio(d.audio_b64, d.audio_mime, d.reply, d.detected_language);
-    } catch (err) {
-      setOrbState("idle");
-      setError(err.message || "Couldn't reach Voice AI.");
     }
   }
 
-  async function runStageAction(action) {
-    if (!activeCaseId) return;
-    setError("");
+  function startWaveform(stream) {
     try {
-      const r = await fetch("/api/voice/patients/" + encodeURIComponent(activeCaseId) + "/stage", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ action }),
-      });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Stage update failed");
-      activeCase = d.case;
-      renderScreen();
-    } catch (err) {
-      setError(err.message || "Stage update failed.");
+      const AudioCtx = window.AudioContext || window.webkitAudioContext;
+      if (!AudioCtx) return;
+      if (!audioCtx) audioCtx = new AudioCtx();
+      const src = audioCtx.createMediaStreamSource(stream);
+      analyser = audioCtx.createAnalyser();
+      analyser.fftSize = 64;
+      src.connect(analyser);
+      const buf = new Uint8Array(analyser.frequencyBinCount);
+      const tick = () => {
+        if (!analyser || !state.recordingTarget) return;
+        analyser.getByteFrequencyData(buf);
+        const bars = document.querySelectorAll("#liveWaveBars i");
+        bars.forEach((bar, idx) => {
+          const val = buf[(idx * 2) % buf.length] || 0;
+          const h = Math.max(4, Math.min(22, Math.round((val / 255) * 24)));
+          bar.style.height = h + "px";
+        });
+        waveRaf = requestAnimationFrame(tick);
+      };
+      waveRaf = requestAnimationFrame(tick);
+    } catch (_) {}
+  }
+
+  function cleanupStream() {
+    if (waveRaf) { cancelAnimationFrame(waveRaf); waveRaf = null; }
+    analyser = null;
+    if (speechRec) { try { speechRec.stop(); } catch (_) {} speechRec = null; }
+    if (mediaStream) {
+      mediaStream.getTracks().forEach(t => { try { t.stop(); } catch (_) {} });
+      mediaStream = null;
     }
   }
 
-  function copyWithFeedback(btn, text) {
-    const done = () => {
-      const orig = btn.textContent;
-      btn.textContent = "Copied ✓";
-      btn.classList.add("copied");
-      setTimeout(() => { btn.textContent = orig; btn.classList.remove("copied"); }, 1600);
-    };
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).then(done).catch(() => {
-        const ta = document.createElement("textarea");
-        ta.value = text; document.body.appendChild(ta); ta.select();
-        try { document.execCommand("copy"); } catch (_) {}
-        document.body.removeChild(ta); done();
-      });
+  function stopRecording(cancelOnly = false) {
+    if (speechRec) { try { speechRec.stop(); } catch (_) {} speechRec = null; }
+    if (mediaRecorder && mediaRecorder.state !== "inactive") {
+      if (cancelOnly) mediaRecorder.onstop = () => { cleanupStream(); };
+      try { mediaRecorder.stop(); } catch (_) { cleanupStream(); }
     } else {
-      done();
+      cleanupStream();
+    }
+    if (cancelOnly) {
+      state.recordingTarget = null;
+      render();
     }
   }
 
-  async function uploadProofFile(file, docTypeHint) {
-    if (!file || !activeCaseId) return;
-    setError("");
+  async function submitRecordedAudio(target, blob, mime) {
+    state.recordingTarget = null;
+    state.thinking = true;
+    render();
+    try {
+      const audio_b64 = await blobToBase64(blob);
+      const payload = { audio_b64, mime_type: mime };
+
+      if (target === "home") {
+        const res = await apiJson("/api/voice/navigate", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.thinking = false;
+        if (res.action === "open_patient" && res.case_id) {
+          showToast("Opening " + (res.patient_name || "patient") + "…");
+          await openPatient(res.case_id);
+        } else if (res.action === "open_ward") {
+          await openNurseWard();
+        } else if (res.action === "new_patient") {
+          openNewPatientModal();
+          render();
+        } else {
+          showToast(res.reply || "Try saying 'Open Suresh Babu' or tap a card.");
+          render();
+        }
+        return;
+      }
+
+      if (target === "new_patient") {
+        const res = await apiJson("/api/voice/patients/voice-new", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.thinking = false;
+        closeNewPatientModal();
+        if (res.case) {
+          state.activeCase = res.case;
+          state.activeStep = res.case.guided_step || 2;
+          state.view = "case";
+          state.liveText = res.transcript || "";
+          state.liveLang = res.language_label || "English";
+          playReplyAudio(res.audio_b64, res.audio_mime, res.reply, res.language_label);
+        }
+        await refreshStatusAndPatients();
+        return;
+      }
+
+      if (target === "tms_query" && state.activeCase) {
+        const res = await apiJson("/api/voice/patients/" + encodeURIComponent(state.activeCase.id) + "/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.thinking = false;
+        if (res.case) state.activeCase = res.case;
+        state.tmsQueryResult = {
+          spoken: res.reply || "",
+          tms_reply: res.tms_reply || res.reply || "",
+          lang: res.language_label || "English",
+          audio_b64: res.audio_b64,
+          audio_mime: res.audio_mime,
+        };
+        updateQueryModalDom();
+        playReplyAudio(res.audio_b64, res.audio_mime, res.reply, res.language_label);
+        render();
+        return;
+      }
+
+      if (target === "nurse") {
+        const res = await apiJson("/api/voice/ward/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.thinking = false;
+        if (res.ward) state.ward = res.ward;
+        state.liveText = res.transcript || "";
+        state.liveLang = res.language_label || "English";
+        playReplyAudio(res.audio_b64, res.audio_mime, res.reply, res.language_label);
+        render();
+        return;
+      }
+
+      if (target === "case" && state.activeCase) {
+        const res = await apiJson("/api/voice/patients/" + encodeURIComponent(state.activeCase.id) + "/voice", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(payload),
+        });
+        state.thinking = false;
+        if (res.case) {
+          state.activeCase = res.case;
+          state.activeStep = res.case.guided_step || state.activeStep;
+        }
+        state.liveText = res.transcript || "";
+        state.liveLang = res.language_label || "English";
+        playReplyAudio(res.audio_b64, res.audio_mime, res.reply, res.language_label);
+        render();
+      }
+    } catch (e) {
+      state.thinking = false;
+      showToast(e.message || "Couldn't process voice right now.");
+      render();
+    }
+  }
+
+  // Proof Photo Upload
+  function triggerProofUpload(docType = null) {
     unlockAudio();
-    setOrbState("thinking");
-    $("orb-title").textContent = "Reading report photo…";
-    $("orb-sub").textContent = "Extracting visible facts & updating PM-JAY checklist";
+    state.pendingProofType = docType;
+    proofInput.value = "";
+    proofInput.click();
+  }
+
+  proofInput.addEventListener("change", async () => {
+    const file = proofInput.files && proofInput.files[0];
+    if (!file || !state.activeCase) return;
+    state.thinking = true;
+    showToast("Reading report photo…");
+    render();
     try {
       const b64 = await blobToBase64(file);
-      const r = await fetch("/api/voice/patients/" + encodeURIComponent(activeCaseId) + "/proof", {
+      const res = await apiJson("/api/voice/patients/" + encodeURIComponent(state.activeCase.id) + "/proof", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           image_b64: b64,
           mime_type: file.type || "image/jpeg",
-          doc_type: docTypeHint || null,
+          doc_type: state.pendingProofType,
+          language: (state.liveLang || "english").toLowerCase(),
         }),
       });
-      const d = await r.json();
-      if (!r.ok) throw new Error(d.detail || "Could not read report photo");
-      activeCase = d.case;
-      cacheLastAudio(activeCase.messages, d);
-      renderScreen();
-      playReplyAudio(d.audio_b64, d.audio_mime, d.reply, d.detected_language);
-    } catch (err) {
-      setOrbState("idle");
-      setError(err.message || "Couldn't read that photo.");
-    } finally {
-      pendingProofDocType = null;
-      $("proof-file-input").value = "";
-    }
-  }
-
-  // ---------------------------------------------------------------------------
-  // Rendering
-  // ---------------------------------------------------------------------------
-
-  const LANG_BADGE = { english: "English", hindi: "Hindi", hinglish: "Hinglish", telugu: "Telugu", tenglish: "Tenglish" };
-
-  function renderAIPills() {
-    for (const [pillId, txtId] of [["home-ai-pill", "home-ai-text"], ["ai-pill", "ai-pill-text"]]) {
-      const p = $(pillId), t = $(txtId);
-      if (!p || !t) continue;
-      p.className = "ai-pill " + (aiReady ? "ready" : "offline");
-      t.textContent = aiReady ? "Voice AI Ready" : "Voice AI Offline";
-    }
-  }
-
-  function renderScreen() {
-    renderAIPills();
-    $("nav-patients").classList.toggle("active", screen !== "ward");
-    $("nav-ward").classList.toggle("active", screen === "ward");
-
-    $("screen-patients").hidden = screen !== "patients";
-    $("screen-workspace").hidden = screen === "patients";
-
-    if (screen === "patients") {
-      renderPatientsList();
-      return;
-    }
-
-    $("case-bar").hidden = screen !== "case";
-    $("view-case").hidden = screen !== "case";
-    $("view-ward").hidden = screen !== "ward";
-    $("orb-proof-row").hidden = screen !== "case";
-
-    renderSamples();
-    if (screen === "case" && activeCase) {
-      renderCaseWorkspace(activeCase);
-      renderConversation(activeCase.messages);
-    } else if (screen === "ward" && wardState) {
-      renderWard(wardState);
-      renderConversation(wardState.messages);
-    }
-  }
-
-  function renderPatientsList() {
-    const grid = $("patients-grid");
-    if (!patientsList.length) {
-      grid.innerHTML = '<div class="convo-empty">No PM-JAY patients yet. Tap <strong>+ New Patient</strong> to start.</div>';
-      return;
-    }
-    grid.innerHTML = patientsList.map((c) => {
-      const pt = c.patient || {};
-      const pkg = c.package;
-      const checkCls = c.checklist_total > 0 ? (c.missing.length === 0 ? "ok" : "warn") : "";
-      const checkTxt = c.checklist_total > 0
-        ? (c.missing.length === 0 ? c.checklist_done + "/" + c.checklist_total + " complete" : c.checklist_done + "/" + c.checklist_total + " · Missing " + c.missing.length)
-        : "No clinical note yet";
-      const alertHtml = (c.alerts || []).map((a) => '<span class="alert-badge">' + esc(a.label) + "</span>").join("");
-
-      return (
-        '<button type="button" class="pt-card" data-cid="' + esc(c.id) + '">' +
-        '<div class="pt-card-top">' +
-        '<div><div class="pt-name">' + esc(pt.name) + '</div>' +
-        '<div class="pt-meta">' + esc((pt.age || "") + (pt.sex || "")) + (pt.bed ? " · " + esc(pt.bed) : "") + " · " + esc(pt.card_id || "PM-JAY") + "</div></div>" +
-        '<span class="status-pill status-' + esc(c.stage_tone) + '">' + esc(c.stage_badge) + "</span>" +
-        "</div>" +
-        '<div class="pt-card-mid">' +
-        '<span class="pt-pkg">' + (pkg ? esc(pkg.code + " · " + pkg.name) : "Package pending diagnosis") + "</span>" +
-        '<span class="pt-rate">' + (pkg ? "₹" + Number(pkg.amount || 0).toLocaleString("en-IN") : "—") + "</span>" +
-        "</div>" +
-        '<div class="pt-card-foot">' +
-        '<span class="pt-check-pill ' + checkCls + '">' + esc(checkTxt) + "</span>" +
-        (alertHtml ? '<div class="alert-row" style="margin:0">' + alertHtml + "</div>" : "<span>Open voice case →</span>") +
-        "</div>" +
-        "</button>"
-      );
-    }).join("");
-
-    grid.querySelectorAll(".pt-card").forEach((el) => {
-      el.addEventListener("click", () => openCase(el.getAttribute("data-cid")));
-    });
-  }
-
-  function renderSamples() {
-    const box = $("sample-chips");
-    let list = [];
-    if (screen === "ward") {
-      list = [
-        { label: "Hinglish: Multi-bed sweep", text: "Bed 12 Lakshmi Devi ka temperature 102.2 hai, pulse 104, nahi 102, SpO2 97. Bed 2 Suresh Babu ka SpO2 92 ho gaya hai." },
-        { label: "Telugu: Who has fever?", text: "వార్డులో ఎవరికి జ్వరం ఉంది?" },
-        { label: "Hindi: Patient count", text: "Mere under kitne patients hain?" },
-      ];
-    } else if (activeCase && activeCase.stage_step >= 2) {
-      list = [
-        { label: "EN: Dictate discharge & bill", text: "Discharge " + activeCase.patient.name + " today, 3 days stay, recovered well, stable on oral meds, final bill 20000." },
-        { label: "Confirm final claim", text: "Yes, finalize the claim." },
-      ];
-    } else {
-      list = [
-        { label: "Hinglish: Appendicitis note", text: "Do din se right side pet mein dard aur bukhar hai. BP 120/80, pulse 92, SpO2 98. USG mein inflamed appendix dikha. Diagnosis acute appendicitis hai, lap appendicectomy plan hai, 2 din ka stay." },
-        { label: "Fill WBC: 14,500", text: "WBC count 14500 hai." },
-        { label: "Confirm Pre-Auth", text: "Haan, theek hai, finalize kar do." },
-        { label: "Hinglish: TMS Query", text: "TMS ne query bheji hai, WBC report aur 2 din stay ka reason maang rahe hain." },
-      ];
-    }
-    box.innerHTML = "";
-    list.forEach((s) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "sample-chip";
-      btn.textContent = s.label;
-      btn.addEventListener("click", () => { unlockAudio(); sendVoiceTurn({ text: s.text }); });
-      box.appendChild(btn);
-    });
-  }
-
-  function renderConversation(messages) {
-    const log = $("convo-log");
-    if (!messages || !messages.length) {
-      log.innerHTML = screen === "ward"
-        ? '<div class="convo-empty"><strong>Try saying:</strong> "Bed 12 Lakshmi Devi ka temp 102.2 hai, pulse 104 nahi 102" — or ask <strong>"Evariki jwaram undi?"</strong></div>'
-        : '<div class="convo-empty"><strong>Try speaking:</strong> Clinical notes, missing labs (like WBC count), "yes" to confirm, or <strong>"Discharge today, 3 days stay, recovered well, final bill 20,000"</strong>.</div>';
-      return;
-    }
-    log.innerHTML = "";
-    messages.forEach((m) => {
-      const div = document.createElement("div");
-      div.className = "bubble " + (m.role === "user" ? "user" : "agent");
-      const langLabel = LANG_BADGE[m.language] || m.language || "";
-      const cached = audioCache.get(m.at + "|" + m.text);
-      const meta = document.createElement("div");
-      meta.className = "bubble-meta";
-      meta.innerHTML = "<span>" + (m.role === "user" ? "You" : "ClaimVoice") + "</span>" + (langLabel ? '<span class="lang-pill">' + esc(langLabel) + "</span>" : "");
-      if (m.role === "agent") {
-        const acts = document.createElement("span");
-        acts.className = "bubble-actions";
-        if (m.copy_text) {
-          const cpBtn = document.createElement("button");
-          cpBtn.type = "button";
-          cpBtn.className = "bubble-copy";
-          cpBtn.textContent = "Copy Reply";
-          cpBtn.addEventListener("click", () => copyWithFeedback(cpBtn, m.copy_text));
-          acts.appendChild(cpBtn);
-        }
-        const playBtn = document.createElement("button");
-        playBtn.type = "button";
-        playBtn.className = "bubble-play";
-        playBtn.textContent = "Play";
-        playBtn.addEventListener("click", () => {
-          unlockAudio();
-          if (cached) playReplyAudio(cached.b64, cached.mime, m.text, cached.lang);
-          else speakFallbackTTS(m.text, m.language || "english");
-        });
-        acts.appendChild(playBtn);
-        meta.appendChild(acts);
+      state.thinking = false;
+      if (res.case) {
+        state.activeCase = res.case;
+        if (state.activeStep < 4) state.activeStep = res.case.guided_step || state.activeStep;
       }
-      const body = document.createElement("div");
-      body.textContent = m.text;
-      div.appendChild(meta);
-      div.appendChild(body);
-      log.appendChild(div);
-    });
-    log.scrollTop = log.scrollHeight;
-  }
-
-  function setKV(id, val) {
-    const el = $(id);
-    if (val && String(val).trim()) { el.textContent = String(val); el.classList.remove("empty"); }
-    else { el.textContent = "—"; el.classList.add("empty"); }
-  }
-
-  function renderCaseWorkspace(c) {
-    const pt = c.patient || {};
-    $("cb-name").textContent = pt.name || "Patient";
-    $("cb-meta").textContent = [pt.age ? pt.age + (pt.sex || "") : "", pt.bed, pt.card_id].filter(Boolean).join(" · ");
-
-    [1, 2, 3].forEach((n) => {
-      const el = $("step-" + n);
-      el.className = "step-pill" + (c.stage_step > n ? " done" : c.stage_step === n ? " current" : "");
-    });
-
-    const sp = $("case-status-pill");
-    sp.textContent = c.stage_badge;
-    sp.className = "status-pill status-" + c.stage_tone;
-
-    // Subtab visibility
-    document.querySelectorAll(".subtab").forEach((b) => b.classList.toggle("active", b.getAttribute("data-subtab") === activeSubtab));
-    $("subtab-overview").hidden = activeSubtab !== "overview";
-    $("subtab-packages").hidden = activeSubtab !== "packages";
-    $("subtab-pdfs").hidden = activeSubtab !== "pdfs";
-
-    // Tab 1: Overview & Checklist
-    $("doc-patient-name").textContent = pt.name;
-    const vit = c.vitals || {};
-    $("doc-patient-meta").textContent =
-      "BP " + (vit.bp || "—") + " · Pulse " + (vit.pulse ?? "—") + " · Temp " + (vit.temp_f != null ? vit.temp_f + "°F" : "—") + " · SpO2 " + (vit.spo2 != null ? vit.spo2 + "%" : "—");
-    const alertBox = $("doc-ward-alerts");
-    if (c.alerts && c.alerts.length) {
-      alertBox.hidden = false;
-      alertBox.innerHTML = c.alerts.map((a) => '<span class="alert-badge">' + esc(a.label) + "</span>").join("");
-    } else {
-      alertBox.hidden = true;
+      playReplyAudio(res.audio_b64, res.audio_mime, res.reply, res.language_label);
+      showToast("Attached " + ((res.proof && res.proof.title) || "report photo"));
+      render();
+    } catch (e) {
+      state.thinking = false;
+      showToast(e.message || "Couldn't read that photo. Try a clearer shot.");
+      render();
     }
+  });
 
-    const pkgCard = $("doc-pkg-card");
-    if (c.package) {
-      pkgCard.classList.remove("empty");
-      $("doc-pkg-name").textContent = c.package.code + " · " + c.package.name;
-      $("doc-pkg-rate").textContent = "₹" + Number(c.package.amount || 0).toLocaleString("en-IN");
-    } else {
-      pkgCard.classList.add("empty");
-      $("doc-pkg-name").textContent = "Pending diagnosis";
-      $("doc-pkg-rate").textContent = "—";
-    }
-
-    const flagsBox = $("doc-flags");
-    if (c.flags && c.flags.length) { flagsBox.hidden = false; flagsBox.textContent = c.flags.map((f) => f.message).join(" "); }
-    else { flagsBox.hidden = true; }
-
-    const f = c.fields || {};
-    const val = (k) => (f[k] && f[k].value != null ? f[k].value : "");
-    setKV("kv-diagnosis", val("diagnosis"));
-    setKV("kv-procedure", val("procedure"));
-    setKV("kv-history", val("history"));
-
-    const v = val("vitals");
-    if (v && typeof v === "object") {
-      const bits = [];
-      if (v.bp) bits.push("BP " + v.bp);
-      if (v.pulse != null) bits.push("Pulse " + v.pulse);
-      if (v.spo2 != null) bits.push("SpO2 " + v.spo2 + "%");
-      if (v.temp) bits.push("Temp " + v.temp);
-      setKV("kv-vitals", bits.join(" · "));
-    } else {
-      setKV("kv-vitals", "");
-    }
-
-    const labs = val("labs");
-    if (labs && typeof labs === "object") {
-      setKV("kv-labs", Object.entries(labs).filter(([, lv]) => lv).map(([lk, lv]) => lk.toUpperCase().replace("_", " ") + ": " + lv).join(" · "));
-    } else {
-      setKV("kv-labs", "");
-    }
-    const los = val("los_days");
-    setKV("kv-stay", los ? los + (Number(los) === 1 ? " day" : " days") : "");
-
-    const list = c.checklist || [];
-    $("checklist-count").textContent = c.checklist_done + " / " + c.checklist_total;
-    $("checklist-bar").style.width = list.length ? Math.round((c.checklist_done / list.length) * 100) + "%" : "0%";
-    $("doc-checklist").innerHTML = list.length
-      ? list.map((i) => '<li class="check-item ' + (i.done ? "done" : "missing") + '"><span>' + esc(i.label) + '</span><span class="check-badge">' + (i.done ? "✓ Done" : "Missing") + "</span></li>").join("")
-      : '<li class="check-item"><span>Speak a clinical note to load the PM-JAY checklist</span></li>';
-
-    // Tab 2: Packages & Discharge
-    $("pkg-detail-box").innerHTML = c.package
-      ? '<div class="detail-row"><span>Package Code</span><b>' + esc(c.package.code) + "</b></div>" +
-        '<div class="detail-row"><span>Package Name</span><b>' + esc(c.package.name) + "</b></div>" +
-        '<div class="detail-row"><span>Specialty</span><b>' + esc(c.package.specialty || "General") + "</b></div>" +
-        '<div class="detail-row"><span>HBP 2022 Rate Basis</span><b>' + esc(c.package.basis) + "</b></div>" +
-        '<div class="detail-row"><span>Approved Package Amount</span><b>₹' + Number(c.package.amount || 0).toLocaleString("en-IN") + "</b></div>"
-      : '<div style="color:var(--muted)">No PM-JAY package matched yet. Speak the diagnosis and planned procedure to match automatically.</div>';
-
-    const dis = c.discharge || {};
-    const summEntries = Object.entries(dis.summary || {});
-    $("discharge-detail-box").innerHTML =
-      '<div class="detail-row"><span>Current Stage</span><b>' + esc(c.stage_badge) + "</b></div>" +
-      '<div class="detail-row"><span>Final Bill / Claim</span><b>₹' + Number(dis.bill_amount || 0).toLocaleString("en-IN") + "</b></div>" +
-      (summEntries.length
-        ? summEntries.map(([k, v]) => '<div class="detail-row"><span>' + esc(k) + "</span><b>" + esc(v) + "</b></div>").join("")
-        : '<div style="color:var(--muted);padding-top:8px">Not discharged yet. Say: "Discharge today, 3 days stay, recovered well, final bill 20,000".</div>');
-
-    const actRow = $("stage-actions-row");
-    actRow.innerHTML = "";
-    if (c.stage_step === 1) {
-      const b = document.createElement("button");
-      b.className = "action-btn solid";
-      b.textContent = "Admit Patient to Ward";
-      b.addEventListener("click", () => runStageAction("admit"));
-      actRow.appendChild(b);
-    }
-    if (c.stage_step <= 2) {
-      const b = document.createElement("button");
-      b.className = "action-btn";
-      b.textContent = "Start Discharge & Final Claim";
-      b.addEventListener("click", () => runStageAction("start_discharge"));
-      actRow.appendChild(b);
-    }
-    if (c.stage === "discharged") {
-      const b = document.createElement("button");
-      b.className = "action-btn solid";
-      b.textContent = "Finalize Final Claim";
-      b.addEventListener("click", () => runStageAction("finalize_claim"));
-      actRow.appendChild(b);
-    }
-    if (!actRow.children.length) {
-      actRow.innerHTML = '<span style="font-size:0.84rem;color:var(--ok);font-weight:700">✓ Final PM-JAY claim finalized — ready for hand-off.</span>';
-    }
-
-    // Tab 3: Hand-offs & PDFs (Clean, Minimal-Text Submission View)
-    const ex = c.exports || {};
-    const slots = c.proof_slots || [];
-    const proofsDone = slots.filter((s) => s.done).length;
-    const clinOk = c.checklist_total > 0 && c.missing.length === 0;
-    const proofOk = slots.length > 0 && proofsDone === slots.length;
-
-    $("readiness-bar").innerHTML =
-      '<span class="ready-pill ' + (clinOk ? "ok" : "warn") + '">Clinical: ' + c.checklist_done + "/" + c.checklist_total + (clinOk ? " ✓" : "") + "</span>" +
-      '<span class="ready-pill ' + (proofOk ? "ok" : "warn") + '">Proofs: ' + proofsDone + "/" + slots.length + (proofOk ? " ✓" : "") + "</span>";
-
-    const chipsRow = $("proof-chips-row");
-    chipsRow.innerHTML = "";
-    slots.forEach((s) => {
-      const btn = document.createElement("button");
-      btn.type = "button";
-      btn.className = "proof-chip" + (s.done ? " done" : "");
-      btn.textContent = (s.done ? "✓ " : "+ ") + (s.title || s.label);
-      btn.title = s.done ? "Attached (tap to replace or add another)" : "Tap to attach " + s.label;
-      btn.addEventListener("click", () => {
-        pendingProofDocType = s.key;
-        $("proof-file-input").click();
+  // Stage transitions
+  async function runStageAction(action) {
+    if (!state.activeCase) return;
+    state.thinking = true;
+    render();
+    try {
+      const res = await apiJson("/api/voice/patients/" + encodeURIComponent(state.activeCase.id) + "/stage", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ action }),
       });
-      chipsRow.appendChild(btn);
-    });
-
-    const so = c.signoff || {};
-    $("signoff-strip").innerHTML =
-      '<div><span class="signoff-who">' + esc(so.doctor || "Dr. Ananya Rao") + '</span> <span class="signoff-reg">· ' + esc(so.reg_no || "") + "</span></div>" +
-      '<span class="status-pill ' + (so.signed ? "status-finalized" : "status-idle") + '">' + esc(so.label || "Pending voice OK") + "</span>";
-
-    const proofCount = (c.proofs || []).length;
-    const preauthLabel = proofCount > 0 ? "Download Pre-Auth PDF (" + proofCount + (proofCount === 1 ? " proof)" : " proofs)") : "Download Pre-Auth PDF";
-    $("downloads-row").innerHTML =
-      '<a class="pdf-btn primary-dl" href="' + esc(ex.preauth_pdf) + '" target="_blank" rel="noopener">' + esc(preauthLabel) + "</a>" +
-      '<a class="pdf-btn secondary" href="' + esc(ex.discharge_pdf) + '" target="_blank" rel="noopener">Discharge PDF</a>' +
-      '<a class="pdf-btn secondary" href="' + esc(ex.claim_pdf) + '" target="_blank" rel="noopener">Final Claim PDF</a>' +
-      '<a class="pdf-btn secondary" href="' + esc(ex.claim_ready ? ex.nhcx_claim : ex.nhcx_preauth) + '" target="_blank" rel="noopener">NHCX JSON</a>';
-
-    const queries = c.payer_queries || [];
-    const qBox = $("tms-query-box");
-    if (queries.length) {
-      const latest = queries[queries.length - 1];
-      qBox.hidden = false;
-      qBox.innerHTML =
-        '<div class="tms-query-head"><span class="card-kicker" style="margin:0">TMS Query Reply</span><button id="btn-copy-query" type="button" class="copy-mini">Copy Reply</button></div>' +
-        '<div class="tms-query-text">' + esc(latest.reply) + "</div>";
-      $("btn-copy-query").addEventListener("click", (ev) => copyWithFeedback(ev.currentTarget, latest.reply));
-    } else {
-      qBox.hidden = true;
+      state.thinking = false;
+      state.activeCase = res.case;
+      if (action === "finalize_preauth" || action === "finalize_claim") {
+        state.activeStep = 4;
+        showToast("Confirmed — Ready for TMS!");
+      } else if (action === "admit") {
+        showToast("Moved to Admitted · Active in Nurse Ward");
+      } else if (action === "discharge") {
+        showToast("Discharge ready — speak or finalize Final Claim");
+      }
+      render();
+    } catch (e) {
+      state.thinking = false;
+      showToast(e.message || "Action failed");
+      render();
     }
-
-    const tmsList = $("tms-fields-list");
-    tmsList.innerHTML = "";
-    (c.tms_fields || []).forEach((row) => {
-      const div = document.createElement("div");
-      div.className = "tms-row";
-      div.innerHTML = '<span class="tms-k">' + esc(row.label) + '</span><span class="tms-v">' + esc(row.value) + "</span>";
-      const cp = document.createElement("button");
-      cp.type = "button";
-      cp.className = "copy-mini";
-      cp.textContent = "Copy";
-      cp.addEventListener("click", () => copyWithFeedback(cp, row.value));
-      div.appendChild(cp);
-      tmsList.appendChild(div);
-    });
   }
 
-  function renderWard(ward) {
-    const beds = ward.beds || [];
-    const hi = new Set(ward.highlighted_ids || []);
-    const totalAlerts = beds.reduce((acc, b) => acc + (b.alerts || []).length, 0);
-    const pill = $("nurse-alert-pill");
-    if (totalAlerts > 0) {
-      pill.textContent = totalAlerts === 1 ? "1 alert" : totalAlerts + " alerts";
-      pill.className = "status-pill status-alert";
-    } else {
-      pill.textContent = "All stable";
-      pill.className = "status-pill status-ok";
-    }
+  // Modals
+  function openNewPatientModal() {
+    document.getElementById("newPatientModal").hidden = false;
+    document.getElementById("npLiveWords").hidden = true;
+    document.getElementById("npVoiceLabel").textContent = "Speak new patient";
+  }
+  function closeNewPatientModal() {
+    if (state.recordingTarget === "new_patient") stopRecording(true);
+    document.getElementById("newPatientModal").hidden = true;
+  }
 
-    const grid = $("ward-grid");
-    grid.innerHTML = beds.map((b) => {
-      const v = b.vitals || {};
-      const alerts = b.alerts || [];
-      const hasFever = alerts.some((a) => a.kind === "fever");
-      const hasLowSpo2 = alerts.some((a) => a.kind === "low_spo2");
-      const hasHighPulse = alerts.some((a) => a.kind === "high_pulse");
-      const hasBp = alerts.some((a) => a.kind === "low_bp" || a.kind === "high_bp");
-      const cls = ["bed-card", alerts.length ? "has-alert" : "", hi.has(b.case_id) ? "highlighted" : ""].filter(Boolean).join(" ");
-      return (
-        '<article class="' + cls + '">' +
-        '<div class="bed-top"><span class="bed-tag">' + esc(b.bed_label) + '</span><span class="patient-meta">' + b.age + b.sex + "</span></div>" +
-        '<div class="bed-name">' + esc(b.patient_name) + "</div>" +
-        '<div class="bed-dx">' + esc(b.diagnosis) + "</div>" +
-        '<div class="vitals-row">' +
-        '<div class="vital-pill ' + (hasBp ? "bad" : "") + '"><span class="vital-k">BP</span><span class="vital-v">' + esc(v.bp || "—") + "</span></div>" +
-        '<div class="vital-pill ' + (hasHighPulse ? "bad" : "") + '"><span class="vital-k">Pulse</span><span class="vital-v">' + esc(v.pulse ?? "—") + "</span></div>" +
-        '<div class="vital-pill ' + (hasFever ? "bad" : "") + '"><span class="vital-k">Temp</span><span class="vital-v">' + esc(v.temp_f != null ? v.temp_f + "°" : "—") + "</span></div>" +
-        '<div class="vital-pill ' + (hasLowSpo2 ? "bad" : "") + '"><span class="vital-k">SpO2</span><span class="vital-v">' + esc(v.spo2 != null ? v.spo2 + "%" : "—") + "</span></div>" +
-        "</div>" +
-        (alerts.length ? '<div class="alert-row">' + alerts.map((a) => '<span class="alert-badge ' + (a.severity === "warn" ? "warn" : "") + '">' + esc(a.label) + "</span>").join("") + "</div>" : "") +
-        '<div class="bed-foot"><span class="bed-note">' + esc(b.note || b.stage_badge) + '</span><button type="button" class="open-case-link" data-cid="' + esc(b.case_id) + '">Open case →</button></div>' +
-        "</article>"
-      );
+  function openQueryModal() {
+    state.tmsQueryResult = null;
+    document.getElementById("qmLiveBox").hidden = true;
+    document.getElementById("qmResultBox").hidden = true;
+    document.getElementById("qmOrbLabel").textContent = "Tap to speak insurer query";
+    document.getElementById("queryModal").hidden = false;
+  }
+  function closeQueryModal() {
+    if (state.recordingTarget === "tms_query") stopRecording(true);
+    document.getElementById("queryModal").hidden = true;
+  }
+
+  function updateQueryModalDom() {
+    const r = state.tmsQueryResult;
+    if (!r) return;
+    document.getElementById("qmLiveBox").hidden = true;
+    document.getElementById("qmResultBox").hidden = false;
+    document.getElementById("qmLang").textContent = r.lang || "English";
+    document.getElementById("qmSpoken").textContent = r.spoken || "";
+    document.getElementById("qmReplyText").textContent = r.tms_reply || "";
+  }
+
+  // Wire static modal controls
+  document.getElementById("npClose").addEventListener("click", closeNewPatientModal);
+  document.getElementById("qmClose").addEventListener("click", closeQueryModal);
+  document.getElementById("npVoiceBtn").addEventListener("click", () => {
+    toggleRecording("new_patient");
+    document.getElementById("npVoiceLabel").textContent = state.recordingTarget === "new_patient" ? "Listening… Tap when done" : "Speak new patient";
+  });
+  document.getElementById("npForm").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const name = document.getElementById("npName").value.trim();
+    if (!name) return;
+    const age = parseInt(document.getElementById("npAge").value || "40", 10);
+    const sex = document.getElementById("npSex").value || "M";
+    const bed = document.getElementById("npBed").value.trim();
+    try {
+      const res = await apiJson("/api/voice/patients", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ name, age, sex, bed }),
+      });
+      closeNewPatientModal();
+      document.getElementById("npName").value = "";
+      document.getElementById("npBed").value = "";
+      await refreshStatusAndPatients();
+      if (res.case) await openPatient(res.case.id, 1);
+    } catch (err) {
+      showToast(err.message || "Could not create patient");
+    }
+  });
+  document.getElementById("qmOrbBtn").addEventListener("click", () => {
+    toggleRecording("tms_query");
+    const isRec = state.recordingTarget === "tms_query";
+    document.getElementById("qmOrbBtn").classList.toggle("listening", isRec);
+    document.getElementById("qmOrbLabel").textContent = isRec ? "Listening… Tap when done" : "Tap to speak insurer query";
+  });
+  document.getElementById("qmPlay").addEventListener("click", () => {
+    const r = state.tmsQueryResult;
+    if (r) playReplyAudio(r.audio_b64, r.audio_mime, r.spoken, r.lang);
+  });
+  document.getElementById("qmCopyBtn").addEventListener("click", async () => {
+    const r = state.tmsQueryResult;
+    if (!r) return;
+    try { await navigator.clipboard.writeText(r.tms_reply); showToast("Copied TMS reply"); } catch (_) { showToast("Select and copy reply"); }
+  });
+
+  // =========================================================================
+  // RENDERERS
+  // =========================================================================
+  function renderBottomNav(active) {
+    return `
+      <nav class="bottom-nav" aria-label="Primary navigation">
+        <button type="button" class="nav-item ${active === "patients" ? "active" : ""}" data-nav="home">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          <span>Patients</span>
+        </button>
+        <button type="button" class="nav-item ${active === "nurse" ? "active" : ""}" data-nav="nurse">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 15s1-1 4-1 5 2 8 2 4-1 4-1V3s-1 1-4 1-5-2-8-2-4 1-4 1z"/><line x1="4" x2="4" y1="22" y2="15"/></svg>
+          <span>Nurse Ward</span>
+        </button>
+      </nav>
+    `;
+  }
+
+  function renderHome() {
+    const needsList = state.patients.filter(p => p.needs_action);
+    const shown = state.homeTab === "needs" ? (needsList.length ? needsList : state.patients) : state.patients;
+    const isListeningHome = state.recordingTarget === "home";
+    const firstPatientName = (shown[0] && shown[0].patient && shown[0].patient.name) || "Suresh Babu";
+
+    const cardsHtml = shown.map((p, idx) => {
+      const pt = p.patient || {};
+      const pill = p.action_pill || { label: p.stage_badge || "Needs note", tone: "amber" };
+      const pillTone = pill.tone === "green" ? "green" : pill.tone === "teal" ? "tealsoft" : "amber";
+      const avTone = pill.tone === "green" ? "green" : pill.tone === "teal" ? "teal" : "amber";
+      const pkgText = p.package ? `${p.package.code} · ₹${Number(p.package.amount || 0).toLocaleString("en-IN")}` : "";
+      const metaBits = [
+        pt.age ? `${pt.age}${pt.sex || ""}` : "",
+        pt.bed || "",
+        pkgText,
+      ].filter(Boolean).join(" · ");
+
+      const isFeatured = idx === 0 && p.needs_action;
+      return `
+        <div class="card pt-card ${isFeatured ? "featured" : ""}" data-open-patient="${esc(p.id)}">
+          <div class="pt-row">
+            <div class="pt-av ${avTone}">${esc(initials(pt.name))}</div>
+            <div class="pt-info">
+              <div class="pt-top-line">
+                <div class="pt-name">${esc(pt.name)}</div>
+                ${isFeatured ? `<span class="pill ${pillTone}">${esc(pill.label)}</span>` : `<span class="pt-chevron">›</span>`}
+              </div>
+              <div class="pt-meta">${esc(metaBits || "PM-JAY case")}</div>
+              ${!isFeatured ? `<div class="pt-pills-row"><span class="pill ${pillTone}">${esc(pill.label)}</span>${(p.alerts && p.alerts.length) ? `<span class="pill red">${esc(p.alerts[0].label)}</span>` : ""}</div>` : ""}
+            </div>
+          </div>
+          ${isFeatured ? `
+            <button type="button" class="btn-start-voice" data-open-patient="${esc(p.id)}">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>
+              Start by voice →
+            </button>
+          ` : ""}
+        </div>
+      `;
     }).join("");
 
-    grid.querySelectorAll(".open-case-link").forEach((btn) => {
-      btn.addEventListener("click", () => openCase(btn.getAttribute("data-cid")));
-    });
+    appEl.innerHTML = `
+      <header class="home-header">
+        <div>
+          <div class="brand-row">
+            <div class="brand-logo">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round"><path d="M4 10v4M8 6v12M12 3v18M16 7v10M20 10v4"/></svg>
+            </div>
+            <span class="brand-name">ClaimVoice</span>
+          </div>
+          <div class="ai-status-row ${state.aiReady ? "" : "offline"}">
+            <span class="status-dot"></span>
+            <span>${state.aiReady ? "Voice AI ready" : "Voice AI offline"}</span>
+          </div>
+        </div>
+        <div class="header-actions">
+          <button type="button" class="icon-pill-btn" id="resetDemoBtn" title="Reset demo">↺</button>
+          <button type="button" class="btn-new-patient" id="openNewPtBtn">+ New Patient</button>
+        </div>
+      </header>
+
+      <div class="scroll-body">
+        <div class="home-title-block">
+          <h1 class="home-title">Today's patients</h1>
+          <div class="home-sub">${esc(formatToday())} · ${state.patients.length} PM-JAY patients</div>
+        </div>
+
+        <div class="seg-tabs" role="tablist">
+          <button type="button" class="seg-tab ${state.homeTab === "needs" ? "active" : ""}" data-home-tab="needs">Needs Action (${needsList.length})</button>
+          <button type="button" class="seg-tab ${state.homeTab === "all" ? "active" : ""}" data-home-tab="all">All Patients</button>
+          <button type="button" class="seg-tab" data-nav="nurse">Nurse Ward</button>
+        </div>
+
+        <div class="patient-list">${cardsHtml || '<div class="card pt-card">No patients yet. Tap + New Patient to start.</div>'}</div>
+
+        <button type="button" class="quick-voice-bar ${isListeningHome ? "listening" : ""}" id="homeQuickVoiceBtn">
+          <span class="qv-mic">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linecap="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/></svg>
+          </span>
+          <span class="qv-text">${isListeningHome ? "Listening… say a patient name or 'Nurse Ward'" : `Or just say <b>“Open ${esc(firstPatientName)}”</b>`}</span>
+        </button>
+      </div>
+
+      ${renderBottomNav("patients")}
+    `;
   }
 
-  // Modal helpers
-  function openModal() {
-    $("modal-voice-err").hidden = true;
-    $("btn-modal-voice").classList.remove("recording");
-    $("modal-voice-label").textContent = "Tap to speak new patient";
-    $("new-patient-modal").hidden = false;
+  function renderOrb(target, label, sublabel, isSmall = false) {
+    const isRec = state.recordingTarget === target;
+    const isThink = state.thinking;
+    const iconHtml = isRec
+      ? '<span class="orb-eq"><i></i><i></i><i></i><i></i><i></i></span>'
+      : isThink
+        ? '<span style="color:#fff;font-size:13px;font-weight:700">…</span>'
+        : '<svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" x2="12" y1="19" y2="22"/></svg>';
+
+    return `
+      <button type="button" class="orb-wrap ${isSmall ? "sm" : ""} ${isRec ? "listening" : ""} ${isThink ? "thinking" : ""}" data-orb="${target}" aria-label="${esc(label)}">
+        <span class="halo1"></span>
+        <span class="halo2"></span>
+        <span class="orb ${isSmall ? "sm" : ""}">${iconHtml}</span>
+      </button>
+      <div class="orb-label">${isRec ? "Listening…" : isThink ? "ClaimVoice is thinking…" : esc(label)}</div>
+      ${(isRec || sublabel) ? `<div class="orb-sub">${isRec ? "Tap when done" : esc(sublabel)}</div>` : ""}
+    `;
   }
-  function closeModal() {
-    if (mediaRecorder && mediaRecorder.state === "recording" && recordingTarget === "modal_new") {
-      try { mediaRecorder.stop(); } catch (_) {}
-    }
-    $("new-patient-modal").hidden = true;
+
+  function renderAiBubble(text, langLabel) {
+    if (!text) return "";
+    return `
+      <div class="ai-bubble">
+        <div class="ai-av"></div>
+        <div class="ai-body">
+          <div class="ai-meta">
+            <span class="ai-nm">ClaimVoice</span>
+            <span class="ai-lg">${esc(langLabel || "English")}</span>
+            <button type="button" class="ai-play" id="replayAiBtn">▶ Play</button>
+          </div>
+          <div class="ai-tx">${esc(text)}</div>
+        </div>
+      </div>
+    `;
   }
 
-  // Event bindings
-  $("brand-home").addEventListener("click", async () => { screen = "patients"; await loadPatients(); renderScreen(); });
-  $("nav-patients").addEventListener("click", async () => { screen = "patients"; await loadPatients(); renderScreen(); });
-  $("nav-ward").addEventListener("click", () => openWard());
-  $("btn-back-patients").addEventListener("click", async () => { screen = "patients"; await loadPatients(); renderScreen(); });
+  function renderCaseHeader(c) {
+    const pt = c.patient || {};
+    const stepNames = {
+      1: "Step 1 of 4 · Tell the case",
+      2: "Step 2 of 4 · Fill what's missing",
+      3: "Step 3 of 4 · Read-back & confirm",
+      4: "Step 4 of 4 · Hand-off to insurance desk",
+    };
+    const dots = [1, 2, 3, 4].map(n => {
+      const cls = n === state.activeStep ? "on" : n < state.activeStep ? "done" : "";
+      return `<button type="button" class="step-dot ${cls}" data-goto-step="${n}" aria-label="Step ${n}"></button>`;
+    }).join("");
 
-  $("btn-new-patient").addEventListener("click", openModal);
-  $("modal-close").addEventListener("click", closeModal);
-  $("new-patient-modal").addEventListener("click", (e) => { if (e.target === $("new-patient-modal")) closeModal(); });
+    return `
+      <header class="step-top">
+        <button type="button" class="back-btn" data-nav="home">‹ Patients</button>
+        <div class="who-title">${esc(pt.name)}${pt.bed ? " · " + esc(String(pt.bed).includes("/") ? String(pt.bed).split("/").pop().trim() : pt.bed) : ""}</div>
+        <div class="step-dots">${dots}</div>
+      </header>
+      <div class="step-sublabel">${stepNames[state.activeStep]}</div>
+    `;
+  }
 
-  $("btn-modal-voice").addEventListener("click", () => {
-    if (mediaRecorder && mediaRecorder.state === "recording" && recordingTarget === "modal_new") stopRecording();
-    else startRecording("modal_new");
-  });
+  function renderCase() {
+    const c = state.activeCase;
+    if (!c) { renderHome(); return; }
+    const step = state.activeStep;
+    const msgs = c.messages || [];
+    const lastAgent = [...msgs].reverse().find(m => m.role === "agent");
+    const lastUser = [...msgs].reverse().find(m => m.role === "user");
+    const isRec = state.recordingTarget === "case";
 
-  $("new-patient-form").addEventListener("submit", async (e) => {
-    e.preventDefault();
-    const name = $("np-name").value.trim();
-    if (!name) return;
-    const r = await fetch("/api/voice/patients", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name,
-        age: Number($("np-age").value) || 40,
-        sex: $("np-sex").value || "M",
-        card_id: $("np-card").value.trim(),
-        bed: $("np-bed").value.trim(),
-      }),
-    });
-    const d = await r.json();
-    if (r.ok && d.case) {
-      $("new-patient-form").reset();
-      closeModal();
-      await openCase(d.case.id);
+    let bodyHtml = "";
+
+    // ---------------- STEP 1: Guided Listening ----------------
+    if (step === 1) {
+      const isDis = c.stage === "in_treatment" || c.stage === "discharged";
+      const askQuote = isDis
+        ? "“Tell me the discharge condition, medicines, follow-up and final bill.”"
+        : "“Tell me the diagnosis, symptoms, vitals and planned surgery.”";
+      const pills = computeLivePills(c, state.liveText || (lastUser && lastUser.text) || "");
+      const rem = pills.filter(p => !p.done).map(p => p.label.toLowerCase());
+      const transcriptShown = isRec
+        ? (state.liveText || "Listening… speak in English, Hinglish, Hindi or Telugu")
+        : (state.liveText || (lastUser && lastUser.text) || "");
+
+      const waveBars = Array.from({ length: 22 }, (_, i) => {
+        const h = isRec ? 6 + ((i * 7) % 14) : 5;
+        return `<i style="height:${h}px"></i>`;
+      }).join("");
+
+      bodyHtml = `
+        <div class="asks-card">
+          <div class="asks-eyebrow">✦ CLAIMVOICE ASKS</div>
+          <div class="asks-quote">${askQuote}</div>
+        </div>
+
+        <div class="check-pills-row" id="step1Pills">
+          ${pills.map(p => `<span class="pill ${p.done ? "green" : "neutral"}">${p.done ? "✓ " : "○ "}${esc(p.label)}</span>`).join("")}
+        </div>
+
+        <div class="live-card ${isRec ? "active" : ""}">
+          <div class="live-head">
+            <div class="live-meta ${isRec ? "" : "idle"}">
+              ${isRec ? '<span class="live-dot"></span> Listening live' : (transcriptShown ? 'Last heard' : 'Live transcript')}
+            </div>
+            <span class="pill neutral">${esc(state.liveLang || "English")}</span>
+          </div>
+          <div class="live-text ${transcriptShown ? "" : "placeholder"}" id="liveTranscriptText">
+            ${transcriptShown ? esc(transcriptShown) + (isRec ? '<span class="cursor-bar"></span>' : '') : "Your words will appear here live as you speak…"}
+          </div>
+          <div class="wave-bars ${isRec ? "live" : ""}" id="liveWaveBars">${waveBars}</div>
+        </div>
+
+        <div class="still-needed-row">
+          <span class="still-needed-pill" id="stillNeededText">
+            ${rem.length ? `○ Still needed: <b>${esc(rem.join(", "))}</b>` : "✓ Ready — tap orb to update or move to Step 2"}
+          </span>
+        </div>
+
+        <div class="orb-section">
+          ${renderOrb("case", "Tap to speak", "English · Hinglish · Hindi · Telugu")}
+        </div>
+      `;
     }
-  });
 
-  $("voice-orb").addEventListener("click", () => {
-    if (orbState === "thinking") return;
-    if (orbState === "listening") stopRecording();
-    else startRecording("main");
-  });
+    // ---------------- STEP 2: Guided Missing Gap ----------------
+    else if (step === 2) {
+      const pkg = c.package;
+      const done = c.checklist_done || 0;
+      const total = c.checklist_total || 1;
+      const pct = Math.min(100, Math.round((done / total) * 100));
+      const firstMiss = (c.missing && c.missing[0]) || null;
+      const missShort = firstMiss ? firstMiss.label.split("(")[0].trim() : "missing details";
+      const aiText = (lastAgent && lastAgent.text) || (firstMiss
+        ? `Matched ${pkg ? pkg.code : "PM-JAY package"}. ${missShort} is still missing — speak it or snap the report photo.`
+        : "Everything on the checklist looks complete.");
 
-  document.querySelectorAll(".subtab").forEach((btn) => {
-    btn.addEventListener("click", () => {
-      activeSubtab = btn.getAttribute("data-subtab");
-      if (activeCase) renderCaseWorkspace(activeCase);
-    });
-  });
+      const checkPills = (c.checklist || []).slice(0, 4);
+      const snapLabel = /wbc|cbc|platelet|sugar|lab/i.test(missShort)
+        ? "Snap CBC Report Photo"
+        : /usg|scan|ecg|echo|x-?ray/i.test(missShort)
+          ? "Snap Scan Report Photo"
+          : "Snap Report Photo";
 
-  $("btn-reset").addEventListener("click", async () => {
-    stopAudioPlayback();
-    setError("");
-    audioCache.clear();
-    const r = await fetch("/api/voice/reset", { method: "POST" });
-    if (r.ok) {
-      const d = await r.json();
-      patientsList = d.patients || [];
-      wardState = d.ward;
-      screen = "patients";
-      activeCaseId = null;
-      activeCase = null;
-      renderScreen();
+      bodyHtml = `
+        <div class="card pkg-card">
+          <div class="pkg-top">
+            <div class="pkg-ico">🏷</div>
+            <div>
+              <div class="pkg-title">${pkg ? esc(pkg.code + " · " + pkg.name) : "Matching PM-JAY package…"}</div>
+              <div class="pkg-sub">${pkg ? `Matched PM-JAY package · ₹${Number(pkg.amount || 0).toLocaleString("en-IN")}` : "Speak diagnosis & surgery to match"}</div>
+            </div>
+          </div>
+          <div class="prog-row">
+            <div class="prog-track"><div class="prog-fill ${pct >= 100 ? "complete" : ""}" style="width:${pct}%"></div></div>
+            <div class="prog-lbl ${pct >= 100 ? "complete" : ""}">${done} of ${total} ready</div>
+          </div>
+        </div>
+
+        ${renderAiBubble(aiText, (lastAgent && lastAgent.language) ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang)}
+
+        <div class="grid-2x2">
+          ${checkPills.map(item => `
+            <span class="pill grid-pill ${item.done ? "green" : "amber"}">
+              ${item.done ? "✓ " : "○ "}${esc(item.label.split("(")[0].trim())}
+            </span>
+          `).join("")}
+        </div>
+
+        <div class="orb-section">
+          ${renderOrb("case", "Tap to speak " + missShort.slice(0, 18), "", true)}
+          <div class="or-divider"><span>or</span></div>
+          <button type="button" class="btn-snap-photo" id="snapProofBtn">📷 ${esc(snapLabel)}</button>
+        </div>
+      `;
     }
-  });
 
-  $("btn-replay").addEventListener("click", () => {
-    unlockAudio();
-    if (lastReply.text) playReplyAudio(lastReply.audio_b64, lastReply.audio_mime, lastReply.text, lastReply.lang);
-  });
-  $("btn-stop-audio").addEventListener("click", stopAudioPlayback);
+    // ---------------- STEP 3: Spoken Read-Back & Confirm ----------------
+    else if (step === 3) {
+      const pkg = c.package;
+      const f = c.fields || {};
+      const diag = (f.diagnosis && f.diagnosis.value) || "Not recorded";
+      const vit = (f.vitals && f.vitals.value) || {};
+      const labs = (f.labs && f.labs.value) || {};
+      const keyProofBits = [];
+      if (vit.bp) keyProofBits.push("BP " + vit.bp);
+      if (labs.usg) keyProofBits.push("USG " + labs.usg);
+      if (labs.wbc) keyProofBits.push("WBC " + labs.wbc);
+      if (labs.platelets) keyProofBits.push("Platelets " + labs.platelets);
+      if (labs.troponin) keyProofBits.push("Troponin " + labs.troponin);
+      const proofAttachedNote = (c.proofs && c.proofs.length) ? ` (${c.proofs.length} proof attached ✓)` : "";
+      const done = c.checklist_done || 0;
+      const total = c.checklist_total || 1;
+      const aiText = (lastAgent && lastAgent.text) || `Everything is checked for ${c.patient.name}. Say "Yes, confirm" to finalize.`;
+      const isFinalStage = c.stage === "discharged";
 
-  $("fallback-form").addEventListener("submit", (e) => {
-    e.preventDefault();
-    const txt = $("fallback-input").value.trim();
-    if (!txt || orbState === "thinking") return;
-    unlockAudio();
-    $("fallback-input").value = "";
-    sendVoiceTurn({ text: txt });
-  });
+      bodyHtml = `
+        <div class="card summary-card">
+          <div class="summary-head">
+            <span>Claim summary</span>
+            <span class="pill tealsoft">${isFinalStage ? "Final Claim" : "Pre-Auth"}</span>
+          </div>
+          <div class="summary-row">
+            <div class="summary-lbl">Package</div>
+            <div class="summary-val">${pkg ? esc(pkg.code + " · " + pkg.name + " · ₹" + Number(pkg.amount || 0).toLocaleString("en-IN")) : "Pending package"}</div>
+          </div>
+          <div class="summary-row">
+            <div class="summary-lbl">Diagnosis</div>
+            <div class="summary-val">${esc(diag)}</div>
+          </div>
+          <div class="summary-row">
+            <div class="summary-lbl">Key Proofs</div>
+            <div class="summary-val">${esc(keyProofBits.join(" · ") || "Clinical notes captured")}${proofAttachedNote ? `<span style="color:#15803d">${esc(proofAttachedNote)}</span>` : ""}</div>
+          </div>
+          <div class="summary-row">
+            <div class="summary-lbl">Checklist</div>
+            <div class="summary-val green">${done} / ${total} Complete ✓</div>
+            <div class="prog-track" style="margin-top:6px"><div class="prog-fill complete" style="width:100%"></div></div>
+          </div>
+        </div>
+
+        ${renderAiBubble(aiText, (lastAgent && lastAgent.language) ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang)}
+
+        <div class="orb-section">
+          ${renderOrb("case", 'Say "Yes, confirm"', "or say what to fix", true)}
+          <button type="button" class="link-btn" id="confirmByTapBtn">Confirm by tap</button>
+        </div>
+      `;
+    }
+
+    // ---------------- STEP 4: Ready for TMS ----------------
+    else {
+      const done = c.checklist_done || 0;
+      const total = c.checklist_total || 1;
+      const slots = c.proof_slots || [];
+      const proofsDone = slots.filter(s => s.done).length;
+      const tmsFields = c.tms_fields || [];
+      const sign = c.signoff || { doctor: "Dr. Ananya Rao", reg_no: "TSMC/2011/04471", signed: true };
+      const isFinal = c.stage === "discharged" || c.stage === "claim_submitted" || c.stage === "claim_approved" || c.stage === "paid";
+      const pdfUrl = isFinal ? c.exports.claim_pdf : c.exports.preauth_pdf;
+      const pdfLabel = isFinal ? "Download Final Claim PDF (with proofs)" : "Download Pre-Auth PDF (with proofs)";
+
+      let nextStageBtn = "";
+      if (!isFinal && c.stage !== "in_treatment") {
+        nextStageBtn = `<button type="button" class="btn-outline-full margin-x" data-stage-action="admit">Move to Admitted / Discharge →</button>`;
+      } else if (c.stage === "in_treatment") {
+        nextStageBtn = `<button type="button" class="btn-outline-full margin-x" data-stage-action="discharge">Prepare Discharge &amp; Final Claim →</button>`;
+      } else if (c.stage === "discharged") {
+        nextStageBtn = `<button type="button" class="btn-outline-full margin-x" data-stage-action="finalize_claim">Finalize Final PM-JAY Claim →</button>`;
+      }
+
+      bodyHtml = `
+        <div class="tms-hero">
+          <div class="tms-check-circle">✓</div>
+          <div>
+            <div class="tms-title-row">
+              <h2 class="tms-title">Ready for TMS</h2>
+              <span class="pill green">${isFinal ? "Final Claim Ready ✓" : "Pre-Auth Ready ✓"}</span>
+            </div>
+            <div class="tms-sub">Confirmed by doctor · ${esc(c.stage_badge || "Ready")}</div>
+          </div>
+        </div>
+
+        <div class="card readiness-card">
+          <div class="pill-wrap">
+            <span class="pill ${(total > 0 && done >= total) ? "green" : "amber"}">Clinical ${done}/${total}${(total > 0 && done >= total) ? " ✓" : ""}</span>
+            <span class="pill ${proofsDone >= slots.length ? "green" : "amber"}">Proofs ${proofsDone}/${slots.length}</span>
+            ${slots.map(s => `
+              <button type="button" class="pill pill-btn ${s.done ? "green" : "tealsoft"}" data-attach-proof="${esc(s.type)}">
+                ${s.done ? "✓ " : "+ "}${esc(s.label)}
+              </button>
+            `).join("")}
+          </div>
+        </div>
+
+        <div class="card doctor-card">
+          <div class="pt-av">${esc(initials(sign.doctor))}</div>
+          <div style="flex:1;min-width:0">
+            <div style="font-size:14px;font-weight:650">${esc(sign.doctor)}</div>
+            <div style="font-size:12px;color:#6b7280">Reg. ${esc(sign.reg_no)}</div>
+          </div>
+          <span class="pill green">${sign.signed ? "Signed by voice ✓" : "Ready"}</span>
+        </div>
+
+        <a class="btn-pdf-green" href="${esc(pdfUrl)}" target="_blank" rel="noopener">
+          ⬇ ${esc(pdfLabel)}
+        </a>
+
+        <button type="button" class="card action-row-card" id="toggleTmsFieldsBtn">
+          <span class="action-row-ico">📋</span>
+          <span style="flex:1">
+            <div class="action-row-title">Copy TMS Fields (${tmsFields.length})</div>
+            <div class="action-row-sub">In the order TMS asks for them</div>
+          </span>
+          <span style="color:#9ca3af">${state.tmsDrawerOpen ? "▾" : "›"}</span>
+        </button>
+
+        ${state.tmsDrawerOpen ? `
+          <div class="card tms-fields-drawer">
+            ${tmsFields.map((tf, i) => `
+              <div class="tms-field-row">
+                <div style="min-width:0">
+                  <div class="tms-f-lbl">${esc(tf.label)}</div>
+                  <div class="tms-f-val">${esc(tf.value)}</div>
+                </div>
+                <button type="button" class="copy-chip" data-copy-val="${esc(tf.value)}">Copy</button>
+              </div>
+            `).join("")}
+          </div>
+        ` : ""}
+
+        <button type="button" class="card action-row-card" id="openQueryModalBtn">
+          <span class="action-row-ico">🎙</span>
+          <span style="flex:1">
+            <div class="action-row-title">Answer a TMS Query by Voice</div>
+            <div class="action-row-sub">Speak the insurer's question</div>
+          </span>
+          <span style="color:#9ca3af">›</span>
+        </button>
+
+        ${nextStageBtn}
+      `;
+    }
+
+    appEl.innerHTML = `
+      ${renderCaseHeader(c)}
+      <div class="scroll-body" style="display:flex;flex-direction:column">${bodyHtml}</div>
+    `;
+  }
+
+  function renderNurseWard() {
+    const beds = state.ward.beds || [];
+    const msgs = state.ward.messages || [];
+    const highlighted = new Set(state.ward.highlighted_ids || []);
+    const lastAgent = [...msgs].reverse().find(m => m.role === "agent");
+    const isRec = state.recordingTarget === "nurse";
+    const alertCount = beds.filter(b => b.alerts && b.alerts.length).length;
+
+    const bedsHtml = beds.map(b => {
+      const hasAlert = b.alerts && b.alerts.length > 0;
+      const topAlert = hasAlert ? b.alerts[0] : null;
+      const badgeTone = !hasAlert ? "green" : topAlert.severity === "high" ? "red" : "amber";
+      const badgeText = topAlert ? topAlert.label : "Stable";
+      const v = b.vitals || {};
+      const vBits = [];
+      if (v.bp) vBits.push("BP " + v.bp);
+      if (v.pulse) vBits.push("Pulse " + v.pulse);
+      if (v.spo2) vBits.push("SpO2 " + v.spo2 + "%");
+      if (v.temp_f) vBits.push(v.temp_f + "°F");
+      const vLine = vBits.slice(0, 2).join(" · ") || b.diagnosis || "No vitals yet";
+
+      return `
+        <div class="card bed-card ${hasAlert ? "alert" : ""} ${highlighted.has(b.case_id) ? "highlighted" : ""}" data-open-patient="${esc(b.case_id)}">
+          <div class="bed-top">
+            <span class="bed-num">BED ${esc(b.bed_number || b.bed)}</span>
+            <span class="bed-badge ${badgeTone}">${esc(badgeText)}</span>
+          </div>
+          <div class="bed-name">${esc(b.patient_name || b.name || "Patient")}</div>
+          <div class="bed-vitals">${esc(vLine)}</div>
+        </div>
+      `;
+    }).join("");
+
+    // Clean state transition: live box while listening, AI answer bubble when done (never overlapping)
+    const statePanel = isRec
+      ? `
+        <div class="live-card active" style="min-height:84px">
+          <div class="live-head">
+            <div class="live-meta"><span class="live-dot"></span> Listening live</div>
+            <span class="pill neutral">${esc(state.liveLang || "Voice")}</span>
+          </div>
+          <div class="live-text" id="liveTranscriptText">${esc(state.liveText || "Speak bed update or ward question…")}<span class="cursor-bar"></span></div>
+          <div class="wave-bars live" id="liveWaveBars">${Array.from({ length: 18 }, () => '<i style="height:8px"></i>').join("")}</div>
+        </div>
+      `
+      : (lastAgent ? renderAiBubble(lastAgent.text, lastAgent.language ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang) : "");
+
+    appEl.innerHTML = `
+      <header class="step-top">
+        <button type="button" class="back-btn" data-nav="home">‹ Patients</button>
+        <div class="who-title">Nurse Ward · Ward A</div>
+        <div class="step-dots">
+          <button type="button" class="icon-pill-btn" id="refreshWardBtn" title="Refresh ward">↻</button>
+        </div>
+      </header>
+
+      <div class="scroll-body" style="display:flex;flex-direction:column">
+        <div class="asks-card">
+          <div class="asks-eyebrow">✦ CLAIMVOICE ASKS</div>
+          <div class="asks-quote">“Speak a bed update, or ask ‘who has fever?’”</div>
+        </div>
+
+        ${statePanel}
+
+        <div class="ward-head-row">
+          <span>${beds.length} beds · ward rounds</span>
+          ${alertCount ? `<span class="ward-alert-cnt">${alertCount} ${alertCount === 1 ? "alert" : "alerts"}</span>` : '<span style="color:#15803d">All stable</span>'}
+        </div>
+
+        <div class="ward-grid">${bedsHtml}</div>
+
+        <div class="orb-section">
+          ${renderOrb("nurse", "Tap to speak", "Telugu · Hindi · Hinglish · English", true)}
+        </div>
+      </div>
+
+      ${renderBottomNav("nurse")}
+    `;
+  }
+
+  function render() {
+    if (state.view === "case") renderCase();
+    else if (state.view === "nurse") renderNurseWard();
+    else renderHome();
+    bindDynamicEvents();
+  }
+
+  function bindDynamicEvents() {
+    appEl.querySelectorAll("[data-nav='home']").forEach(el => el.addEventListener("click", () => {
+      if (state.recordingTarget) stopRecording(true);
+      state.view = "home";
+      refreshStatusAndPatients();
+    }));
+    appEl.querySelectorAll("[data-nav='nurse']").forEach(el => el.addEventListener("click", () => {
+      if (state.recordingTarget) stopRecording(true);
+      openNurseWard();
+    }));
+    appEl.querySelectorAll("[data-home-tab]").forEach(el => el.addEventListener("click", () => {
+      state.homeTab = el.getAttribute("data-home-tab");
+      render();
+    }));
+    appEl.querySelectorAll("[data-open-patient]").forEach(el => el.addEventListener("click", (e) => {
+      e.stopPropagation();
+      unlockAudio();
+      openPatient(el.getAttribute("data-open-patient"));
+    }));
+    appEl.querySelectorAll("[data-goto-step]").forEach(el => el.addEventListener("click", () => {
+      state.activeStep = parseInt(el.getAttribute("data-goto-step"), 10);
+      render();
+    }));
+    appEl.querySelectorAll("[data-orb]").forEach(el => el.addEventListener("click", () => {
+      toggleRecording(el.getAttribute("data-orb"));
+    }));
+    appEl.querySelectorAll("[data-attach-proof]").forEach(el => el.addEventListener("click", () => {
+      triggerProofUpload(el.getAttribute("data-attach-proof"));
+    }));
+    appEl.querySelectorAll("[data-stage-action]").forEach(el => el.addEventListener("click", () => {
+      runStageAction(el.getAttribute("data-stage-action"));
+    }));
+    appEl.querySelectorAll("[data-copy-val]").forEach(el => el.addEventListener("click", async () => {
+      const val = el.getAttribute("data-copy-val");
+      try { await navigator.clipboard.writeText(val); showToast("Copied: " + val); } catch (_) { showToast("Copied"); }
+    }));
+
+    const newPtBtn = document.getElementById("openNewPtBtn");
+    if (newPtBtn) newPtBtn.addEventListener("click", () => { unlockAudio(); openNewPatientModal(); });
+
+    const resetBtn = document.getElementById("resetDemoBtn");
+    if (resetBtn) resetBtn.addEventListener("click", async () => {
+      try {
+        await apiJson("/api/voice/reset", { method: "POST" });
+        showToast("Demo reset to fresh ward");
+        await refreshStatusAndPatients();
+      } catch (e) { showToast("Reset failed"); }
+    });
+
+    const homeQv = document.getElementById("homeQuickVoiceBtn");
+    if (homeQv) homeQv.addEventListener("click", () => toggleRecording("home"));
+
+    const snapBtn = document.getElementById("snapProofBtn");
+    if (snapBtn) snapBtn.addEventListener("click", () => triggerProofUpload("lab"));
+
+    const confirmTap = document.getElementById("confirmByTapBtn");
+    if (confirmTap) confirmTap.addEventListener("click", () => {
+      const action = (state.activeCase && state.activeCase.stage === "discharged") ? "finalize_claim" : "finalize_preauth";
+      runStageAction(action);
+    });
+
+    const toggleTms = document.getElementById("toggleTmsFieldsBtn");
+    if (toggleTms) toggleTms.addEventListener("click", () => {
+      state.tmsDrawerOpen = !state.tmsDrawerOpen;
+      render();
+    });
+
+    const openQm = document.getElementById("openQueryModalBtn");
+    if (openQm) openQm.addEventListener("click", () => { unlockAudio(); openQueryModal(); });
+
+    const replayBtn = document.getElementById("replayAiBtn");
+    if (replayBtn) replayBtn.addEventListener("click", () => {
+      unlockAudio();
+      if (state.lastAudio) {
+        playReplyAudio(state.lastAudio.b64, state.lastAudio.mime, state.lastAudio.text, state.lastAudio.lang);
+      } else {
+        const bubbleTx = appEl.querySelector(".ai-tx");
+        if (bubbleTx) playReplyAudio(null, null, bubbleTx.textContent, state.liveLang);
+      }
+    });
+
+    const refWard = document.getElementById("refreshWardBtn");
+    if (refWard) refWard.addEventListener("click", () => openNurseWard());
+  }
 
   // Boot
-  loadPatients().then(renderScreen);
-
-  if ($("btn-attach-proof")) {
-    $("btn-attach-proof").addEventListener("click", () => {
-      if (state.screen === "case" && state.activeCaseId) triggerProofPicker();
-    });
-  }
-  if ($("proof-file-input")) {
-    $("proof-file-input").addEventListener("change", (ev) => {
-      const f = ev.target && ev.target.files && ev.target.files[0];
-      if (f) handleProofFile(f);
-      ev.target.value = "";
-    });
-  }
-
+  refreshStatusAndPatients().catch(err => {
+    appEl.innerHTML = '<div style="padding:24px;text-align:center">Could not connect to ClaimVoice server.</div>';
+  });
 })();

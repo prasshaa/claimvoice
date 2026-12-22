@@ -1392,6 +1392,22 @@ class StageActionIn(BaseModel):
     summary: str | None = Field(default=None, max_length=2000)
 
 
+@app.get("/api/voice/status")
+def voice_status():
+    return voice_agent.voice_status()
+
+
+@app.post("/api/voice/navigate")
+def voice_navigate(body: VoiceTurnIn):
+    if not body.audio_b64 and not (body.text and body.text.strip()):
+        raise HTTPException(400, "Record a voice command or enter text first.")
+    try:
+        return voice_agent.handle_voice_navigate(audio_b64=body.audio_b64, mime_type=body.mime_type, text=body.text)
+    except Exception as e:
+        log.exception("Voice navigate failed")
+        raise HTTPException(502, f"Voice AI couldn't process that right now ({type(e).__name__}).") from None
+
+
 @app.get("/api/voice/state")
 def voice_state():
     return voice_agent.get_state()

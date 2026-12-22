@@ -18,3 +18,7 @@ app/evals/gemini_free_cache.json
 
 # local rehearsal aid only (voice-cloned narration; not published)
 docs/walkthroughs/00_full_workflow_voiced.mp4
+
+# local notes & videos never committed
+docs/VALUE_AND_STATS.md
+*.mp4
