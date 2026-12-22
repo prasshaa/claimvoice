@@ -272,7 +272,8 @@
     const txEl = document.getElementById("liveTranscriptText");
     if (txEl) {
       txEl.classList.remove("placeholder");
-      txEl.innerHTML = esc(state.liveText || "Listening…") + '<span class="cursor-bar"></span>';
+      const liveRaw = state.liveText || "Listening…";
+      txEl.innerHTML = (txEl.closest(".yousaid-card") ? "“" + esc(liveRaw) + "”" : esc(liveRaw)) + '<span class="cursor-bar"></span>';
     }
     if (target === "case" && state.activeStep === 1 && state.activeCase) {
       const pills = computeLivePills(state.activeCase, state.liveText);
@@ -763,6 +764,71 @@
     `;
   }
 
+
+  function checklistValue(c, key) {
+    const f = (c && c.fields) || {};
+    const get = (k) => (f[k] && f[k].value);
+    let v = "";
+    if (key.startsWith("labs.")) {
+      const labs = get("labs") || {};
+      v = labs[key.slice(5)];
+    } else if (key === "vitals") {
+      const vt = get("vitals") || {};
+      const bits = [];
+      if (vt.bp) bits.push("BP " + vt.bp);
+      if (vt.pulse) bits.push("Pulse " + vt.pulse);
+      if (vt.spo2) bits.push("SpO2 " + vt.spo2 + "%");
+      if (vt.temp) bits.push("Temp " + vt.temp);
+      v = bits.join(", ");
+    } else if (key === "plan") {
+      v = get("procedure") || get("plan") || "";
+    } else if (key === "los_days") {
+      const d = get("los_days");
+      v = d ? d + (Number(d) === 1 ? " day" : " days") : "";
+    } else {
+      v = get(key);
+      if (v && typeof v === "object") v = Object.values(v).filter(Boolean).join(", ");
+    }
+    v = v === null || v === undefined ? "" : String(v).trim();
+    if (v.length > 46) v = v.slice(0, 44).trim() + "…";
+    if (v) v = v.charAt(0).toUpperCase() + v.slice(1);
+    return v;
+  }
+
+  function missingPrompt(item) {
+    const k = String(item.key || "");
+    const lbl = String(item.label || "").toLowerCase();
+    if (k === "labs.wbc") return "say the value or snap the CBC report photo";
+    if (k.startsWith("labs.") && /usg|ecg|echo|xray|cag|scan/.test(k)) return "say the finding or snap the report photo";
+    if (k.startsWith("labs.")) return "say the value or snap the lab report photo";
+    if (k === "los_days") return 'say how many days, e.g. "2 days"';
+    if (k === "room_type") return "say the bed type and why";
+    if (k === "plan") return "say the planned treatment or surgery";
+    if (k === "history") return "say the symptoms and since when";
+    if (k === "vitals") return "say BP, pulse and SpO2";
+    return "say " + lbl;
+  }
+
+  function renderYouSaidCard(isRec, saidText, compact) {
+    const waveBars = Array.from({ length: compact ? 16 : 20 }, (_, i) => {
+      const h = isRec ? 5 + ((i * 7) % 12) : 4;
+      return `<i style="height:${h}px"></i>`;
+    }).join("");
+    const shown = isRec ? (state.liveText || "Listening…") : saidText;
+    return `
+      <div class="card yousaid-card ${isRec ? "active" : ""} ${compact ? "compact" : ""}">
+        <div class="live-head">
+          <div class="live-meta ${isRec ? "" : "idle said"}">
+            ${isRec ? '<span class="live-dot"></span> Listening live' : "You said"}
+          </div>
+          ${isRec ? `<span class="pill neutral">${esc(state.liveLang || "Voice")}</span>` : ""}
+        </div>
+        <div class="live-text ${shown ? "" : "placeholder"}" id="liveTranscriptText">${shown ? "“" + esc(shown) + "”" + (isRec ? '<span class="cursor-bar"></span>' : "") : "Nothing heard yet — tap the mic to speak."}</div>
+        ${isRec ? `<div class="wave-bars live" id="liveWaveBars">${waveBars}</div>` : ""}
+      </div>
+    `;
+  }
+
   function renderCase() {
     const c = state.activeCase;
     if (!c) { renderHome(); return; }
@@ -795,6 +861,9 @@
         <div class="asks-card">
           <div class="asks-eyebrow">✦ CLAIMVOICE ASKS</div>
           <div class="asks-quote">${askQuote}</div>
+          <div class="asks-example">${isDis
+            ? 'Example: “Recovered well after surgery, wound healthy, on oral antibiotics, follow-up in 7 days, bill ₹20,000”'
+            : 'Example: “Acute appendicitis, right-side pain 2 days, BP 120/80, pulse 92, planned lap appendicectomy”'}</div>
         </div>
 
         <div class="check-pills-row" id="step1Pills">
@@ -860,15 +929,43 @@
           </div>
         </div>
 
-        ${renderAiBubble(aiText, (lastAgent && lastAgent.language) ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang)}
+        ${renderYouSaidCard(isRec, state.liveText || (lastUser && lastUser.text) || "", false)}
 
-        <div class="grid-2x2">
-          ${checkPills.map(item => `
-            <span class="pill grid-pill ${item.done ? "green" : "amber"}">
-              ${item.done ? "✓ " : "○ "}${esc(item.label.split("(")[0].trim())}
-            </span>
-          `).join("")}
-        </div>
+        ${isRec ? "" : renderAiBubble(aiText, (lastAgent && lastAgent.language) ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang)}
+
+        ${(() => {
+          const all = c.checklist || [];
+          const miss = all.filter(i => !i.done);
+          const got = all.filter(i => i.done);
+          const rows = [
+            ...miss.map(item => `
+              <div class="cl-row missing">
+                <span class="cl-ico amber">○</span>
+                <div class="cl-body">
+                  <div class="cl-label">${esc(item.label)}</div>
+                  <div class="cl-hint">${esc(missingPrompt(item))}</div>
+                </div>
+              </div>`),
+            ...got.map(item => {
+              const val = checklistValue(c, item.key);
+              return `
+              <div class="cl-row done">
+                <span class="cl-ico green">✓</span>
+                <div class="cl-body cl-inline">
+                  <span class="cl-label">${esc(item.label)}</span>${val ? `<span class="cl-val"> · ${esc(val)}</span>` : ""}
+                </div>
+              </div>`;
+            }),
+          ].join("");
+          return `
+        <div class="card checklist-card">
+          <div class="checklist-head">
+            <span>PM-JAY Checklist</span>
+            <span class="checklist-count ${miss.length ? "" : "complete"}">${done} of ${total} captured</span>
+          </div>
+          ${rows}
+        </div>`;
+        })()}
 
         <div class="orb-section">
           ${renderOrb("case", "Tap to speak " + missShort.slice(0, 18), "", true)}
@@ -923,6 +1020,8 @@
         </div>
 
         ${renderAiBubble(aiText, (lastAgent && lastAgent.language) ? (lastAgent.language[0].toUpperCase() + lastAgent.language.slice(1)) : state.liveLang)}
+
+        ${isRec ? renderYouSaidCard(true, "", true) : ""}
 
         <div class="orb-section">
           ${renderOrb("case", 'Say "Yes, confirm"', "or say what to fix", true)}

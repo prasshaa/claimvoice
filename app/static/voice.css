@@ -1378,3 +1378,37 @@ html, body {
   font-size: 13.5px; font-weight: 600; cursor: pointer; padding: 8px 4px;
   text-align: center;
 }
+
+/* Step 1 example hint */
+.asks-example { margin-top: 8px; font-size: 12.5px; line-height: 1.4; color: var(--muted-soft); }
+
+/* "You said" / "Listening live" compact card */
+.yousaid-card { margin: 10px 20px 0; padding: 10px 14px; }
+.yousaid-card.active { border-color: #99F6E4; box-shadow: 0 0 0 3px rgba(15, 118, 110, .06); }
+.yousaid-card .live-head { margin-bottom: 4px; }
+.yousaid-card .live-meta.said { color: var(--teal); }
+.yousaid-card .live-text { font-size: 14.5px; line-height: 1.42; min-height: 0; color: #334155; }
+.yousaid-card .live-text.placeholder { font-size: 13.5px; }
+.yousaid-card .wave-bars { height: 18px; margin-top: 6px; }
+.yousaid-card.compact { margin-bottom: -6px; }
+
+/* Full PM-JAY checklist */
+.checklist-card { margin: 12px 20px 0; padding: 4px 14px 6px; }
+.checklist-head {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 0 8px; border-bottom: 1px solid var(--border-soft);
+  font-size: 13.5px; font-weight: 650; color: var(--text-heading);
+}
+.checklist-count { font-size: 12px; font-weight: 650; color: var(--amber-tx); }
+.checklist-count.complete { color: var(--green-tx); }
+.cl-row { display: flex; gap: 9px; align-items: flex-start; padding: 8px 8px; border-radius: 10px; margin: 4px 0; }
+.cl-row.missing { background: var(--amber-bg); border: 1px solid var(--amber-bd); }
+.cl-row.done { padding: 5px 8px; margin: 0; }
+.cl-ico { flex: none; width: 16px; font-size: 13px; font-weight: 700; line-height: 1.4; text-align: center; }
+.cl-ico.amber { color: var(--amber-tx); }
+.cl-ico.green { color: var(--green-tx); }
+.cl-body { min-width: 0; flex: 1; font-size: 13.5px; line-height: 1.4; }
+.cl-row.missing .cl-label { font-weight: 650; color: #92400E; }
+.cl-hint { font-size: 12.5px; color: var(--amber-tx); margin-top: 1px; }
+.cl-row.done .cl-label { font-weight: 600; color: var(--text-heading); }
+.cl-val { color: var(--muted); }
